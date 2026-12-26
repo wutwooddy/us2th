@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { Lock, Trash2, Plus, Clock, ArrowLeft, BookOpen, Zap, LogOut, CheckCircle, AlertCircle, Sparkles, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
+import SafeImage from '@/components/SafeImage';
 
 interface Promotion {
   id: number;
@@ -457,8 +458,8 @@ export default function AdminPage() {
                     onChange={(e) => setDealImgUrl(e.target.value)}
                     className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
                   />
-                  <p className="text-[10px] text-slate-400 mt-1 font-semibold">
-                    *วิธีเอารูป: คลิกขวาที่รูปภาพจากเพจ Facebook หรือแหล่งอื่น กด "คัดลอกที่อยู่รูปภาพ" (Copy Image Address) แล้วนำมาวาง
+                  <p className="text-[10px] text-amber-600 mt-1 font-semibold">
+                    *หมายเหตุ: ลิงก์รูปตรงจาก Facebook CDN (scontent...) มีวันหมดอายุและอาจโหลดไม่ขึ้นในภายหลัง แนะนำให้ใช้ลิงก์รูปถาวร (เช่น Supabase Storage / CDN ถาวร) หากโหลดไม่ขึ้นระบบหน้าเว็บจะแสดงภาพ US2TH placeholder แทนอัตโนมัติ
                   </p>
                 </div>
 
@@ -825,14 +826,12 @@ export default function AdminPage() {
                           className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-100 rounded-2xl justify-between"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            {deal.img_url && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img 
-                                src={deal.img_url} 
-                                alt={deal.title}
-                                className="w-10 h-10 object-cover rounded-lg border border-slate-200 flex-shrink-0"
-                              />
-                            )}
+                            <SafeImage
+                              src={deal.img_url}
+                              alt={deal.title}
+                              loading="lazy"
+                              className="w-10 h-10 object-cover rounded-lg border border-slate-200 flex-shrink-0"
+                            />
                             <div className="min-w-0">
                               <span className="block text-xs font-bold text-slate-800 truncate leading-snug font-heading" title={deal.title}>
                                 {deal.title}
@@ -880,14 +879,12 @@ export default function AdminPage() {
                           className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-100 rounded-2xl justify-between"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            {art.img_url && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img 
-                                src={art.img_url} 
-                                alt={art.title}
-                                className="w-10 h-10 object-cover rounded-lg border border-slate-200 flex-shrink-0"
-                              />
-                            )}
+                            <SafeImage
+                              src={art.img_url}
+                              alt={art.title}
+                              loading="lazy"
+                              className="w-10 h-10 object-cover rounded-lg border border-slate-200 flex-shrink-0"
+                            />
                             <div className="min-w-0">
                               <span className="block text-xs font-bold text-slate-800 truncate leading-snug font-heading" title={art.title}>
                                 {art.title}

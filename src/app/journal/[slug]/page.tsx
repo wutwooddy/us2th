@@ -7,6 +7,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import SafetyBanner from '@/components/SafetyBanner';
 import StickyMobileBottomBar from '@/components/StickyMobileBottomBar';
+import SafeImage from '@/components/SafeImage';
 import { mockArticles } from '@/lib/mockArticles';
 
 interface PageProps {
@@ -130,15 +131,14 @@ export default async function ArticlePage({ params }: PageProps) {
           </h1>
 
           {/* Featured Image */}
-          {article.img_url && (
-            <div className="w-full aspect-[16/10] relative rounded-xl overflow-hidden mb-8 bg-[#F4F4F0] border border-[#E5E5E0]">
-              <img 
-                src={article.img_url} 
-                alt={article.title}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          )}
+          <div className="w-full aspect-[16/10] relative rounded-xl overflow-hidden mb-8 bg-[#F4F4F0] border border-[#E5E5E0]">
+            <SafeImage
+              src={article.img_url}
+              alt={article.title}
+              fetchPriority="high"
+              className="w-full h-full object-cover"
+            />
+          </div>
 
           {/* Excerpt */}
           {article.excerpt && (

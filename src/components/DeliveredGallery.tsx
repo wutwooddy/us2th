@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { MapPin, CheckCircle } from 'lucide-react';
+import SafeImage from '@/components/SafeImage';
 
 const deliveredItems = [
   {
@@ -87,9 +88,10 @@ export default function DeliveredGallery() {
             >
               {/* Thumbnail image */}
               <div className="aspect-square relative overflow-hidden bg-[#F4F4F0]">
-                <img
+                <SafeImage
                   src={item.imgUrl}
                   alt={item.name}
+                  loading="lazy"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
                 

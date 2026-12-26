@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" role="img" aria-label="US2TH Authentic Sourcing">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBFBFA" />
+      <stop offset="100%" stop-color="#EFEFE9" />
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#E5E5E0" stroke-width="1" />
+    </pattern>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)" />
+  <rect width="800" height="600" fill="url(#grid)" opacity="0.65" />
+  <rect x="32" y="32" width="736" height="536" rx="24" fill="none" stroke="#D4D4CE" stroke-width="1.5" />
+  <g transform="translate(400, 265)" text-anchor="middle">
+    <rect x="-86" y="-82" width="172" height="32" rx="16" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1.5" />
+    <circle cx="-62" cy="-66" r="4.5" fill="#059669" />
+    <text x="6" y="-61" fill="#059669" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" letter-spacing="1.8">AUTHENTIC 100%</text>
+    <text x="0" y="18" fill="#111111" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="76" font-weight="800" letter-spacing="8">US2TH</text>
+    <line x1="-64" y1="42" x2="64" y2="42" stroke="#059669" stroke-width="3" stroke-linecap="round" />
+    <text x="0" y="76" fill="#555555" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="600" letter-spacing="2.4">GLOBAL SNEAKER &amp; STREETWEAR SOURCING</text>
+    <text x="0" y="106" fill="#777777" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="500">US • JP • EU • UK • KR</text>
+  </g>
+</svg>

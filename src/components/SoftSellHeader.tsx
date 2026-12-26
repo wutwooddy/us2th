@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { mockArticles, Article } from '@/lib/mockArticles';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
+import SafeImage from '@/components/SafeImage';
 
 export default function SoftSellHeader() {
   const [articles, setArticles] = useState<Article[]>([]);
@@ -67,9 +68,10 @@ export default function SoftSellHeader() {
                 className="group flex flex-col bg-[#12141A] border border-white/[0.08] rounded-2xl overflow-hidden hover:border-white/[0.16] transition-all duration-300"
               >
                 <div className="relative aspect-video w-full overflow-hidden bg-[#090A0C] flex-shrink-0">
-                  <img 
-                    src={art.img_url} 
+                  <SafeImage
+                    src={art.img_url}
                     alt={art.title}
+                    loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                 </div>

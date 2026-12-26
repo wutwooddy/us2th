@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { BookOpen, ArrowUpRight, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { mockArticles, Article } from '@/lib/mockArticles';
+import SafeImage from '@/components/SafeImage';
 
 export default function MagazineSection() {
   const [articles, setArticles] = useState<Article[]>(mockArticles);
@@ -84,13 +85,12 @@ export default function MagazineSection() {
               
               {/* Image side */}
               <div className="lg:col-span-7 min-h-[300px] lg:min-h-[440px] relative overflow-hidden bg-[#F4F4F0]">
-                {featuredArticle.img_url && (
-                  <img 
-                    src={featuredArticle.img_url} 
-                    alt={featuredArticle.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                  />
-                )}
+                <SafeImage
+                  src={featuredArticle.img_url}
+                  alt={featuredArticle.title}
+                  loading="lazy"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                />
               </div>
 
               {/* Text side */}
@@ -139,13 +139,12 @@ export default function MagazineSection() {
               <div>
                 {/* Image top */}
                 <div className="aspect-[16/10] relative overflow-hidden bg-[#F4F4F0]">
-                  {article.img_url && (
-                    <img 
-                      src={article.img_url} 
-                      alt={article.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                    />
-                  )}
+                  <SafeImage
+                    src={article.img_url}
+                    alt={article.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                  />
                 </div>
 
                 {/* Text body */}

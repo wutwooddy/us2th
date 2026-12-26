@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { isPromotionExpired } from '@/lib/promotionUtils';
+import SafeImage from '@/components/SafeImage';
 import { Zap, Check, MessageCircle, Send, Timer, X, ArrowRight, ExternalLink } from 'lucide-react';
 
 interface Promotion {
@@ -55,6 +57,7 @@ export default function FlashSaleSection() {
   const [activeDealTitle, setActiveDealTitle] = useState('');
   const [activeDealPrice, setActiveDealPrice] = useState('');
   const [sizeChartModalUrl, setSizeChartModalUrl] = useState<string | null>(null);
+  const [sizeChartBroken, setSizeChartBroken] = useState(false);
 
   const getSizeChartUrl = (deal: Promotion) => {
     if (deal.size_chart_url) return deal.size_chart_url;
@@ -138,6 +141,11 @@ export default function FlashSaleSection() {
     return `${zeroPad(hours)}:${zeroPad(mins)}:${zeroPad(secs)}`;
   };
 
+  const activePromotions = useMemo(
+    () => promotions.filter((deal) => !isPromotionExpired(deal.end_time, now)),
+    [promotions, now]
+  );
+
   if (loading) {
     return (
       <div className="w-full bg-[#FBFBFA] py-16 text-center text-sm text-[#777777] font-sans">
@@ -146,7 +154,7 @@ export default function FlashSaleSection() {
     );
   }
 
-  if (promotions.length === 0) {
+  if (activePromotions.length === 0) {
     return null;
   }
 
@@ -176,37 +184,27 @@ export default function FlashSaleSection() {
           </div>
         </div>
 
-        {/* Promotions Grid */}
+        {/* Promotions Grid (Only active, non-expired deals are rendered) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {promotions.map((deal) => {
+          {activePromotions.map((deal) => {
             const countdown = getCountdown(deal.end_time);
-            const isExpired = countdown === 'หมดเขต';
 
             return (
               <div 
                 key={deal.id}
-                className={`flex flex-col bg-white border rounded-2xl overflow-hidden shadow-2xs hover:shadow-md transition-all duration-300 ${
-                  isExpired 
-                    ? 'border-[#E5E5E0] opacity-50' 
-                    : 'border-[#D4D4CE]'
-                }`}
+                className="flex flex-col bg-white border border-[#D4D4CE] rounded-2xl overflow-hidden shadow-2xs hover:shadow-md transition-all duration-300"
               >
                 {/* Image Block */}
                 <div className="aspect-[4/3] relative w-full overflow-hidden bg-[#F4F4F0] border-b border-[#E5E5E0]">
-                  {deal.img_url ? (
-                    <img 
-                      src={deal.img_url} 
-                      alt={deal.title}
-                      className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-sm text-[#777777]">
-                      ไม่มีรูปภาพสินค้า
-                    </div>
-                  )}
+                  <SafeImage
+                    src={deal.img_url}
+                    alt={deal.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+                  />
                   
                   {/* Countdown badge */}
-                  {deal.end_time && (
+                  {deal.end_time && countdown && (
                     <div className="absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-bold bg-[#111111] text-white shadow-xs">
                       <Timer className="w-3.5 h-3.5 text-[#059669]" />
                       <span>{countdown}</span>
@@ -265,27 +263,25 @@ export default function FlashSaleSection() {
                   <div className="flex flex-col sm:flex-row gap-2.5 pt-3 border-t border-[#E5E5E0]">
                     <button
                       onClick={() => handleOrderDeal(deal)}
-                      disabled={isExpired}
-                      className={`flex-1 h-12 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all font-heading tracking-wide uppercase tactile-btn cursor-pointer ${
-                        isExpired
-                          ? 'bg-[#E5E5E0] text-[#777777] cursor-not-allowed'
-                          : 'bg-[#059669] hover:bg-[#047857] text-white shadow-2xs'
-                      }`}
+                      className="flex-1 h-12 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all font-heading tracking-wide uppercase tactile-btn cursor-pointer bg-[#059669] hover:bg-[#047857] text-white shadow-2xs"
                     >
-                      <span>{isExpired ? 'หมดช่วงโปร' : 'ฝากสั่งซื้อทันที'}</span>
+                      <span>ฝากสั่งซื้อทันที</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                     
-                    {!isExpired && getSizeChartUrl(deal) && (
+                    {getSizeChartUrl(deal) && (
                       <button
-                        onClick={() => setSizeChartModalUrl(getSizeChartUrl(deal))}
+                        onClick={() => {
+                          setSizeChartBroken(false);
+                          setSizeChartModalUrl(getSizeChartUrl(deal));
+                        }}
                         className="px-4 h-12 bg-white hover:bg-[#F4F4F0] border border-[#D4D4CE] text-[#111111] rounded-xl text-sm font-semibold transition-all cursor-pointer font-heading tactile-btn"
                       >
                         ตารางไซส์
                       </button>
                     )}
 
-                    {!isExpired && deal.affiliate_url && (
+                    {deal.affiliate_url && (
                       <a
                         href={deal.affiliate_url}
                         target="_blank"
@@ -378,11 +374,31 @@ export default function FlashSaleSection() {
               </button>
             </div>
             <div className="w-full max-h-[75vh] overflow-auto rounded-xl bg-white border border-[#E5E5E0]">
-              <img
-                src={sizeChartModalUrl}
-                alt="Brand Size Chart"
-                className="w-full h-auto object-contain mx-auto"
-              />
+              {sizeChartBroken ? (
+                <div className="p-8 text-center space-y-3">
+                  <p className="text-sm font-semibold text-[#444444]">
+                    ไม่สามารถโหลดรูปตารางไซส์ได้ในขณะนี้
+                  </p>
+                  <a
+                    href="https://lin.ee/ByS27YW"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 h-11 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-xl transition-all font-heading"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    สอบถามไซส์กับแอดมินทาง LINE
+                  </a>
+                </div>
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={sizeChartModalUrl}
+                  alt="Brand Size Chart"
+                  fetchPriority="low"
+                  onError={() => setSizeChartBroken(true)}
+                  className="w-full h-auto object-contain mx-auto"
+                />
+              )}
             </div>
           </div>
         </div>

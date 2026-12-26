@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { MessageCircle, Send, ArrowRight, ShieldCheck, X } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { isPromotionExpired } from '@/lib/promotionUtils';
+import SafeImage from '@/components/SafeImage';
 
 interface Promotion {
   id: number;
@@ -43,10 +45,11 @@ const BRAND_SIZE_CHARTS: Record<string, string> = {
 };
 
 export default function HeroSection({ selectedTestimonial }: { selectedTestimonial?: any }) {
-  // Latest Promotion State
-  const [latestDeal, setLatestDeal] = useState<Promotion | null>(null);
-  const [loadingDeal, setLoadingDeal] = useState(true);
+  // Active Promotions State (filtered to exclude expired deals)
+  const [deals, setDeals] = useState<Promotion[]>([]);
+  const [now, setNow] = useState<number>(() => Date.now());
   const [sizeChartModalUrl, setSizeChartModalUrl] = useState<string | null>(null);
+  const [sizeChartBroken, setSizeChartBroken] = useState(false);
 
   // Deal order copy details
   const [showDealModal, setShowDealModal] = useState(false);
@@ -54,25 +57,35 @@ export default function HeroSection({ selectedTestimonial }: { selectedTestimoni
   const [orderedDealPrice, setOrderedDealPrice] = useState('');
 
   useEffect(() => {
-    async function fetchLatestDeal() {
+    async function fetchLatestDeals() {
       try {
         const { data, error } = await supabase
           .from('promotions')
           .select('*')
           .eq('is_active', true)
           .order('created_at', { ascending: false })
-          .limit(1);
+          .limit(20);
         if (!error && data && data.length > 0) {
-          setLatestDeal(data[0]);
+          setDeals(data);
         }
       } catch (err) {
         console.error('Error fetching latest deal for Hero:', err);
-      } finally {
-        setLoadingDeal(false);
       }
     }
-    fetchLatestDeal();
+    fetchLatestDeals();
   }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 10000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const latestDeal = useMemo(
+    () => deals.find((deal) => !isPromotionExpired(deal.end_time, now)) || null,
+    [deals, now]
+  );
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -229,17 +242,12 @@ export default function HeroSection({ selectedTestimonial }: { selectedTestimoni
             <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
               
               <div className="md:col-span-5 aspect-[4/3] rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0]">
-                {latestDeal.img_url ? (
-                  <img
-                    src={latestDeal.img_url}
-                    alt={latestDeal.title}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-sm text-[#777777]">
-                    ไม่มีรูปภาพ
-                  </div>
-                )}
+                <SafeImage
+                  src={latestDeal.img_url}
+                  alt={latestDeal.title}
+                  fetchPriority="high"
+                  className="w-full h-full object-cover"
+                />
               </div>
 
               <div className="md:col-span-7 flex flex-col justify-between">
@@ -286,7 +294,10 @@ export default function HeroSection({ selectedTestimonial }: { selectedTestimoni
 
                   {getSizeChartUrl(latestDeal) && (
                     <button
-                      onClick={() => setSizeChartModalUrl(getSizeChartUrl(latestDeal))}
+                      onClick={() => {
+                        setSizeChartBroken(false);
+                        setSizeChartModalUrl(getSizeChartUrl(latestDeal));
+                      }}
                       className="px-5 h-12 bg-white hover:bg-[#F4F4F0] border border-[#D4D4CE] text-[#111111] text-sm font-semibold rounded-xl transition-all cursor-pointer font-heading tactile-btn"
                     >
                       ตารางไซส์
@@ -389,11 +400,31 @@ export default function HeroSection({ selectedTestimonial }: { selectedTestimoni
               </button>
             </div>
             <div className="w-full max-h-[75vh] overflow-auto rounded-xl bg-white border border-[#E5E5E0]">
-              <img
-                src={sizeChartModalUrl}
-                alt="Brand Size Chart"
-                className="w-full h-auto object-contain mx-auto"
-              />
+              {sizeChartBroken ? (
+                <div className="p-8 text-center space-y-3">
+                  <p className="text-sm font-semibold text-[#444444]">
+                    ไม่สามารถโหลดรูปตารางไซส์ได้ในขณะนี้
+                  </p>
+                  <a
+                    href="https://lin.ee/ByS27YW"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-5 h-11 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-xl transition-all font-heading"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    สอบถามไซส์กับแอดมินทาง LINE
+                  </a>
+                </div>
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={sizeChartModalUrl}
+                  alt="Brand Size Chart"
+                  fetchPriority="low"
+                  onError={() => setSizeChartBroken(true)}
+                  className="w-full h-auto object-contain mx-auto"
+                />
+              )}
             </div>
           </div>
         </div>
