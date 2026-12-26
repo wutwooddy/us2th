@@ -19,24 +19,27 @@ interface Promotion {
   size_chart_url: string | null;
 }
 
+const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+const SIZE_CHART_BASE_URL = `${SUPABASE_URL}/storage/v1/object/public/assets/sizechart`;
+
 const BRAND_SIZE_CHARTS: Record<string, string> = {
-  nike: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/nike.jpg',
-  jordan: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/nike.jpg',
-  adidas: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/adidas.jpg',
-  newbalance: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/newbalance.jpg',
-  'new balance': 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/newbalance.jpg',
-  asics: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/asics.jpg',
-  converse: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/converse.jpg',
-  diadora: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/diadora.jpg',
-  hoka: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/hoka.jpg',
-  mizuno: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/mizuno.jpg',
-  salomon: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/salomon.jpg',
-  vans: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/vans.jpg',
-  puma: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/puma.jpg',
-  reebok: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/reebok.jpg',
-  'on running': 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/on.jpg',
-  'on cloud': 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/on.jpg',
-  on: 'https://ftzmepexrmwiwhfjtgvp.supabase.co/storage/v1/object/public/assets/sizechart/on.jpg'
+  nike: `${SIZE_CHART_BASE_URL}/nike.jpg`,
+  jordan: `${SIZE_CHART_BASE_URL}/nike.jpg`,
+  adidas: `${SIZE_CHART_BASE_URL}/adidas.jpg`,
+  newbalance: `${SIZE_CHART_BASE_URL}/newbalance.jpg`,
+  'new balance': `${SIZE_CHART_BASE_URL}/newbalance.jpg`,
+  asics: `${SIZE_CHART_BASE_URL}/asics.jpg`,
+  converse: `${SIZE_CHART_BASE_URL}/converse.jpg`,
+  diadora: `${SIZE_CHART_BASE_URL}/diadora.jpg`,
+  hoka: `${SIZE_CHART_BASE_URL}/hoka.jpg`,
+  mizuno: `${SIZE_CHART_BASE_URL}/mizuno.jpg`,
+  salomon: `${SIZE_CHART_BASE_URL}/salomon.jpg`,
+  vans: `${SIZE_CHART_BASE_URL}/vans.jpg`,
+  puma: `${SIZE_CHART_BASE_URL}/puma.jpg`,
+  reebok: `${SIZE_CHART_BASE_URL}/reebok.jpg`,
+  'on running': `${SIZE_CHART_BASE_URL}/on.jpg`,
+  'on cloud': `${SIZE_CHART_BASE_URL}/on.jpg`,
+  on: `${SIZE_CHART_BASE_URL}/on.jpg`,
 };
 
 const formatPriceString = (price: string) => {
