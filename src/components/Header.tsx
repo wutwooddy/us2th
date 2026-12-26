@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { MessageCircle, Send } from 'lucide-react';
+import { trackEvent } from '@/lib/analytics';
 
 export default function Header() {
   return (
@@ -65,6 +66,12 @@ export default function Header() {
             href="https://lin.ee/ByS27YW"
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() =>
+              trackEvent('click_social_contact', {
+                channel: 'line_oa',
+                location: 'header',
+              })
+            }
             className="min-h-[44px] flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-bold rounded-lg transition-all tracking-wide shadow-2xs font-heading cursor-pointer tactile-btn"
           >
             <MessageCircle className="w-4 h-4 shrink-0" />
@@ -76,6 +83,12 @@ export default function Header() {
             href="https://www.facebook.com/us2th"
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() =>
+              trackEvent('click_social_contact', {
+                channel: 'facebook_page',
+                location: 'header',
+              })
+            }
             className="hidden sm:flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2 bg-white hover:bg-[#F4F4F0] border border-[#D4D4CE] text-[#111111] text-xs sm:text-sm font-semibold rounded-lg transition-all tracking-wide font-heading cursor-pointer tactile-btn shadow-2xs"
           >
             <Send className="w-3.5 h-3.5 text-[#555555] shrink-0" />

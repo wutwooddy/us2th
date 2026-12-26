@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { MessageCircle, Bell, AlertCircle, ArrowUpRight } from 'lucide-react';
+import { trackEvent } from '@/lib/analytics';
 
 export default function OpenChatBanner() {
   return (
@@ -60,6 +61,12 @@ export default function OpenChatBanner() {
                 href="https://bit.ly/3FFICJz"
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() =>
+                  trackEvent('click_social_contact', {
+                    channel: 'line_openchat',
+                    location: 'openchat_banner',
+                  })
+                }
                 className="w-full h-14 bg-[#059669] hover:bg-[#047857] text-white text-base font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-2xs font-heading tracking-wide uppercase tactile-btn"
               >
                 <MessageCircle className="w-5 h-5" />

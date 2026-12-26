@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { MessageCircle, Send } from 'lucide-react';
+import { trackEvent } from '@/lib/analytics';
 
 export default function StickyMobileBottomBar() {
   return (
@@ -11,6 +12,12 @@ export default function StickyMobileBottomBar() {
         href="https://lin.ee/ByS27YW"
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() =>
+          trackEvent('click_social_contact', {
+            channel: 'line_oa',
+            location: 'sticky_mobile_bar',
+          })
+        }
         className="flex-1 h-12 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 tactile-btn shadow-2xs tracking-wide"
       >
         <MessageCircle className="w-4 h-4" />
@@ -22,6 +29,12 @@ export default function StickyMobileBottomBar() {
         href="https://m.me/us2th"
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() =>
+          trackEvent('click_social_contact', {
+            channel: 'facebook_messenger',
+            location: 'sticky_mobile_bar',
+          })
+        }
         className="flex-1 h-12 bg-[#F4F4F0] hover:bg-[#EAEAE5] border border-[#D4D4CE] text-[#111111] text-sm font-bold rounded-xl flex items-center justify-center gap-2 tactile-btn tracking-wide"
       >
         <Send className="w-4 h-4 text-[#555555]" />

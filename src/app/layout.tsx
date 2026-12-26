@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Kanit, Sarabun } from "next/font/google";
+import AnalyticsProvider from "@/components/AnalyticsProvider";
 import "./globals.css";
 
 const kanit = Kanit({
@@ -34,6 +35,7 @@ export default function RootLayout({
     >
       <body className="bg-[#FBFBFA] text-[#111111] antialiased selection:bg-[#111111] selection:text-white">
         {children}
+        <AnalyticsProvider gaId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID} />
       </body>
     </html>
   );

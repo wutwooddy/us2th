@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { isPromotionExpired } from '@/lib/promotionUtils';
+import { trackEvent } from '@/lib/analytics';
 import SafeImage from '@/components/SafeImage';
 import { Zap, Check, MessageCircle, Send, Timer, X, ArrowRight, ExternalLink } from 'lucide-react';
 
@@ -110,6 +111,13 @@ export default function FlashSaleSection({
   }, []);
 
   const handleOrderDeal = (deal: Promotion) => {
+    trackEvent('click_flashsale_deal', {
+      deal_id: deal.id,
+      deal_title: deal.title,
+      deal_price: deal.deal_price,
+      source: 'flashsale_section',
+    });
+
     const text = `สวัสดีครับ สนใจสั่งซื้อสินค้าดีลโปรโมชั่นนี้ครับ:\n\n${deal.title}\nราคาพิเศษ: ${deal.deal_price}\n${deal.sizes ? `ไซส์: ${deal.sizes}\n` : ''}${deal.shipping_time ? `ระยะเวลาจัดส่ง: ${deal.shipping_time}\n` : ''}`;
     
     navigator.clipboard.writeText(text)
@@ -290,6 +298,14 @@ export default function FlashSaleSection({
                         href={deal.affiliate_url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() =>
+                          trackEvent('click_flashsale_deal', {
+                            deal_id: deal.id,
+                            deal_title: deal.title,
+                            deal_price: deal.deal_price,
+                            source: 'flashsale_external_post',
+                          })
+                        }
                         className="px-4 h-12 bg-white hover:bg-[#F4F4F0] border border-[#D4D4CE] text-[#555555] hover:text-[#111111] rounded-xl text-sm flex items-center justify-center transition-all tactile-btn"
                         title="ดูโพสต์ต้นฉบับ"
                       >

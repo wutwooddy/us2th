@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { trackEvent } from '@/lib/analytics';
 import { Send, CheckCircle2, AlertTriangle, Loader2, MessageCircle } from 'lucide-react';
 
 export default function InquiryForm() {
@@ -51,6 +52,10 @@ export default function InquiryForm() {
         ]);
 
       if (error) throw error;
+
+      trackEvent('submit_sourcing_inquiry', {
+        category,
+      });
 
       setSubmittedData({
         category: getCategoryLabel(category),

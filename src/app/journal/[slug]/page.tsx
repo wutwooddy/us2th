@@ -10,6 +10,7 @@ import SafetyBanner from '@/components/SafetyBanner';
 import StickyMobileBottomBar from '@/components/StickyMobileBottomBar';
 import SafeImage from '@/components/SafeImage';
 import ArticleCtaBlock from '@/components/ArticleCtaBlock';
+import ArticleReadTracker from '@/components/ArticleReadTracker';
 import { mockArticles } from '@/lib/mockArticles';
 import {
   formatThaiArticleDate,
@@ -119,6 +120,15 @@ export default async function ArticlePage({ params }: PageProps) {
   const normalizedCategory = normalizeCategoryTag(article.category);
   const pageUrl = `${SITE_URL}/journal/${slug}`;
 
+  const specRows = [
+    { label: 'ชื่อรุ่น (Model)', value: article.model_name?.trim() || '', mono: false },
+    { label: 'รหัสสินค้า (Style Code)', value: article.style_code?.trim() || '', mono: true },
+    { label: 'วันวางจำหน่าย (Release Date)', value: article.release_date?.trim() || '', mono: false },
+    { label: 'ราคาป้ายต่างประเทศ (Retail Price)', value: article.retail_price?.trim() || '', mono: true },
+  ].filter((row) => Boolean(row.value));
+
+  const shouldShowReleaseSpecs = Boolean(article.show_release_specs) && specRows.length > 0;
+
   const articleSchema = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
@@ -149,6 +159,11 @@ export default async function ArticlePage({ params }: PageProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
+      />
+      <ArticleReadTracker
+        title={article.title}
+        slug={slug}
+        category={normalizedCategory}
       />
 
       <SafetyBanner />
@@ -217,8 +232,47 @@ export default async function ArticlePage({ params }: PageProps) {
             {renderMarkdownBlocks(article.content || '')}
           </div>
 
+          {/* Optional Toggleable Release Specs Table */}
+          {shouldShowReleaseSpecs && (
+            <section
+              aria-label="ข้อมูลรุ่นสินค้า"
+              className="mt-8 sm:mt-10 rounded-2xl border border-[#E5E5E0] bg-[#FBFBFA] overflow-hidden"
+            >
+              <div className="px-4 sm:px-6 py-3.5 bg-[#111111] text-white flex items-center justify-between gap-2">
+                <span className="text-xs sm:text-sm font-bold font-heading tracking-wide">
+                  ข้อมูลรุ่นสินค้า (Release Specs)
+                </span>
+                <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-400">
+                  SPEC SHEET
+                </span>
+              </div>
+              <dl className="divide-y divide-[#E5E5E0]">
+                {specRows.map((row) => (
+                  <div
+                    key={row.label}
+                    className="px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4"
+                  >
+                    <dt className="text-xs sm:text-sm font-semibold text-[#666666] font-heading">
+                      {row.label}
+                    </dt>
+                    <dd
+                      className={`text-sm sm:text-[15px] font-bold text-[#111111] break-words sm:text-right ${
+                        row.mono ? 'font-mono' : 'font-sans'
+                      }`}
+                    >
+                      {row.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
           {/* Automatic US2TH Conversion CTA Block */}
-          <ArticleCtaBlock articleTitle={article.title} />
+          <ArticleCtaBlock
+            articleTitle={article.title}
+            modelName={article.model_name}
+          />
         </article>
       </main>
 

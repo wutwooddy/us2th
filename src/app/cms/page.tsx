@@ -76,6 +76,11 @@ interface Article {
   img_url: string | null;
   featured: boolean;
   status?: string | null;
+  model_name?: string | null;
+  style_code?: string | null;
+  release_date?: string | null;
+  retail_price?: string | null;
+  show_release_specs?: boolean | null;
   created_at: string;
 }
 
@@ -185,6 +190,11 @@ export default function Us2thCmsPage() {
   const [artImgUrl, setArtImgUrl] = useState('');
   const [artExcerpt, setArtExcerpt] = useState('');
   const [artContent, setArtContent] = useState('');
+  const [artModelName, setArtModelName] = useState('');
+  const [artStyleCode, setArtStyleCode] = useState('');
+  const [artReleaseDate, setArtReleaseDate] = useState('');
+  const [artRetailPrice, setArtRetailPrice] = useState('');
+  const [artShowReleaseSpecs, setArtShowReleaseSpecs] = useState(false);
   const [artSaveLoading, setArtSaveLoading] = useState(false);
   const [artSuccessMsg, setArtSuccessMsg] = useState('');
   const [statusColumnNotice, setStatusColumnNotice] = useState('');
@@ -334,6 +344,11 @@ export default function Us2thCmsPage() {
     setArtImgUrl('');
     setArtExcerpt('');
     setArtContent('');
+    setArtModelName('');
+    setArtStyleCode('');
+    setArtReleaseDate('');
+    setArtRetailPrice('');
+    setArtShowReleaseSpecs(false);
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -539,6 +554,11 @@ export default function Us2thCmsPage() {
     setArtImgUrl(art.img_url || '');
     setArtExcerpt(art.excerpt || '');
     setArtContent(art.content || '');
+    setArtModelName(art.model_name || '');
+    setArtStyleCode(art.style_code || '');
+    setArtReleaseDate(art.release_date || '');
+    setArtRetailPrice(art.retail_price || '');
+    setArtShowReleaseSpecs(Boolean(art.show_release_specs));
     setTimeout(() => {
       articleFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 50);
@@ -578,25 +598,37 @@ export default function Us2thCmsPage() {
         content: artContent,
       };
 
-      const isMissingStatusColumn = (error: { code?: string; message?: string } | null) => {
+      const extendedPayload = {
+        ...basePayload,
+        status: artStatus,
+        model_name: artModelName.trim() || null,
+        style_code: artStyleCode.trim() || null,
+        release_date: artReleaseDate.trim() || null,
+        retail_price: artRetailPrice.trim() || null,
+        show_release_specs: artShowReleaseSpecs,
+      };
+
+      const isMissingExtendedColumn = (error: { code?: string; message?: string } | null) => {
         if (!error) return false;
         return (
           error.code === '42703' ||
           error.code === 'PGRST204' ||
-          /column.*status|status.*schema cache/i.test(error.message || '')
+          /column.*(status|model_name|style_code|release_date|retail_price|show_release_specs)|(status|model_name|style_code|release_date|retail_price|show_release_specs).*schema cache/i.test(
+            error.message || ''
+          )
         );
       };
 
-      let savedWithoutStatusColumn = false;
+      let savedWithFallbackColumns = false;
 
       if (editingArticleId !== null) {
         let { error } = await supabase
           .from('articles')
-          .update({ ...basePayload, status: artStatus })
+          .update(extendedPayload)
           .eq('id', editingArticleId);
 
-        if (isMissingStatusColumn(error)) {
-          savedWithoutStatusColumn = true;
+        if (isMissingExtendedColumn(error)) {
+          savedWithFallbackColumns = true;
           const fallbackRes = await supabase
             .from('articles')
             .update(basePayload)
@@ -613,17 +645,17 @@ export default function Us2thCmsPage() {
         await triggerRevalidate(pathsToRevalidate);
 
         setArtSuccessMsg(
-          artStatus === 'draft' && !savedWithoutStatusColumn
+          artStatus === 'draft' && !savedWithFallbackColumns
             ? 'บันทึกบทความเป็นฉบับร่าง (Draft) สำเร็จแล้ว!'
             : 'อัปเดตบทความและรีเฟรชหน้าเว็บสำเร็จแล้ว!'
         );
       } else {
         let { error } = await supabase
           .from('articles')
-          .insert({ ...basePayload, featured: false, status: artStatus });
+          .insert({ ...extendedPayload, featured: false });
 
-        if (isMissingStatusColumn(error)) {
-          savedWithoutStatusColumn = true;
+        if (isMissingExtendedColumn(error)) {
+          savedWithFallbackColumns = true;
           const fallbackRes = await supabase
             .from('articles')
             .insert({ ...basePayload, featured: false });
@@ -634,15 +666,15 @@ export default function Us2thCmsPage() {
 
         await triggerRevalidate(['/', '/journal', `/journal/${finalSlug}`, '/sitemap.xml']);
         setArtSuccessMsg(
-          artStatus === 'draft' && !savedWithoutStatusColumn
+          artStatus === 'draft' && !savedWithFallbackColumns
             ? 'สร้างบทความฉบับร่าง (Draft) สำเร็จแล้ว!'
             : 'เผยแพร่บทความใหม่ขึ้นเว็บไซต์สำเร็จแล้ว!'
         );
       }
 
-      if (savedWithoutStatusColumn) {
+      if (savedWithFallbackColumns) {
         setStatusColumnNotice(
-          'หมายเหตุ: ตาราง landing.articles ยังไม่มีคอลัมน์ status ระบบจึงบันทึกและแสดงผลเป็น Published อัตโนมัติ (สามารถรัน SQL เพิ่มคอลัมน์ status เพื่อเปิดใช้โหมด Draft ได้ทันที)'
+          'หมายเหตุ: ตาราง landing.articles ยังไม่มีคอลัมน์ status หรือคอลัมน์ข้อมูลรุ่น (model_name/style_code/release_date/retail_price/show_release_specs) ระบบจึงบันทึกด้วยฟิลด์พื้นฐานก่อน — กรุณารัน ALTER SQL ใน Supabase เพื่อเปิดใช้งานครบทุกช่อง'
         );
       }
 
@@ -1746,6 +1778,85 @@ export default function Us2thCmsPage() {
                       onChange={(e) => setArtExcerpt(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl p-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
                     />
+                  </div>
+
+                  {/* Optional Toggleable Release Specs Table Config */}
+                  <div className="md:col-span-12 bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900 font-heading">
+                          ตารางข้อมูลรุ่นท้ายบทความ (Release Specs — Optional)
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          เปิด/ปิดการแสดงตารางข้อมูลรุ่นได้รายบทความ • รหัสสินค้าและราคาป้ายต่างประเทศจะ<strong>ไม่ถูกใส่</strong>ในปุ่ม &ldquo;คัดลอกโพสต์ FB&rdquo;
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setArtShowReleaseSpecs((v) => !v)}
+                        className={`min-h-[44px] px-4 rounded-xl text-xs font-bold border transition-colors cursor-pointer font-heading shrink-0 ${
+                          artShowReleaseSpecs
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        {artShowReleaseSpecs ? 'เปิดแสดงตาราง (ON)' : 'ปิดแสดงตาราง (OFF)'}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1 uppercase tracking-wider font-heading">
+                          ชื่อรุ่น (Model Name)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="เช่น Air Jordan 1 Low OG"
+                          value={artModelName}
+                          onChange={(e) => setArtModelName(e.target.value)}
+                          className="w-full min-h-[44px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1 uppercase tracking-wider font-heading">
+                          รหัสสินค้า (Style Code)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="เช่น CZ0790-100"
+                          value={artStyleCode}
+                          onChange={(e) => setArtStyleCode(e.target.value)}
+                          className="w-full min-h-[44px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1 uppercase tracking-wider font-heading">
+                          วันวางจำหน่าย (Release Date)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="เช่น 15 ก.พ. 2027"
+                          value={artReleaseDate}
+                          onChange={(e) => setArtReleaseDate(e.target.value)}
+                          className="w-full min-h-[44px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1 uppercase tracking-wider font-heading">
+                          ราคาป้ายต่างประเทศ (Retail Price)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="เช่น $140 USD"
+                          value={artRetailPrice}
+                          onChange={(e) => setArtRetailPrice(e.target.value)}
+                          className="w-full min-h-[44px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-mono"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
 

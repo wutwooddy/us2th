@@ -17,6 +17,7 @@ import {
 import { supabase } from '@/lib/supabaseClient';
 import { isPromotionExpired } from '@/lib/promotionUtils';
 import { formatThaiArticleDate, normalizeCategoryTag } from '@/lib/articleUtils';
+import { trackEvent } from '@/lib/analytics';
 import type { Article } from '@/lib/mockArticles';
 import SafeImage from '@/components/SafeImage';
 
@@ -160,6 +161,13 @@ export default function HeroSection({
   };
 
   const handleOrderDeal = (deal: Promotion) => {
+    trackEvent('click_flashsale_deal', {
+      deal_id: deal.id,
+      deal_title: deal.title,
+      deal_price: deal.deal_price,
+      source: 'hero_highlight',
+    });
+
     const text = `สวัสดีครับ สนใจสั่งซื้อสินค้าดีลโปรโมชั่นนี้ครับ:\n\n${deal.title}\nราคาพิเศษ: ${deal.deal_price}\n${deal.sizes ? `ไซส์: ${deal.sizes}\n` : ''}${deal.shipping_time ? `ระยะเวลาจัดส่ง: ${deal.shipping_time}\n` : ''}`;
     navigator.clipboard
       .writeText(text)
@@ -203,6 +211,12 @@ export default function HeroSection({
               href="https://lin.ee/ByS27YW"
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackEvent('click_social_contact', {
+                  channel: 'line_oa',
+                  location: 'hero_top',
+                })
+              }
               className="min-h-[48px] px-5 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading shadow-2xs tactile-btn"
             >
               <MessageCircle className="w-4 h-4 shrink-0" />

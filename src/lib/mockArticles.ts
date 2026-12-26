@@ -9,6 +9,11 @@ export interface Article {
   img_url: string;
   featured: boolean;
   status?: 'draft' | 'published' | string | null;
+  model_name?: string | null;
+  style_code?: string | null;
+  release_date?: string | null;
+  retail_price?: string | null;
+  show_release_specs?: boolean | null;
   created_at: string;
   date: string;
 }
