@@ -8,7 +8,7 @@ import Header from '@/components/Header';
 import LiveTickerBar from '@/components/LiveTickerBar';
 import HeroSection from '@/components/HeroSection';
 import FlashSaleSection from '@/components/FlashSaleSection';
-import DeliveredGallery from '@/components/DeliveredGallery';
+import DeliveredGallery, { type DeliveryItem } from '@/components/DeliveredGallery';
 import TestimonialsSection, { type ReviewItem } from '@/components/TestimonialsSection';
 import MagazineSection from '@/components/MagazineSection';
 import OpenChatBanner from '@/components/OpenChatBanner';
@@ -23,9 +23,10 @@ export default async function Home() {
   let initialPromotions: any[] = [];
   let initialArticles: Article[] = [];
   let initialReviews: ReviewItem[] = [];
+  let initialDeliveries: DeliveryItem[] = [];
 
   try {
-    const [promosRes, articlesRes, reviewsRes] = await Promise.all([
+    const [promosRes, articlesRes, reviewsRes, deliveriesRes] = await Promise.all([
       supabase
         .from('promotions')
         .select('*')
@@ -39,6 +40,13 @@ export default async function Home() {
         .limit(20),
       supabase
         .from('reviews')
+        .select('*')
+        .eq('is_visible', true)
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(12),
+      supabase
+        .from('deliveries')
         .select('*')
         .eq('is_visible', true)
         .order('is_pinned', { ascending: false })
@@ -58,9 +66,13 @@ export default async function Home() {
         .slice(0, 10);
     }
 
-    // Gracefully fallback if landing.reviews table has not been created yet
+    // Gracefully fallback if landing.reviews / landing.deliveries tables are empty or not yet created
     if (!reviewsRes.error && reviewsRes.data && reviewsRes.data.length > 0) {
       initialReviews = reviewsRes.data as ReviewItem[];
+    }
+
+    if (!deliveriesRes.error && deliveriesRes.data && deliveriesRes.data.length > 0) {
+      initialDeliveries = deliveriesRes.data as DeliveryItem[];
     }
   } catch (err) {
     console.error('Error prefetching homepage data from Supabase:', err);
@@ -98,9 +110,11 @@ export default async function Home() {
         {/* 4. US2TH Journal (Latest Sneaker & Streetwear News) */}
         <MagazineSection initialArticles={initialArticles} />
 
-        {/* 5. รีวิว & ส่งมอบจริง (From landing.reviews, with seamless fallback) */}
+        {/* 5. ประวัติการส่งมอบจริง / ผลงานจัดส่งล่าสุด (from landing.deliveries) */}
+        <DeliveredGallery initialDeliveries={initialDeliveries} />
+
+        {/* 6. เสียงตอบรับจากลูกค้าจริง (from landing.reviews) */}
         <TestimonialsSection initialReviews={initialReviews} />
-        {initialReviews.length === 0 && <DeliveredGallery />}
 
         {/* Sourcing Inquiry Form & OpenChat Community */}
         <InquiryForm />

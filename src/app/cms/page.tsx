@@ -15,6 +15,7 @@ import {
 } from '@/lib/socialCaption';
 import type { NormalizedInquiry } from '@/app/api/cms/inquiries/route';
 import type { ReviewRecord } from '@/app/api/cms/reviews/route';
+import type { DeliveryRecord } from '@/app/api/cms/deliveries/route';
 import ImageUploader from '@/components/cms/ImageUploader';
 import MarkdownArticleEditor from '@/components/cms/MarkdownArticleEditor';
 import InquiriesTab from '@/components/cms/InquiriesTab';
@@ -139,9 +140,12 @@ export default function Us2thCmsPage() {
   const [inquiryWarnings, setInquiryWarnings] = useState<string[]>([]);
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [reviewsTableMissing, setReviewsTableMissing] = useState(false);
+  const [deliveries, setDeliveries] = useState<DeliveryRecord[]>([]);
+  const [deliveriesTableMissing, setDeliveriesTableMissing] = useState(false);
   const [loadingList, setLoadingList] = useState(false);
   const [loadingInquiries, setLoadingInquiries] = useState(false);
   const [loadingReviews, setLoadingReviews] = useState(false);
+  const [loadingDeliveries, setLoadingDeliveries] = useState(false);
 
   // Search & Filter states
   const [dealSearch, setDealSearch] = useState('');
@@ -237,6 +241,26 @@ export default function Us2thCmsPage() {
     }
   }, [storedAdminKey, password]);
 
+  const fetchDeliveries = useCallback(async (adminKeyOverride?: string) => {
+    const keyToUse = adminKeyOverride || storedAdminKey || password;
+    if (!keyToUse) return;
+    setLoadingDeliveries(true);
+    try {
+      const res = await fetch('/api/cms/deliveries', {
+        headers: { 'x-admin-password': keyToUse },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setDeliveries(Array.isArray(data.deliveries) ? data.deliveries : []);
+        setDeliveriesTableMissing(Boolean(data.tableMissing));
+      }
+    } catch (err) {
+      console.error('Error fetching deliveries:', err);
+    } finally {
+      setLoadingDeliveries(false);
+    }
+  }, [storedAdminKey, password]);
+
   const fetchData = useCallback(async (adminKeyOverride?: string) => {
     setLoadingList(true);
     try {
@@ -253,7 +277,8 @@ export default function Us2thCmsPage() {
     }
     void fetchInquiries(adminKeyOverride);
     void fetchReviews(adminKeyOverride);
-  }, [fetchInquiries, fetchReviews]);
+    void fetchDeliveries(adminKeyOverride);
+  }, [fetchInquiries, fetchReviews, fetchDeliveries]);
 
   useEffect(() => {
     const session = sessionStorage.getItem('us2th_admin_session');
@@ -752,9 +777,11 @@ export default function Us2thCmsPage() {
     [inquiries]
   );
 
-  const visibleReviewsCount = useMemo(
-    () => reviews.filter((r) => r.is_visible).length,
-    [reviews]
+  const visibleReviewsAndDeliveriesCount = useMemo(
+    () =>
+      reviews.filter((r) => r.is_visible).length +
+      deliveries.filter((d) => d.is_visible).length,
+    [reviews, deliveries]
   );
 
   if (checkingAuth) {
@@ -970,6 +997,7 @@ export default function Us2thCmsPage() {
             onClick={() => {
               setActiveTab('reviews');
               void fetchReviews();
+              void fetchDeliveries();
             }}
             className={`min-h-[48px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer font-heading ${
               activeTab === 'reviews'
@@ -986,7 +1014,7 @@ export default function Us2thCmsPage() {
                   : 'bg-white text-slate-600 border border-slate-200'
               }`}
             >
-              {visibleReviewsCount}/{reviews.length}
+              {visibleReviewsAndDeliveriesCount}/{reviews.length + deliveries.length}
             </span>
           </button>
         </nav>
@@ -1976,10 +2004,14 @@ export default function Us2thCmsPage() {
         {activeTab === 'reviews' && (
           <ReviewsTab
             reviews={reviews}
-            loading={loadingReviews}
-            tableMissing={reviewsTableMissing}
+            loadingReviews={loadingReviews}
+            reviewsTableMissing={reviewsTableMissing}
+            deliveries={deliveries}
+            loadingDeliveries={loadingDeliveries}
+            deliveriesTableMissing={deliveriesTableMissing}
             adminPassword={activeAdminPassword}
-            onRefresh={() => void fetchReviews()}
+            onRefreshReviews={() => void fetchReviews()}
+            onRefreshDeliveries={() => void fetchDeliveries()}
             onToast={showToast}
           />
         )}
