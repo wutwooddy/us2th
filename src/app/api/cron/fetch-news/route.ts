@@ -116,16 +116,81 @@ async function fetchNewsFromRSS(): Promise<FeedItem[]> {
   return items;
 }
 
-function parseGeminiJson(rawText: string): Record<string, unknown> | null {
-  const cleaned = rawText
-    .trim()
+interface GeminiAttemptError {
+  model: string;
+  status?: number;
+  code?: string;
+  message: string;
+}
+
+interface GeminiPart {
+  text?: unknown;
+  thought?: boolean;
+}
+
+interface ParsedGeminiResult {
+  data: Record<string, unknown> | null;
+  parseError?: string;
+}
+
+function sanitizeErrorMessage(message: string): string {
+  return message.replace(/([?&]key=)[^&\s"']+/gi, '$1***');
+}
+
+function extractGeminiText(geminiData: {
+  candidates?: Array<{
+    content?: { parts?: GeminiPart[] };
+  }>;
+}): string {
+  const parts = geminiData.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
+
+  const nonThoughtText = parts
+    .filter((part) => !part?.thought && typeof part?.text === 'string')
+    .map((part) => part.text as string)
+    .join('');
+
+  if (nonThoughtText.trim()) return nonThoughtText;
+
+  return parts
+    .filter((part) => typeof part?.text === 'string')
+    .map((part) => part.text as string)
+    .join('');
+}
+
+function parseGeminiJson(rawText: string): ParsedGeminiResult {
+  const trimmed = rawText.trim();
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const cleaned = (fencedMatch ? fencedMatch[1] : trimmed)
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
-  try {
-    return JSON.parse(cleaned);
-  } catch {
+
+  const tryParseObject = (candidateText: string): Record<string, unknown> | null => {
+    const parsed: unknown = JSON.parse(candidateText);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
     return null;
+  };
+
+  try {
+    const obj = tryParseObject(cleaned);
+    if (obj) return { data: obj };
+    return { data: null, parseError: 'JSON root is not an object' };
+  } catch (firstErr) {
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      try {
+        const obj = tryParseObject(cleaned.slice(firstBrace, lastBrace + 1));
+        if (obj) return { data: obj };
+      } catch {
+        // Fall through to report the initial JSON.parse error
+      }
+    }
+    const errMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+    return { data: null, parseError: errMsg };
   }
 }
 
@@ -250,12 +315,13 @@ async function runFetchNews() {
 }`;
 
     let parsedResult: Record<string, unknown> | null = null;
-    const modelsToTry = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+    const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+    const geminiErrors: GeminiAttemptError[] = [];
 
     for (const modelName of modelsToTry) {
       try {
         const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -272,24 +338,97 @@ async function runFetchNews() {
 
         if (geminiRes.ok) {
           const geminiData = await geminiRes.json();
-          const rawJsonText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (typeof rawJsonText === 'string' && rawJsonText.trim()) {
-            const parsed = parseGeminiJson(rawJsonText);
-            if (
-              parsed &&
-              typeof parsed.title === 'string' &&
-              typeof parsed.content === 'string' &&
-              /[ก-๙]/.test(parsed.title)
-            ) {
-              parsedResult = parsed;
-              break;
-            }
+          const rawJsonText = extractGeminiText(geminiData);
+
+          if (!rawJsonText.trim()) {
+            const finishReason = geminiData?.candidates?.[0]?.finishReason;
+            const blockReason = geminiData?.promptFeedback?.blockReason;
+            const reason = String(blockReason || finishReason || 'EMPTY_RESPONSE');
+            const detail = `Gemini returned empty text (reason: ${reason})`;
+            console.error(`Gemini model ${modelName}: ${detail}`);
+            geminiErrors.push({
+              model: modelName,
+              status: geminiRes.status,
+              code: reason,
+              message: detail,
+            });
+            continue;
           }
+
+          const { data: parsed, parseError } = parseGeminiJson(rawJsonText);
+          if (!parsed) {
+            const snippet = rawJsonText.trim().slice(0, 180).replace(/\s+/g, ' ');
+            const detail = `JSON parse failed (${parseError || 'unknown error'}): ${snippet}`;
+            console.error(`Gemini model ${modelName}: ${detail}`);
+            geminiErrors.push({
+              model: modelName,
+              status: geminiRes.status,
+              code: 'JSON_PARSE_ERROR',
+              message: detail,
+            });
+            continue;
+          }
+
+          if (
+            typeof parsed.title === 'string' &&
+            typeof parsed.content === 'string' &&
+            /[ก-๙]/.test(parsed.title)
+          ) {
+            parsedResult = parsed;
+            break;
+          }
+
+          const detail = 'Gemini JSON missing Thai title or content field';
+          console.error(`Gemini model ${modelName}: ${detail}`, {
+            hasTitle: typeof parsed.title === 'string',
+            hasContent: typeof parsed.content === 'string',
+          });
+          geminiErrors.push({
+            model: modelName,
+            status: geminiRes.status,
+            code: 'INVALID_TRANSLATION_PAYLOAD',
+            message: detail,
+          });
         } else {
-          console.warn(`Gemini model ${modelName} returned status ${geminiRes.status}`);
+          const errorBodyText = await geminiRes.text();
+          let apiCode: string | undefined;
+          let apiMessage = errorBodyText.trim().slice(0, 300);
+
+          try {
+            const errorJson = JSON.parse(errorBodyText) as {
+              error?: { status?: string; message?: string };
+            };
+            if (errorJson?.error?.status) {
+              apiCode = errorJson.error.status;
+            }
+            if (errorJson?.error?.message) {
+              apiMessage = errorJson.error.message;
+            }
+          } catch {
+            // Keep raw text snippet when error body is not JSON
+          }
+
+          const safeMessage = sanitizeErrorMessage(apiMessage || `HTTP ${geminiRes.status}`);
+          console.error(
+            `Gemini model ${modelName} returned HTTP ${geminiRes.status}${apiCode ? ` (${apiCode})` : ''}:`,
+            safeMessage
+          );
+          geminiErrors.push({
+            model: modelName,
+            status: geminiRes.status,
+            code: apiCode,
+            message: safeMessage,
+          });
         }
       } catch (err) {
-        console.warn(`Gemini model ${modelName} request failed:`, err);
+        const rawErrMsg = err instanceof Error ? err.message : String(err);
+        const safeErrMsg = sanitizeErrorMessage(rawErrMsg);
+        console.error(`Gemini model ${modelName} request failed:`, safeErrMsg);
+        geminiErrors.push({
+          model: modelName,
+          code: 'REQUEST_ERROR',
+          message: safeErrMsg,
+        });
       }
     }
 
@@ -299,12 +438,24 @@ async function runFetchNews() {
       typeof parsedResult.content !== 'string' ||
       !/[ก-๙]/.test(parsedResult.title)
     ) {
-      console.error('Gemini synthesis failed or returned non-Thai content. Skipping article creation.');
+      const errorSummary = geminiErrors
+        .map(
+          (e) =>
+            `[${e.model}${e.status ? ` HTTP ${e.status}` : ''}${e.code ? ` ${e.code}` : ''}] ${e.message}`
+        )
+        .join(' | ');
+
+      console.error(
+        'Gemini synthesis failed or returned non-Thai content. Skipping article creation.',
+        geminiErrors
+      );
       return NextResponse.json(
         {
           success: false,
-          error:
-            'การแปลบทความเป็นภาษาไทยไม่สำเร็จ ขอยกเลิกการบันทึกเพื่อป้องกันบทความภาษาอังกฤษหลุดไปหน้าเว็บ',
+          error: errorSummary
+            ? `การแปลบทความเป็นภาษาไทยไม่สำเร็จ ขอยกเลิกการบันทึกเพื่อป้องกันบทความภาษาอังกฤษหลุดไปหน้าเว็บ (${errorSummary})`
+            : 'การแปลบทความเป็นภาษาไทยไม่สำเร็จ ขอยกเลิกการบันทึกเพื่อป้องกันบทความภาษาอังกฤษหลุดไปหน้าเว็บ',
+          details: geminiErrors,
         },
         { status: 500 }
       );
