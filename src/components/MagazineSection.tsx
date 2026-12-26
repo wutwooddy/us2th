@@ -5,7 +5,11 @@ import { supabase } from '@/lib/supabaseClient';
 import { ArrowRight, ArrowUpRight, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { mockArticles, Article } from '@/lib/mockArticles';
-import { formatThaiArticleDate, normalizeCategoryTag } from '@/lib/articleUtils';
+import {
+  formatThaiArticleDate,
+  isArticlePublished,
+  normalizeCategoryTag,
+} from '@/lib/articleUtils';
 import SafeImage from '@/components/SafeImage';
 
 interface MagazineSectionProps {
@@ -31,7 +35,12 @@ export default function MagazineSection({ initialArticles }: MagazineSectionProp
 
         if (error) throw error;
         if (data && data.length > 0) {
-          setArticles(data as Article[]);
+          const published = (data as Article[]).filter((article) =>
+            isArticlePublished(article)
+          );
+          if (published.length > 0) {
+            setArticles(published);
+          }
         }
       } catch (err) {
         console.error('Error fetching articles from Supabase: ', err);

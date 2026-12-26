@@ -8,6 +8,7 @@ export interface Article {
   read_time: string;
   img_url: string;
   featured: boolean;
+  status?: 'draft' | 'published' | string | null;
   created_at: string;
   date: string;
 }

@@ -61,6 +61,18 @@ export function formatThaiArticleDate(
   return `${day} ${month} ${year}`;
 }
 
+export type ArticleStatus = 'draft' | 'published';
+
+export function normalizeArticleStatus(status?: string | null): ArticleStatus {
+  if (!status) return 'published';
+  return status.trim().toLowerCase() === 'draft' ? 'draft' : 'published';
+}
+
+export function isArticlePublished(article?: { status?: string | null } | null): boolean {
+  if (!article) return false;
+  return normalizeArticleStatus(article.status) === 'published';
+}
+
 export function toBasicSlug(input: string, maxLength = 48): string {
   return input
     .toLowerCase()

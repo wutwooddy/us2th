@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { supabase } from '@/lib/supabaseClient';
+import { isArticlePublished } from '@/lib/articleUtils';
 
 export const revalidate = 3600;
 
@@ -22,15 +23,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  // 2. Fetch dynamic articles from Supabase
+  // 2. Fetch dynamic published articles from Supabase
   try {
     const { data: articles } = await supabase
       .from('articles')
-      .select('slug, created_at')
+      .select('*')
       .order('created_at', { ascending: false });
 
-    if (articles && articles.length > 0) {
-      const articleUrls: MetadataRoute.Sitemap = articles.map((article) => ({
+    const publishedArticles = (articles || []).filter((article) =>
+      isArticlePublished(article)
+    );
+
+    if (publishedArticles.length > 0) {
+      const articleUrls: MetadataRoute.Sitemap = publishedArticles.map((article) => ({
         url: `${baseUrl}/journal/${article.slug}`,
         lastModified: article.created_at ? new Date(article.created_at) : new Date(),
         changeFrequency: 'weekly',

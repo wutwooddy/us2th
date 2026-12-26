@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { isArticlePublished } from '@/lib/articleUtils';
 import { mockArticles, Article } from '@/lib/mockArticles';
 import SafetyBanner from '@/components/SafetyBanner';
 import Header from '@/components/Header';
@@ -41,7 +42,7 @@ export default async function JournalArchivePage() {
       .order('created_at', { ascending: false });
 
     if (!error && data && data.length > 0) {
-      articles = data as Article[];
+      articles = (data as Article[]).filter((article) => isArticlePublished(article));
     }
   } catch (err) {
     console.error('Error loading articles for /journal:', err);

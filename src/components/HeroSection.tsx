@@ -1,9 +1,23 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { MessageCircle, Send, ArrowRight, ShieldCheck, X } from 'lucide-react';
+import Link from 'next/link';
+import {
+  MessageCircle,
+  Send,
+  ArrowRight,
+  ArrowUpRight,
+  ShieldCheck,
+  X,
+  Timer,
+  Clock,
+  Zap,
+  Flame,
+} from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { isPromotionExpired } from '@/lib/promotionUtils';
+import { formatThaiArticleDate, normalizeCategoryTag } from '@/lib/articleUtils';
+import type { Article } from '@/lib/mockArticles';
 import SafeImage from '@/components/SafeImage';
 
 interface Promotion {
@@ -44,18 +58,43 @@ const BRAND_SIZE_CHARTS: Record<string, string> = {
   on: `${SIZE_CHART_BASE_URL}/on.jpg`,
 };
 
+function formatPriceString(price: string) {
+  const clean = price.replace(/[^0-9]/g, '');
+  if (!clean) return price;
+  return `฿${Number(clean).toLocaleString('th-TH')}`;
+}
+
+function getCountdownLabel(endTimeStr: string | null, nowMs: number): string | null {
+  if (!endTimeStr) return null;
+  const end = new Date(endTimeStr).getTime();
+  if (Number.isNaN(end)) return null;
+  const diff = end - nowMs;
+  if (diff <= 0) return null;
+
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+  const mins = Math.floor((diff / 1000 / 60) % 60);
+  const secs = Math.floor((diff / 1000) % 60);
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  return days > 0
+    ? `${days} วัน ${pad(hours)}:${pad(mins)}:${pad(secs)}`
+    : `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+}
+
 export default function HeroSection({
   initialPromotions,
+  initialArticles,
 }: {
   initialPromotions?: Promotion[];
+  initialArticles?: Article[];
 }) {
-  // Active Promotions State (filtered to exclude expired deals)
   const [deals, setDeals] = useState<Promotion[]>(initialPromotions || []);
   const [now, setNow] = useState<number>(() => Date.now());
   const [sizeChartModalUrl, setSizeChartModalUrl] = useState<string | null>(null);
   const [sizeChartBroken, setSizeChartBroken] = useState(false);
 
-  // Deal order copy details
+  // Deal order copy modal
   const [showDealModal, setShowDealModal] = useState(false);
   const [orderedDealTitle, setOrderedDealTitle] = useState('');
   const [orderedDealPrice, setOrderedDealPrice] = useState('');
@@ -69,11 +108,11 @@ export default function HeroSection({
           .eq('is_active', true)
           .order('created_at', { ascending: false })
           .limit(20);
-        if (!error && data && data.length > 0) {
-          setDeals(data);
+        if (!error && data) {
+          setDeals(data as Promotion[]);
         }
       } catch (err) {
-        console.error('Error fetching latest deal for Hero:', err);
+        console.error('Error fetching latest deals for Hero:', err);
       }
     }
     fetchLatestDeals();
@@ -82,14 +121,18 @@ export default function HeroSection({
   useEffect(() => {
     const timer = setInterval(() => {
       setNow(Date.now());
-    }, 10000);
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
 
-  const latestDeal = useMemo(
-    () => deals.find((deal) => !isPromotionExpired(deal.end_time, now)) || null,
+  const activeHighlightDeals = useMemo(
+    () => deals.filter((deal) => !isPromotionExpired(deal.end_time, now)).slice(0, 2),
     [deals, now]
   );
+
+  const articles = initialArticles || [];
+  const featuredStory = articles[0] || null;
+  const fallbackStories = articles.slice(1, 3);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -116,15 +159,10 @@ export default function HeroSection({
     return null;
   };
 
-  const formatPriceString = (price: string) => {
-    const clean = price.replace(/[^0-9]/g, '');
-    if (!clean) return price;
-    return `฿${Number(clean).toLocaleString('th-TH')}`;
-  };
-
   const handleOrderDeal = (deal: Promotion) => {
     const text = `สวัสดีครับ สนใจสั่งซื้อสินค้าดีลโปรโมชั่นนี้ครับ:\n\n${deal.title}\nราคาพิเศษ: ${deal.deal_price}\n${deal.sizes ? `ไซส์: ${deal.sizes}\n` : ''}${deal.shipping_time ? `ระยะเวลาจัดส่ง: ${deal.shipping_time}\n` : ''}`;
-    navigator.clipboard.writeText(text)
+    navigator.clipboard
+      .writeText(text)
       .then(() => {
         setOrderedDealTitle(deal.title);
         setOrderedDealPrice(deal.deal_price);
@@ -136,199 +174,346 @@ export default function HeroSection({
   };
 
   return (
-    <section className="relative w-full bg-[#FBFBFA] border-b border-[#E5E5E0] text-[#111111] overflow-x-hidden pt-10 sm:pt-14 pb-16 sm:pb-24">
-      
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        
-        {/* Top Editorial Header */}
-        <div className="max-w-4xl mx-auto text-center mb-10 md:mb-14">
-          
-          {/* Eyebrow */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#D4D4CE] text-xs font-semibold text-[#111111] mb-6 shadow-2xs">
-            <span className="w-2 h-2 rounded-full bg-[#059669]" />
-            <span className="tracking-wide uppercase font-heading">บริการรับสั่งซื้อและนำเข้าของแท้ 100%</span>
+    <section className="relative w-full bg-[#FBFBFA] border-b border-[#E5E5E0] text-[#111111] overflow-x-hidden pt-6 sm:pt-8 pb-12 sm:pb-16">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
+        {/* Compact Editorial Positioning Strip + Primary CTAs */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#E5E5E0] pb-5">
+          <div className="min-w-0 text-left">
+            <div className="inline-flex items-center gap-2 text-[11px] font-mono font-bold text-[#059669] uppercase tracking-[0.16em] mb-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#059669]" />
+              <span>US2TH DAILY EDITION • GLOBAL SOURCING</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#111111] leading-[1.25] font-heading break-words">
+              ข่าวสนีกเกอร์อัปเดตทุกวัน &amp; ดีลนำเข้าของแท้ 100%
+            </h1>
+            <p className="text-sm sm:text-base text-[#555555] mt-1.5 max-w-2xl leading-relaxed font-sans">
+              ฝากสั่งซื้อสนีกเกอร์ไซส์ใหญ่ สตรีทแวร์ และของสะสมจาก USA / JP / EU / UK ราคาเหมาจ่ายเบ็ดเสร็จ จบที่หน้าบ้าน ไม่มีบวกเพิ่ม
+            </p>
           </div>
 
-          {/* Headline - Big, Clear & High Contrast for 40+ Readers */}
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#111111] leading-[1.2] mb-5 font-heading">
-            สั่งซื้อและนำเข้าของสะสมหายาก
-            <span className="block text-[#555555] font-normal mt-1 text-2xl sm:text-4xl lg:text-5xl">
-              สนีกเกอร์ลิมิเต็ดจากทั่วทุกมุมโลก
-            </span>
-          </h1>
-
-          {/* Subtext - 18px comfortable body */}
-          <p className="max-w-2xl mx-auto text-base sm:text-lg text-[#444444] leading-relaxed font-sans mb-8">
-            บริการรับกดและเคลียร์ภาษีเบ็ดเสร็จ ส่งตรงถึงหน้าบ้านคุณในราคาเหมาจ่ายยอดเดียวจบ ไร้กังวลเรื่องค่าใช้จ่ายเพิ่มเติมภายหลัง
-          </p>
-
-          {/* Clean Primary Actions (No duplicate input form) */}
-          <div className="flex flex-wrap items-center justify-center gap-4">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
             <a
               href="#inquiry"
-              className="h-14 px-8 bg-[#111111] hover:bg-[#222222] text-white text-base font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading tracking-wide shadow-2xs tactile-btn"
+              className="min-h-[48px] px-5 bg-[#111111] hover:bg-[#222222] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading shadow-2xs tactile-btn"
             >
               <span>ฝากหาของ / เช็คราคาฟรี</span>
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </a>
-
             <a
               href="https://lin.ee/ByS27YW"
               target="_blank"
               rel="noopener noreferrer"
-              className="h-14 px-8 bg-[#059669] hover:bg-[#047857] text-white text-base font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading tracking-wide shadow-2xs tactile-btn"
+              className="min-h-[48px] px-5 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading shadow-2xs tactile-btn"
             >
-              <MessageCircle className="w-5 h-5" />
+              <MessageCircle className="w-4 h-4 shrink-0" />
               <span>ทักแชท LINE OA</span>
             </a>
           </div>
-
         </div>
 
-        {/* 3 Core Value Pillars - Clear White Bento Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-          
-          <div className="bg-white border border-[#E5E5E0] p-6 rounded-2xl shadow-2xs text-left">
-            <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#059669] flex items-center justify-center font-bold mb-4">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-bold text-[#111111] mb-2 font-heading">
-              การันตีของแท้ 100%
-            </h3>
-            <p className="text-sm text-[#555555] leading-relaxed font-sans">
-              ตรวจสอบประวัติผู้ขายและสภาพสินค้าอย่างเข้มงวดทุกรายการ หากพบสินค้าปลอมยินดีคืนเงินเต็มจำนวนทันที
-            </p>
-          </div>
-
-          <div className="bg-white border border-[#E5E5E0] p-6 rounded-2xl shadow-2xs text-left">
-            <div className="w-10 h-10 rounded-xl bg-[#F4F4F0] text-[#111111] flex items-center justify-center font-bold mb-4 font-mono">
-              ฿
-            </div>
-            <h3 className="text-lg font-bold text-[#111111] mb-2 font-heading">
-              ราคาเหมาจ่ายเบ็ดเสร็จ
-            </h3>
-            <p className="text-sm text-[#555555] leading-relaxed font-sans">
-              รวมค่าสินค้า ค่ากด ค่าส่งข้ามประเทศ และเคลียร์ภาษีศุลกากรครบ จบในยอดเดียว ไม่มีบวกเพิ่มหน้าบ้านแน่นอน
-            </p>
-          </div>
-
-          <div className="bg-white border border-[#E5E5E0] p-6 rounded-2xl shadow-2xs text-left">
-            <div className="flex items-center gap-1.5 mb-4">
-              <span className="text-xl">🇺🇸</span>
-              <span className="text-xl">🇯🇵</span>
-              <span className="text-xl">🇪🇺</span>
-              <span className="text-xl">🇬🇧</span>
-              <span className="text-xl">🇰🇷</span>
-            </div>
-            <h3 className="text-lg font-bold text-[#111111] mb-2 font-heading">
-              สั่งได้ทั่วทุกมุมโลก
-            </h3>
-            <p className="text-sm text-[#555555] leading-relaxed font-sans">
-              มีโกดังรับของในสหรัฐอเมริกา ญี่ปุ่น อังกฤษ ยุโรป เกาหลีใต้ และฮ่องกง พร้อมรอบบินตรงถึงไทยสม่ำเสมอ
-            </p>
-          </div>
-
-        </div>
-
-        {/* Featured Deal Section */}
-        {latestDeal && (
-          <div className="bg-white border border-[#E5E5E0] rounded-2xl p-6 md:p-8 shadow-xs max-w-4xl mx-auto text-left">
-            <div className="flex items-center justify-between pb-4 mb-6 border-b border-[#E5E5E0]">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded bg-[#F4F4F0] text-xs font-bold text-[#111111] uppercase tracking-wider font-heading">
-                  ดีลแนะนำวันนี้
-                </span>
-                <span className="text-sm text-[#666666] font-sans">สินค้าราคาพิเศษพร้อมส่งมอบ</span>
-              </div>
-              <span className="text-xs font-semibold text-[#059669] font-mono">AUTHENTIC VERIFIED</span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-              
-              <div className="md:col-span-5 aspect-[4/3] rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0]">
+        {/* Dynamic Asymmetric Magazine Hero Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
+          {/* LEFT (7 cols): Featured Story Today */}
+          {featuredStory && (
+            <Link
+              href={`/journal/${featuredStory.slug}`}
+              className="lg:col-span-7 group flex flex-col bg-white border border-[#E5E5E0] hover:border-[#111111]/40 rounded-2xl overflow-hidden shadow-2xs hover:shadow-md transition-all min-w-0 text-left"
+            >
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F4F4F0]">
                 <SafeImage
-                  src={latestDeal.img_url}
-                  alt={latestDeal.title}
+                  src={featuredStory.img_url}
+                  alt={featuredStory.title}
                   fetchPriority="high"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700 ease-out"
                 />
+                {/* Top Left Badges */}
+                <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#059669] text-white text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider shadow-xs">
+                    <Flame className="w-3 h-3" />
+                    UPDATED TODAY
+                  </span>
+                  <span className="px-2.5 py-1 rounded-md bg-[#111111]/90 text-white text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider">
+                    {normalizeCategoryTag(featuredStory.category)}
+                  </span>
+                </div>
               </div>
 
-              <div className="md:col-span-7 flex flex-col justify-between">
-                <div>
-                  <h3 className="text-xl sm:text-2xl font-bold text-[#111111] leading-snug mb-3 font-heading">
-                    {latestDeal.title}
-                  </h3>
-                  
-                  {latestDeal.description && (
-                    <p className="text-sm text-[#555555] leading-relaxed mb-4 font-sans">
-                      {latestDeal.description}
+              <div className="p-5 sm:p-6 lg:p-7 flex flex-col justify-between flex-grow gap-4 min-w-0">
+                <div className="space-y-2.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#666666] font-sans">
+                    <span>{formatThaiArticleDate(featuredStory.created_at, featuredStory.date)}</span>
+                    <span className="text-[#CCCCCC]" aria-hidden="true">
+                      •
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" />
+                      {featuredStory.read_time || '4 min read'}
+                    </span>
+                  </div>
+
+                  <h2 className="text-xl sm:text-2xl lg:text-[28px] font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.3] font-heading break-words">
+                    {featuredStory.title}
+                  </h2>
+
+                  {featuredStory.excerpt && (
+                    <p className="text-sm sm:text-[15px] text-[#555555] leading-[1.7] line-clamp-2 font-sans break-words">
+                      {featuredStory.excerpt}
                     </p>
                   )}
-
-                  {/* HUGE, PROMINENT PRICE TAG FOR 40+ LEGIBILITY */}
-                  <div className="bg-[#FBFBFA] border border-[#E5E5E0] p-4 rounded-xl mb-6">
-                    <span className="text-xs text-[#666666] font-medium block mb-1">ราคาเหมาจ่ายรวมส่งถึงหน้าบ้าน:</span>
-                    <div className="flex items-baseline gap-3">
-                      <span className="text-3xl sm:text-4xl font-black text-[#111111] font-mono tracking-tight">
-                        {formatPriceString(latestDeal.deal_price)}
-                      </span>
-                      {latestDeal.original_price && (
-                        <span className="text-base text-[#777777] line-through font-mono">
-                          {latestDeal.original_price}
-                        </span>
-                      )}
-                    </div>
-                    {latestDeal.sizes && (
-                      <div className="text-xs text-[#555555] mt-2">
-                        <strong className="text-[#111111]">ไซส์ที่มี:</strong> {latestDeal.sizes}
-                      </div>
-                    )}
-                  </div>
                 </div>
 
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    onClick={() => handleOrderDeal(latestDeal)}
-                    className="flex-1 min-w-[200px] h-12 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading tracking-wide tactile-btn shadow-2xs"
-                  >
-                    <span>ฝากสั่งซื้อดีลนี้ทันที</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-
-                  {getSizeChartUrl(latestDeal) && (
-                    <button
-                      onClick={() => {
-                        setSizeChartBroken(false);
-                        setSizeChartModalUrl(getSizeChartUrl(latestDeal));
-                      }}
-                      className="px-5 h-12 bg-white hover:bg-[#F4F4F0] border border-[#D4D4CE] text-[#111111] text-sm font-semibold rounded-xl transition-all cursor-pointer font-heading tactile-btn"
-                    >
-                      ตารางไซส์
-                    </button>
-                  )}
+                <div className="pt-3 border-t border-[#E5E5E0] flex items-center justify-between gap-2">
+                  <span className="text-xs font-mono font-semibold text-[#666666] uppercase tracking-wider">
+                    FEATURED STORY TODAY
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-sm font-bold text-[#111111] group-hover:text-[#059669] font-heading transition-colors">
+                    <span>อ่านบทความเต็ม</span>
+                    <ArrowUpRight className="w-4 h-4 text-[#059669] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                  </span>
                 </div>
               </div>
+            </Link>
+          )}
 
+          {/* RIGHT (5 cols): Live Deal Highlight (1–2 active deals) OR Stories #2–#3 Fallback */}
+          <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
+            {activeHighlightDeals.length > 0 ? (
+              <>
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#111111] uppercase tracking-wider">
+                    <Zap className="w-4 h-4 text-[#059669]" />
+                    LIVE DEAL HIGHLIGHT
+                  </span>
+                  <a
+                    href="#flashsale"
+                    className="text-xs font-bold text-[#059669] hover:text-[#047857] inline-flex items-center gap-1 font-heading"
+                  >
+                    <span>ดูดีลทั้งหมด</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+
+                <div className="flex flex-col gap-4 flex-1">
+                  {activeHighlightDeals.map((deal) => {
+                    const countdown = getCountdownLabel(deal.end_time, now);
+                    const sizeChartUrl = getSizeChartUrl(deal);
+                    const isSingle = activeHighlightDeals.length === 1;
+
+                    return (
+                      <div
+                        key={deal.id}
+                        className="bg-white border border-[#D4D4CE] hover:border-[#111111]/40 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3.5 flex-1 transition-all min-w-0 text-left"
+                      >
+                        <div
+                          className={`flex gap-3.5 min-w-0 ${
+                            isSingle ? 'flex-col' : 'flex-row items-start'
+                          }`}
+                        >
+                          <div
+                            className={`relative rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0 ${
+                              isSingle ? 'w-full aspect-[16/10]' : 'w-24 h-24 sm:w-28 sm:h-28'
+                            }`}
+                          >
+                            <SafeImage
+                              src={deal.img_url}
+                              alt={deal.title}
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                            />
+                            {countdown && isSingle && (
+                              <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#111111] text-white text-[11px] font-mono font-bold">
+                                <Timer className="w-3.5 h-3.5 text-[#059669]" />
+                                {countdown}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            {countdown && !isSingle && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#111111] text-white text-[10px] font-mono font-bold">
+                                <Timer className="w-3 h-3 text-[#059669]" />
+                                {countdown}
+                              </span>
+                            )}
+
+                            <h3 className="text-sm sm:text-base font-bold text-[#111111] leading-snug line-clamp-2 font-heading break-words">
+                              {deal.title}
+                            </h3>
+
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <span className="text-xl sm:text-2xl font-black text-[#111111] font-mono tracking-tight">
+                                {formatPriceString(deal.deal_price)}
+                              </span>
+                              {deal.original_price && (
+                                <span className="text-xs sm:text-sm text-[#777777] line-through font-mono">
+                                  {deal.original_price}
+                                </span>
+                              )}
+                            </div>
+
+                            {deal.sizes && (
+                              <p className="text-xs text-[#555555] line-clamp-1 font-sans">
+                                <strong className="text-[#111111]">ไซส์:</strong> {deal.sizes}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 pt-2 border-t border-[#E5E5E0]">
+                          <button
+                            type="button"
+                            onClick={() => handleOrderDeal(deal)}
+                            className="flex-1 min-h-[44px] px-4 bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all font-heading cursor-pointer tactile-btn"
+                          >
+                            <span>ฝากสั่งซื้อดีลนี้</span>
+                            <ArrowRight className="w-4 h-4 shrink-0" />
+                          </button>
+                          {sizeChartUrl && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSizeChartBroken(false);
+                                setSizeChartModalUrl(sizeChartUrl);
+                              }}
+                              className="min-h-[44px] px-3.5 bg-white hover:bg-[#F4F4F0] border border-[#D4D4CE] text-[#111111] text-xs font-bold rounded-xl transition-all cursor-pointer font-heading shrink-0"
+                            >
+                              ตารางไซส์
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              /* Fallback when no active Flash Sale deals today: show Stories #2 and #3 */
+              <>
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#111111] uppercase tracking-wider">
+                    <Flame className="w-4 h-4 text-[#059669]" />
+                    MORE STORIES TODAY
+                  </span>
+                  <Link
+                    href="/journal"
+                    className="text-xs font-bold text-[#059669] hover:text-[#047857] inline-flex items-center gap-1 font-heading"
+                  >
+                    <span>คลังบทความ</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+
+                <div className="flex flex-col gap-4 flex-1">
+                  {fallbackStories.map((story) => (
+                    <Link
+                      key={story.id}
+                      href={`/journal/${story.slug}`}
+                      className="group bg-white border border-[#E5E5E0] hover:border-[#111111]/40 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3 flex-1 transition-all min-w-0 text-left"
+                    >
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                          <SafeImage
+                            src={story.img_url}
+                            alt={story.title}
+                            loading="lazy"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono font-bold uppercase tracking-wider text-[#059669]">
+                            <span>{normalizeCategoryTag(story.category)}</span>
+                            <span className="text-[#CCCCCC]">•</span>
+                            <span className="text-[#666666] font-sans normal-case font-normal">
+                              {formatThaiArticleDate(story.created_at, story.date)}
+                            </span>
+                          </div>
+                          <h3 className="text-sm sm:text-base font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-snug line-clamp-2 font-heading break-words">
+                            {story.title}
+                          </h3>
+                          {story.excerpt && (
+                            <p className="text-xs text-[#555555] line-clamp-2 leading-relaxed font-sans">
+                              {story.excerpt}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-[#E5E5E0] flex items-center justify-between text-xs">
+                        <span className="text-[#666666] font-sans">
+                          {story.read_time || '4 min read'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-bold text-[#111111] group-hover:text-[#059669] font-heading">
+                          อ่านต่อ <ArrowUpRight className="w-3.5 h-3.5 text-[#059669]" />
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Compact 3-Pillar Trust Strip */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+          <div className="bg-white border border-[#E5E5E0] px-4 py-3.5 rounded-xl flex items-center gap-3 text-left min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-[#ECFDF5] text-[#059669] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-[#111111] font-heading leading-tight">
+                การันตีของแท้ 100%
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5 truncate">
+                คัดกรองผู้ขายเข้มงวด พบปลอมคืนเงินเต็มจำนวน
+              </p>
             </div>
           </div>
-        )}
 
+          <div className="bg-white border border-[#E5E5E0] px-4 py-3.5 rounded-xl flex items-center gap-3 text-left min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-[#F4F4F0] text-[#111111] flex items-center justify-center font-mono font-black shrink-0">
+              ฿
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-[#111111] font-heading leading-tight">
+                ราคาเหมาจ่ายเบ็ดเสร็จ
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5 truncate">
+                จบที่หน้าบ้านยอดเดียว ไม่มีบวกเพิ่มภายหลัง
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E5E5E0] px-4 py-3.5 rounded-xl flex items-center gap-3 text-left min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-[#F4F4F0] text-[#111111] flex items-center justify-center text-sm shrink-0">
+              ✈️
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-[#111111] font-heading leading-tight">
+                สั่งได้ทั่วโลก (USA / JP / EU / UK)
+              </h3>
+              <p className="text-xs text-[#555555] mt-0.5 truncate">
+                รอบบินตรงถึงไทยสม่ำเสมอ พร้อมอัปเดตสถานะ
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Deal Order Modal */}
       {showDealModal && (
-        <div 
+        <div
           onClick={() => setShowDealModal(false)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
         >
-          <div 
+          <div
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-lg bg-white border border-[#D4D4CE] p-6 sm:p-8 rounded-2xl shadow-xl relative text-left font-sans text-[#111111]"
           >
             <button
+              type="button"
               onClick={() => setShowDealModal(false)}
-              className="absolute top-5 right-5 text-[#777777] hover:text-[#111111] p-1.5 transition-colors"
+              className="absolute top-5 right-5 text-[#777777] hover:text-[#111111] p-1.5 transition-colors cursor-pointer"
               aria-label="ปิดหน้าต่าง"
             >
               <X className="w-5 h-5" />
@@ -350,8 +535,12 @@ export default function HeroSection({
 
               <div className="bg-[#FBFBFA] border border-[#E5E5E0] p-4 rounded-xl text-sm space-y-1 font-sans">
                 <span className="text-[#777777] block font-medium">รายการดีล:</span>
-                <div className="text-[#111111] font-bold text-base">{orderedDealTitle}</div>
-                <div className="text-[#059669] font-mono font-bold text-lg">{orderedDealPrice}</div>
+                <div className="text-[#111111] font-bold text-base break-words">
+                  {orderedDealTitle}
+                </div>
+                <div className="text-[#059669] font-mono font-bold text-lg">
+                  {orderedDealPrice}
+                </div>
               </div>
 
               <div className="flex flex-col gap-2.5 pt-2">
@@ -396,8 +585,9 @@ export default function HeroSection({
                 ตารางเทียบขนาดมาตรฐาน (SIZE CHART)
               </span>
               <button
+                type="button"
                 onClick={() => setSizeChartModalUrl(null)}
-                className="text-[#777777] hover:text-[#111111] p-1.5 transition-colors"
+                className="text-[#777777] hover:text-[#111111] p-1.5 transition-colors cursor-pointer"
                 aria-label="ปิดหน้าต่าง"
               >
                 <X className="w-5 h-5" />
@@ -433,7 +623,6 @@ export default function HeroSection({
           </div>
         </div>
       )}
-
     </section>
   );
 }

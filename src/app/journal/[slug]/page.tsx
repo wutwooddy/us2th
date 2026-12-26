@@ -11,7 +11,12 @@ import StickyMobileBottomBar from '@/components/StickyMobileBottomBar';
 import SafeImage from '@/components/SafeImage';
 import ArticleCtaBlock from '@/components/ArticleCtaBlock';
 import { mockArticles } from '@/lib/mockArticles';
-import { formatThaiArticleDate, normalizeCategoryTag } from '@/lib/articleUtils';
+import {
+  formatThaiArticleDate,
+  isArticlePublished,
+  normalizeCategoryTag,
+} from '@/lib/articleUtils';
+import { renderMarkdownBlocks } from '@/lib/markdownRenderer';
 
 export const revalidate = 60;
 
@@ -30,10 +35,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   try {
     const { data } = await supabase
       .from('articles')
-      .select('title, excerpt, img_url, created_at')
+      .select('*')
       .eq('slug', slug)
       .single();
-    if (data) {
+    if (data && isArticlePublished(data)) {
       article = data;
     }
   } catch {
@@ -79,46 +84,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-function renderArticleBlocks(content: string) {
-  const blocks = content
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean);
-
-  return blocks.map((block, index) => {
-    if (block.startsWith('### ')) {
-      return (
-        <h3
-          key={index}
-          className="text-lg sm:text-xl font-bold text-[#111111] font-heading leading-[1.4] pt-2 break-words"
-        >
-          {block.replace(/^###\s+/, '')}
-        </h3>
-      );
-    }
-
-    if (block.startsWith('## ')) {
-      return (
-        <h2
-          key={index}
-          className="text-xl sm:text-2xl font-bold text-[#111111] font-heading leading-[1.4] pt-3 break-words"
-        >
-          {block.replace(/^##\s+/, '')}
-        </h2>
-      );
-    }
-
-    return (
-      <p
-        key={index}
-        className="text-[#333333] text-[15px] sm:text-base lg:text-[17px] leading-[1.75] whitespace-pre-line font-sans break-words"
-      >
-        {block}
-      </p>
-    );
-  });
-}
-
 export default async function ArticlePage({ params }: PageProps) {
   const { slug } = await params;
 
@@ -130,6 +95,9 @@ export default async function ArticlePage({ params }: PageProps) {
       .eq('slug', slug)
       .single();
     if (data) {
+      if (!isArticlePublished(data)) {
+        notFound();
+      }
       article = data;
     }
   } catch (err) {
@@ -246,7 +214,7 @@ export default async function ArticlePage({ params }: PageProps) {
 
           {/* Content Body */}
           <div className="space-y-5">
-            {renderArticleBlocks(article.content || '')}
+            {renderMarkdownBlocks(article.content || '')}
           </div>
 
           {/* Automatic US2TH Conversion CTA Block */}

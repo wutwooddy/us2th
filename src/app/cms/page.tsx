@@ -1,0 +1,1994 @@
+'use client';
+
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { supabase } from '@/lib/supabaseClient';
+import { isPromotionExpired } from '@/lib/promotionUtils';
+import {
+  formatThaiArticleDate,
+  normalizeArticleStatus,
+  normalizeCategoryTag,
+  type ArticleStatus,
+} from '@/lib/articleUtils';
+import {
+  buildDealFacebookCaption,
+  buildArticleFacebookCaption,
+} from '@/lib/socialCaption';
+import type { NormalizedInquiry } from '@/app/api/cms/inquiries/route';
+import type { ReviewRecord } from '@/app/api/cms/reviews/route';
+import ImageUploader from '@/components/cms/ImageUploader';
+import MarkdownArticleEditor from '@/components/cms/MarkdownArticleEditor';
+import InquiriesTab from '@/components/cms/InquiriesTab';
+import ReviewsTab from '@/components/cms/ReviewsTab';
+import SafeImage from '@/components/SafeImage';
+import Link from 'next/link';
+import {
+  Lock,
+  Trash2,
+  Plus,
+  Clock,
+  ArrowLeft,
+  BookOpen,
+  Zap,
+  LogOut,
+  CheckCircle,
+  AlertCircle,
+  Sparkles,
+  RefreshCw,
+  Pencil,
+  X,
+  Save,
+  Copy,
+  Files,
+  Search,
+  MessageSquareText,
+  ExternalLink,
+  Share2,
+  Check,
+  FileEdit,
+  Globe,
+  Star,
+} from 'lucide-react';
+
+interface Promotion {
+  id: number;
+  title: string;
+  deal_price: string;
+  original_price: string | null;
+  img_url: string | null;
+  affiliate_url: string | null;
+  end_time: string | null;
+  is_active: boolean;
+  shipping_time: string | null;
+  description: string | null;
+  sizes: string | null;
+  size_chart_url: string | null;
+}
+
+interface Article {
+  id: number;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  content: string | null;
+  category: string | null;
+  read_time: string | null;
+  img_url: string | null;
+  featured: boolean;
+  status?: string | null;
+  created_at: string;
+}
+
+const DEFAULT_SHIPPING_OPTIONS = [
+  { value: '✈️ พรีออเดอร์ 20-30 วัน', label: '✈️ พรีออเดอร์ 20-30 วัน (USA/UK/EU)' },
+  { value: '✈️ พรีออเดอร์ 15-20 วัน', label: '✈️ พรีออเดอร์ 15-20 วัน (JP/KR/CN)' },
+  { value: '📦 พร้อมส่งในไทย 2-5 วัน', label: '📦 พร้อมส่งในไทย 2-5 วัน (สินค้าอยู่ไทย)' },
+];
+
+const DEFAULT_ARTICLE_CATEGORIES = [
+  'FOOTWEAR',
+  'DROP',
+  'STREETWEAR',
+  'SIZE GUIDE',
+  'COLLECTIBLES',
+];
+
+function formatDealExpiry(endTime: string | null): { label: string; expired: boolean } {
+  if (!endTime) {
+    return { label: 'ไม่กำหนดเวลาหมดอายุ', expired: false };
+  }
+  const date = new Date(endTime);
+  if (Number.isNaN(date.getTime())) {
+    return { label: 'ไม่กำหนดเวลาหมดอายุ', expired: false };
+  }
+  const expired = isPromotionExpired(endTime);
+  const formatted = date.toLocaleString('th-TH', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return {
+    label: expired ? `หมดอายุ ${formatted}` : `ถึง ${formatted}`,
+    expired,
+  };
+}
+
+export default function Us2thCmsPage() {
+  const [isAuthorized, setIsAuthorized] = useState(false);
+  const [password, setPassword] = useState('');
+  const [storedAdminKey, setStoredAdminKey] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [checkingAuth, setCheckingAuth] = useState(true);
+
+  // Tabs: 'deals' | 'articles' | 'inquiries' | 'reviews'
+  const [activeTab, setActiveTab] = useState<'deals' | 'articles' | 'inquiries' | 'reviews'>('deals');
+
+  // Toast feedback
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMsg(null), 3000);
+  }, []);
+
+  // Supabase lists
+  const [deals, setDeals] = useState<Promotion[]>([]);
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [inquiries, setInquiries] = useState<NormalizedInquiry[]>([]);
+  const [inquiryWarnings, setInquiryWarnings] = useState<string[]>([]);
+  const [reviews, setReviews] = useState<ReviewRecord[]>([]);
+  const [reviewsTableMissing, setReviewsTableMissing] = useState(false);
+  const [loadingList, setLoadingList] = useState(false);
+  const [loadingInquiries, setLoadingInquiries] = useState(false);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+
+  // Search & Filter states
+  const [dealSearch, setDealSearch] = useState('');
+  const [dealFilter, setDealFilter] = useState<'all' | 'active' | 'expired'>('all');
+  const [articleSearch, setArticleSearch] = useState('');
+  const [articleFilter, setArticleFilter] = useState<'all' | 'published' | 'draft'>('all');
+
+  // Action feedback states
+  const [quickExtendingId, setQuickExtendingId] = useState<number | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Form states - Deals
+  const [editingDealId, setEditingDealId] = useState<number | null>(null);
+  const [editingDealEndTime, setEditingDealEndTime] = useState<string | null>(null);
+  const [dealExtendOption, setDealExtendOption] = useState<'keep' | '24' | '72' | '168'>('keep');
+  const [dealTitle, setDealTitle] = useState('');
+  const [dealPrice, setDealPrice] = useState('');
+  const [dealOrigPrice, setDealOrigPrice] = useState('');
+  const [dealImgUrl, setDealImgUrl] = useState('');
+  const [dealAffiliateUrl, setDealAffiliateUrl] = useState('');
+  const [dealDurationHours, setDealDurationHours] = useState('24');
+  const [dealShippingTime, setDealShippingTime] = useState('✈️ พรีออเดอร์ 20-30 วัน');
+  const [dealDescription, setDealDescription] = useState('');
+  const [dealSizes, setDealSizes] = useState('');
+  const [dealSizeChartUrl, setDealSizeChartUrl] = useState('');
+  const [dealSaveLoading, setDealSaveLoading] = useState(false);
+  const [dealSuccessMsg, setDealSuccessMsg] = useState('');
+
+  // Form states - Articles
+  const [editingArticleId, setEditingArticleId] = useState<number | null>(null);
+  const [editingArticleOriginalSlug, setEditingArticleOriginalSlug] = useState<string | null>(null);
+  const [artTitle, setArtTitle] = useState('');
+  const [artSlug, setArtSlug] = useState('');
+  const [artCategory, setArtCategory] = useState('FOOTWEAR');
+  const [artStatus, setArtStatus] = useState<ArticleStatus>('published');
+  const [artReadTime, setArtReadTime] = useState('5 min read');
+  const [artImgUrl, setArtImgUrl] = useState('');
+  const [artExcerpt, setArtExcerpt] = useState('');
+  const [artContent, setArtContent] = useState('');
+  const [artSaveLoading, setArtSaveLoading] = useState(false);
+  const [artSuccessMsg, setArtSuccessMsg] = useState('');
+  const [statusColumnNotice, setStatusColumnNotice] = useState('');
+
+  // AI News Agent state
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiResultMsg, setAiResultMsg] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const dealFormRef = useRef<HTMLFormElement>(null);
+  const articleFormRef = useRef<HTMLFormElement>(null);
+
+  const activeAdminPassword = storedAdminKey || password;
+
+  const fetchInquiries = useCallback(async (adminKeyOverride?: string) => {
+    const keyToUse = adminKeyOverride || storedAdminKey || password;
+    if (!keyToUse) return;
+    setLoadingInquiries(true);
+    try {
+      const res = await fetch('/api/cms/inquiries', {
+        headers: { 'x-admin-password': keyToUse },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setInquiries(Array.isArray(data.inquiries) ? data.inquiries : []);
+        setInquiryWarnings(Array.isArray(data.warnings) ? data.warnings : []);
+      }
+    } catch (err) {
+      console.error('Error fetching inquiries:', err);
+    } finally {
+      setLoadingInquiries(false);
+    }
+  }, [storedAdminKey, password]);
+
+  const fetchReviews = useCallback(async (adminKeyOverride?: string) => {
+    const keyToUse = adminKeyOverride || storedAdminKey || password;
+    if (!keyToUse) return;
+    setLoadingReviews(true);
+    try {
+      const res = await fetch('/api/cms/reviews', {
+        headers: { 'x-admin-password': keyToUse },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setReviews(Array.isArray(data.reviews) ? data.reviews : []);
+        setReviewsTableMissing(Boolean(data.tableMissing));
+      }
+    } catch (err) {
+      console.error('Error fetching reviews:', err);
+    } finally {
+      setLoadingReviews(false);
+    }
+  }, [storedAdminKey, password]);
+
+  const fetchData = useCallback(async (adminKeyOverride?: string) => {
+    setLoadingList(true);
+    try {
+      const [dealsRes, articlesRes] = await Promise.all([
+        supabase.from('promotions').select('*').order('created_at', { ascending: false }),
+        supabase.from('articles').select('*').order('created_at', { ascending: false }),
+      ]);
+      if (dealsRes.data) setDeals(dealsRes.data as Promotion[]);
+      if (articlesRes.data) setArticles(articlesRes.data as Article[]);
+    } catch (err) {
+      console.error('Error fetching CMS data:', err);
+    } finally {
+      setLoadingList(false);
+    }
+    void fetchInquiries(adminKeyOverride);
+    void fetchReviews(adminKeyOverride);
+  }, [fetchInquiries, fetchReviews]);
+
+  useEffect(() => {
+    const session = sessionStorage.getItem('us2th_admin_session');
+    const savedKey = sessionStorage.getItem('us2th_admin_key') || '';
+    if (session === 'authorized') {
+      setIsAuthorized(true);
+      setStoredAdminKey(savedKey);
+      void fetchData(savedKey);
+    }
+    setCheckingAuth(false);
+  }, [fetchData]);
+
+  const triggerRevalidate = async (paths: string[]) => {
+    try {
+      if (!activeAdminPassword) return;
+      await fetch('/api/admin/revalidate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': activeAdminPassword,
+        },
+        body: JSON.stringify({ paths }),
+      });
+    } catch (err) {
+      console.warn('Revalidate request failed:', err);
+    }
+  };
+
+  const resetDealForm = () => {
+    setEditingDealId(null);
+    setEditingDealEndTime(null);
+    setDealExtendOption('keep');
+    setDealTitle('');
+    setDealPrice('');
+    setDealOrigPrice('');
+    setDealImgUrl('');
+    setDealAffiliateUrl('');
+    setDealDurationHours('24');
+    setDealShippingTime('✈️ พรีออเดอร์ 20-30 วัน');
+    setDealDescription('');
+    setDealSizes('');
+    setDealSizeChartUrl('');
+  };
+
+  const resetArticleForm = () => {
+    setEditingArticleId(null);
+    setEditingArticleOriginalSlug(null);
+    setArtTitle('');
+    setArtSlug('');
+    setArtCategory('FOOTWEAR');
+    setArtStatus('published');
+    setArtReadTime('5 min read');
+    setArtImgUrl('');
+    setArtExcerpt('');
+    setArtContent('');
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    try {
+      const res = await fetch('/api/admin/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      if (res.ok) {
+        sessionStorage.setItem('us2th_admin_session', 'authorized');
+        sessionStorage.setItem('us2th_admin_key', password);
+        setStoredAdminKey(password);
+        setIsAuthorized(true);
+        void fetchData(password);
+      } else {
+        setAuthError('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
+      }
+    } catch {
+      setAuthError('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+    }
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem('us2th_admin_session');
+    sessionStorage.removeItem('us2th_admin_key');
+    setStoredAdminKey('');
+    setIsAuthorized(false);
+    setPassword('');
+  };
+
+  // --- DEALS HANDLERS ---
+  const handleStartEditDeal = (deal: Promotion) => {
+    setActiveTab('deals');
+    setDealSuccessMsg('');
+    setEditingDealId(deal.id);
+    setEditingDealEndTime(deal.end_time || null);
+    setDealExtendOption('keep');
+    setDealTitle(deal.title || '');
+    setDealPrice((deal.deal_price || '').replace(/^฿/, '').trim());
+    setDealOrigPrice((deal.original_price || '').replace(/^฿/, '').trim());
+    setDealImgUrl(deal.img_url || '');
+    setDealAffiliateUrl(deal.affiliate_url || '');
+    setDealDescription(deal.description || '');
+    setDealSizes(deal.sizes || '');
+    setDealSizeChartUrl(deal.size_chart_url || '');
+    setDealShippingTime(deal.shipping_time || '✈️ พรีออเดอร์ 20-30 วัน');
+    setTimeout(() => {
+      dealFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
+  const handleDuplicateDeal = (deal: Promotion) => {
+    setActiveTab('deals');
+    setDealSuccessMsg('');
+    setEditingDealId(null);
+    setEditingDealEndTime(null);
+    setDealExtendOption('keep');
+    setDealTitle(`${deal.title} (สำเนา)`);
+    setDealPrice((deal.deal_price || '').replace(/^฿/, '').trim());
+    setDealOrigPrice((deal.original_price || '').replace(/^฿/, '').trim());
+    setDealImgUrl(deal.img_url || '');
+    setDealAffiliateUrl(deal.affiliate_url || '');
+    setDealDescription(deal.description || '');
+    setDealSizes(deal.sizes || '');
+    setDealSizeChartUrl(deal.size_chart_url || '');
+    setDealShippingTime(deal.shipping_time || '✈️ พรีออเดอร์ 20-30 วัน');
+    setDealDurationHours('24');
+    showToast('คัดลอกข้อมูลดีลลงฟอร์มแล้ว ปรับแก้และกดบันทึกได้เลย');
+    setTimeout(() => {
+      dealFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
+  const handleQuickExtendDeal = async (deal: Promotion, hours: number, label: string) => {
+    setQuickExtendingId(deal.id);
+    try {
+      const nextEndTime = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
+      const { error } = await supabase
+        .from('promotions')
+        .update({ end_time: nextEndTime, is_active: true })
+        .eq('id', deal.id);
+      if (error) throw error;
+      await triggerRevalidate(['/']);
+      showToast(`ต่อเวลา "${deal.title}" (${label}) สำเร็จแล้ว`);
+      await fetchData();
+    } catch (err) {
+      alert(`Error extending deal: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setQuickExtendingId(null);
+    }
+  };
+
+  const handleSaveDeal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDealSaveLoading(true);
+    setDealSuccessMsg('');
+    try {
+      const normalizedPrice = dealPrice.trim().startsWith('฿')
+        ? dealPrice.trim()
+        : `฿${dealPrice.trim()}`;
+      const normalizedOrigPrice = dealOrigPrice.trim()
+        ? dealOrigPrice.trim().startsWith('฿')
+          ? dealOrigPrice.trim()
+          : `฿${dealOrigPrice.trim()}`
+        : null;
+
+      if (editingDealId !== null) {
+        const nextEndTime =
+          dealExtendOption === 'keep'
+            ? editingDealEndTime
+            : new Date(
+                Date.now() + parseInt(dealExtendOption, 10) * 60 * 60 * 1000
+              ).toISOString();
+
+        const { error } = await supabase
+          .from('promotions')
+          .update({
+            title: dealTitle.trim(),
+            deal_price: normalizedPrice,
+            original_price: normalizedOrigPrice,
+            img_url: dealImgUrl.trim() || null,
+            affiliate_url: dealAffiliateUrl.trim() || null,
+            end_time: nextEndTime,
+            is_active: true,
+            shipping_time: dealShippingTime,
+            description: dealDescription.trim() || null,
+            sizes: dealSizes.trim() || null,
+            size_chart_url: dealSizeChartUrl.trim() || null,
+          })
+          .eq('id', editingDealId);
+
+        if (error) throw error;
+
+        await triggerRevalidate(['/']);
+        setDealSuccessMsg(
+          dealExtendOption === 'keep'
+            ? 'อัปเดตข้อมูลดีลและรีเฟรชหน้าแรกสำเร็จแล้ว!'
+            : `อัปเดตข้อมูลดีลและต่อเวลาใหม่ (+${dealExtendOption === '168' ? '7 วัน' : `${dealExtendOption} ชม.`}) สำเร็จแล้ว!`
+        );
+        resetDealForm();
+        await fetchData();
+      } else {
+        const endTime = new Date(
+          Date.now() + parseInt(dealDurationHours, 10) * 60 * 60 * 1000
+        ).toISOString();
+        const { error } = await supabase.from('promotions').insert({
+          title: dealTitle.trim(),
+          deal_price: normalizedPrice,
+          original_price: normalizedOrigPrice,
+          img_url: dealImgUrl.trim() || null,
+          affiliate_url: dealAffiliateUrl.trim() || null,
+          end_time: endTime,
+          is_active: true,
+          shipping_time: dealShippingTime,
+          description: dealDescription.trim() || null,
+          sizes: dealSizes.trim() || null,
+          size_chart_url: dealSizeChartUrl.trim() || null,
+        });
+
+        if (error) throw error;
+
+        await triggerRevalidate(['/']);
+        setDealSuccessMsg('บันทึกโปรโมชั่นด่วนและเผยแพร่ขึ้นหน้าแรกสำเร็จแล้ว!');
+        resetDealForm();
+        await fetchData();
+      }
+    } catch (err) {
+      alert(`Error saving promotion: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setDealSaveLoading(false);
+    }
+  };
+
+  const handleDeleteDeal = async (id: number) => {
+    if (!confirm('ยืนยันที่จะลบโปรโมชั่นนี้ใช่หรือไม่?')) return;
+    try {
+      const { error } = await supabase.from('promotions').delete().eq('id', id);
+      if (error) throw error;
+      if (editingDealId === id) resetDealForm();
+      await triggerRevalidate(['/']);
+      showToast('ลบรายการดีลแล้ว');
+      await fetchData();
+    } catch (err) {
+      alert(`Error deleting deal: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  // --- ARTICLES HANDLERS ---
+  const handleStartEditArticle = (art: Article) => {
+    setActiveTab('articles');
+    setArtSuccessMsg('');
+    setStatusColumnNotice('');
+    setEditingArticleId(art.id);
+    setEditingArticleOriginalSlug(art.slug);
+    setArtTitle(art.title || '');
+    setArtSlug(art.slug || '');
+    setArtCategory(normalizeCategoryTag(art.category));
+    setArtStatus(normalizeArticleStatus(art.status));
+    setArtReadTime(art.read_time || '5 min read');
+    setArtImgUrl(art.img_url || '');
+    setArtExcerpt(art.excerpt || '');
+    setArtContent(art.content || '');
+    setTimeout(() => {
+      articleFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
+  const handleSaveArticle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setArtSaveLoading(true);
+    setArtSuccessMsg('');
+    setStatusColumnNotice('');
+
+    try {
+      let finalSlug = artSlug
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+      if (!finalSlug) {
+        finalSlug =
+          editingArticleOriginalSlug ||
+          artTitle
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '') +
+            '-' +
+            Date.now().toString().slice(-4);
+      }
+
+      const basePayload = {
+        title: artTitle.trim(),
+        slug: finalSlug,
+        category: artCategory,
+        read_time: artReadTime.trim() || '5 min read',
+        img_url: artImgUrl.trim() || null,
+        excerpt: artExcerpt.trim() || null,
+        content: artContent,
+      };
+
+      const isMissingStatusColumn = (error: { code?: string; message?: string } | null) => {
+        if (!error) return false;
+        return (
+          error.code === '42703' ||
+          error.code === 'PGRST204' ||
+          /column.*status|status.*schema cache/i.test(error.message || '')
+        );
+      };
+
+      let savedWithoutStatusColumn = false;
+
+      if (editingArticleId !== null) {
+        let { error } = await supabase
+          .from('articles')
+          .update({ ...basePayload, status: artStatus })
+          .eq('id', editingArticleId);
+
+        if (isMissingStatusColumn(error)) {
+          savedWithoutStatusColumn = true;
+          const fallbackRes = await supabase
+            .from('articles')
+            .update(basePayload)
+            .eq('id', editingArticleId);
+          error = fallbackRes.error;
+        }
+
+        if (error) throw error;
+
+        const pathsToRevalidate = ['/', '/journal', `/journal/${finalSlug}`, '/sitemap.xml'];
+        if (editingArticleOriginalSlug && editingArticleOriginalSlug !== finalSlug) {
+          pathsToRevalidate.push(`/journal/${editingArticleOriginalSlug}`);
+        }
+        await triggerRevalidate(pathsToRevalidate);
+
+        setArtSuccessMsg(
+          artStatus === 'draft' && !savedWithoutStatusColumn
+            ? 'บันทึกบทความเป็นฉบับร่าง (Draft) สำเร็จแล้ว!'
+            : 'อัปเดตบทความและรีเฟรชหน้าเว็บสำเร็จแล้ว!'
+        );
+      } else {
+        let { error } = await supabase
+          .from('articles')
+          .insert({ ...basePayload, featured: false, status: artStatus });
+
+        if (isMissingStatusColumn(error)) {
+          savedWithoutStatusColumn = true;
+          const fallbackRes = await supabase
+            .from('articles')
+            .insert({ ...basePayload, featured: false });
+          error = fallbackRes.error;
+        }
+
+        if (error) throw error;
+
+        await triggerRevalidate(['/', '/journal', `/journal/${finalSlug}`, '/sitemap.xml']);
+        setArtSuccessMsg(
+          artStatus === 'draft' && !savedWithoutStatusColumn
+            ? 'สร้างบทความฉบับร่าง (Draft) สำเร็จแล้ว!'
+            : 'เผยแพร่บทความใหม่ขึ้นเว็บไซต์สำเร็จแล้ว!'
+        );
+      }
+
+      if (savedWithoutStatusColumn) {
+        setStatusColumnNotice(
+          'หมายเหตุ: ตาราง landing.articles ยังไม่มีคอลัมน์ status ระบบจึงบันทึกและแสดงผลเป็น Published อัตโนมัติ (สามารถรัน SQL เพิ่มคอลัมน์ status เพื่อเปิดใช้โหมด Draft ได้ทันที)'
+        );
+      }
+
+      resetArticleForm();
+      await fetchData();
+    } catch (err) {
+      alert(`Error saving article: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setArtSaveLoading(false);
+    }
+  };
+
+  const handleDeleteArticle = async (art: Article) => {
+    if (!confirm('ยืนยันที่จะลบบทความนี้ออกจากเว็บไซต์ใช่หรือไม่?')) return;
+    try {
+      const { error } = await supabase.from('articles').delete().eq('id', art.id);
+      if (error) throw error;
+      if (editingArticleId === art.id) resetArticleForm();
+      await triggerRevalidate(['/', '/journal', `/journal/${art.slug}`, '/sitemap.xml']);
+      showToast('ลบบทความเรียบร้อยแล้ว');
+      await fetchData();
+    } catch (err) {
+      alert(`Error deleting article: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  // --- AI NEWS AGENT ---
+  const handleGenerateAiArticle = async () => {
+    setAiGenerating(true);
+    setAiResultMsg(null);
+    try {
+      if (!activeAdminPassword) {
+        throw new Error('กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อยืนยันสิทธิ์ก่อนดึงข่าว AI');
+      }
+      const res = await fetch('/api/cron/fetch-news', {
+        method: 'POST',
+        headers: { 'x-admin-password': activeAdminPassword },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'ไม่สามารถดึงข้อมูลข่าวสารได้');
+      }
+      if (data.skipped) {
+        setAiResultMsg({
+          type: 'success',
+          text: data.message || 'ข่าวทั้งหมดจาก RSS ถูกเผยแพร่แล้ว ยังไม่มีข่าวใหม่',
+        });
+      } else {
+        setAiResultMsg({
+          type: 'success',
+          text: `สร้างบทความสำเร็จ: "${data.article?.title}" เผยแพร่ลงหน้าเว็บเรียบร้อยแล้ว!`,
+        });
+        await fetchData();
+      }
+    } catch (err) {
+      setAiResultMsg({
+        type: 'error',
+        text: `เกิดข้อผิดพลาด: ${err instanceof Error ? err.message : String(err)}`,
+      });
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
+  // --- FACEBOOK CAPTION COPY ---
+  const handleCopyCaption = async (key: string, caption: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(caption);
+      setCopiedKey(key);
+      showToast(`คัดลอกแคปชัน FB สำหรับ${label}แล้ว พร้อมวางโพสต์ทันที!`);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2200);
+    } catch {
+      alert('เบราว์เซอร์ไม่อนุญาตให้คัดลอกอัตโนมัติ กรุณาลองอีกครั้ง');
+    }
+  };
+
+  // --- COMPUTED LISTS & COUNTS ---
+  const dealCounts = useMemo(() => {
+    let active = 0;
+    let expired = 0;
+    for (const d of deals) {
+      const isExp = !d.is_active || isPromotionExpired(d.end_time);
+      if (isExp) expired += 1;
+      else active += 1;
+    }
+    return { all: deals.length, active, expired };
+  }, [deals]);
+
+  const filteredDeals = useMemo(() => {
+    const q = dealSearch.trim().toLowerCase();
+    return deals.filter((deal) => {
+      const isExp = !deal.is_active || isPromotionExpired(deal.end_time);
+      if (dealFilter === 'active' && isExp) return false;
+      if (dealFilter === 'expired' && !isExp) return false;
+      if (!q) return true;
+      return (
+        deal.title.toLowerCase().includes(q) ||
+        (deal.description || '').toLowerCase().includes(q) ||
+        (deal.sizes || '').toLowerCase().includes(q) ||
+        deal.deal_price.toLowerCase().includes(q)
+      );
+    });
+  }, [deals, dealSearch, dealFilter]);
+
+  const articleCounts = useMemo(() => {
+    let published = 0;
+    let draft = 0;
+    for (const a of articles) {
+      if (normalizeArticleStatus(a.status) === 'draft') draft += 1;
+      else published += 1;
+    }
+    return { all: articles.length, published, draft };
+  }, [articles]);
+
+  const filteredArticles = useMemo(() => {
+    const q = articleSearch.trim().toLowerCase();
+    return articles.filter((art) => {
+      const st = normalizeArticleStatus(art.status);
+      if (articleFilter === 'published' && st !== 'published') return false;
+      if (articleFilter === 'draft' && st !== 'draft') return false;
+      if (!q) return true;
+      return (
+        art.title.toLowerCase().includes(q) ||
+        art.slug.toLowerCase().includes(q) ||
+        (art.category || '').toLowerCase().includes(q)
+      );
+    });
+  }, [articles, articleSearch, articleFilter]);
+
+  const pendingInquiriesCount = useMemo(
+    () => inquiries.filter((i) => (i.status || 'pending').toLowerCase() === 'pending').length,
+    [inquiries]
+  );
+
+  const visibleReviewsCount = useMemo(
+    () => reviews.filter((r) => r.is_visible).length,
+    [reviews]
+  );
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm font-semibold text-slate-400">
+        กำลังตรวจสอบความปลอดภัย...
+      </div>
+    );
+  }
+
+  // --- Password Lock Screen ---
+  if (!isAuthorized) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4 font-sans overflow-x-hidden">
+        <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-7 sm:p-8 shadow-md">
+          <div className="flex flex-col items-center mb-8 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center mb-4 shadow-sm">
+              <Lock className="w-6 h-6" />
+            </div>
+            <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold px-2.5 py-0.5 rounded-full uppercase tracking-widest mb-2">
+              CONTENT STUDIO
+            </span>
+            <h1 className="text-xl font-bold text-slate-900 font-heading">US2TH CMS</h1>
+            <p className="text-xs text-slate-500 mt-1 font-medium">
+              กรุณากรอกรหัสผ่านเพื่อเข้าใช้งานระบบจัดการคอนเทนต์
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <input
+                type="password"
+                required
+                placeholder="ป้อนรหัสผ่าน CMS"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full min-h-[48px] bg-slate-50 border border-slate-200 rounded-xl px-4 text-sm text-slate-800 focus:bg-white focus:border-slate-900 outline-none transition-all placeholder:text-slate-400 font-semibold"
+              />
+            </div>
+
+            {authError && (
+              <p className="text-xs text-red-600 font-bold flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {authError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="w-full min-h-[48px] bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading shadow-md"
+            >
+              เข้าสู่ระบบ US2TH CMS
+            </button>
+          </form>
+
+          <div className="mt-8 border-t border-slate-100 pt-6 text-center">
+            <Link
+              href="/"
+              className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 transition-colors font-heading"
+            >
+              <ArrowLeft className="w-4 h-4" /> กลับสู่หน้าหลักร้านค้า
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- Authenticated US2TH CMS Studio ---
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans antialiased text-slate-800 overflow-x-hidden">
+      {/* Floating Toast Notification */}
+      {toastMsg && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2.5 text-xs sm:text-sm font-bold">
+          <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span className="leading-snug">{toastMsg}</span>
+        </div>
+      )}
+
+      {/* Header bar */}
+      <header className="w-full bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-heading font-black text-xs shrink-0">
+              CMS
+            </div>
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="text-base sm:text-lg font-bold text-slate-900 font-heading leading-none">
+                US2TH <span className="text-emerald-600">CMS</span>
+              </span>
+              <span className="text-[10px] bg-slate-100 text-slate-600 border border-slate-200 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                CONTENT STUDIO
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/"
+              className="hidden sm:inline-flex min-h-[44px] px-3 items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 rounded-xl hover:bg-slate-100 transition-colors font-heading"
+            >
+              <ArrowLeft className="w-4 h-4" /> ดูหน้าเว็บจริง
+            </Link>
+            <button
+              type="button"
+              onClick={() => void fetchData()}
+              className="min-h-[44px] min-w-[44px] px-3 border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
+              title="รีเฟรชข้อมูลทั้งหมด"
+            >
+              <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
+              <span className="hidden md:inline">รีเฟรช</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="min-h-[44px] px-3 border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
+            >
+              <LogOut className="w-4 h-4 text-slate-500" />
+              <span className="hidden sm:inline">ออกระบบ</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Container */}
+      <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        {/* Mobile-First 4-Tab Navigation (1 col on mobile, 2 cols on sm, 4 cols on lg) */}
+        <nav
+          aria-label="เมนูจัดการคอนเทนต์"
+          className="bg-white border border-slate-200 rounded-2xl p-2 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('deals');
+              setDealSuccessMsg('');
+              setArtSuccessMsg('');
+            }}
+            className={`min-h-[48px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer font-heading ${
+              activeTab === 'deals'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 hover:text-slate-900'
+            }`}
+          >
+            <Zap className="w-4 h-4 shrink-0" />
+            <span>ดีลโปรโมชั่นด่วน</span>
+            <span
+              className={`text-[11px] px-2 py-0.5 rounded-full font-mono ${
+                activeTab === 'deals'
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : 'bg-white text-slate-600 border border-slate-200'
+              }`}
+            >
+              {dealCounts.active}/{dealCounts.all}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('articles');
+              setDealSuccessMsg('');
+              setArtSuccessMsg('');
+            }}
+            className={`min-h-[48px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer font-heading ${
+              activeTab === 'articles'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 hover:text-slate-900'
+            }`}
+          >
+            <BookOpen className="w-4 h-4 shrink-0" />
+            <span>บทความ / ข่าว</span>
+            <span
+              className={`text-[11px] px-2 py-0.5 rounded-full font-mono ${
+                activeTab === 'articles'
+                  ? 'bg-white/15 text-white'
+                  : 'bg-white text-slate-600 border border-slate-200'
+              }`}
+            >
+              {articleCounts.all}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('inquiries');
+              void fetchInquiries();
+            }}
+            className={`min-h-[48px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer font-heading ${
+              activeTab === 'inquiries'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 hover:text-slate-900'
+            }`}
+          >
+            <MessageSquareText className="w-4 h-4 shrink-0" />
+            <span>คำขอฝากหาของ</span>
+            <span
+              className={`text-[11px] px-2 py-0.5 rounded-full font-mono ${
+                activeTab === 'inquiries'
+                  ? 'bg-amber-400/20 text-amber-300'
+                  : pendingInquiriesCount > 0
+                  ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                  : 'bg-white text-slate-600 border border-slate-200'
+              }`}
+            >
+              {pendingInquiriesCount > 0 ? `${pendingInquiriesCount} รอ` : inquiries.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('reviews');
+              void fetchReviews();
+            }}
+            className={`min-h-[48px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer font-heading ${
+              activeTab === 'reviews'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 hover:text-slate-900'
+            }`}
+          >
+            <Star className="w-4 h-4 shrink-0" />
+            <span>รีวิว &amp; ส่งมอบ</span>
+            <span
+              className={`text-[11px] px-2 py-0.5 rounded-full font-mono ${
+                activeTab === 'reviews'
+                  ? 'bg-amber-400/20 text-amber-300'
+                  : 'bg-white text-slate-600 border border-slate-200'
+              }`}
+            >
+              {visibleReviewsCount}/{reviews.length}
+            </span>
+          </button>
+        </nav>
+
+        {/* ======================================================= */}
+        {/* TAB 1: FLASH SALE DEALS                                 */}
+        {/* ======================================================= */}
+        {activeTab === 'deals' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left: Create / Edit Deal Form */}
+            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-5 sm:p-7 shadow-sm min-w-0">
+              <form ref={dealFormRef} onSubmit={handleSaveDeal} className="space-y-5 scroll-mt-24">
+                <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900 font-heading">
+                      {editingDealId !== null
+                        ? `แก้ไขดีล Flash Sale (#${editingDealId})`
+                        : 'สร้างดีล Flash Sale ชิ้นใหม่'}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                      {editingDealId !== null
+                        ? 'ปรับข้อมูลเดิมและเลือกต่อเวลานับถอยหลังใหม่ได้ทันที ระบบจะอัปเดตหน้าแรกอัตโนมัติ'
+                        : 'ข้อมูลจะอัปเดตและเริ่มตัวจับเวลาบนหน้าแรกของเว็บไซต์ทันที'}
+                    </p>
+                  </div>
+                  {editingDealId !== null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetDealForm();
+                        setDealSuccessMsg('');
+                      }}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer font-heading"
+                    >
+                      <X className="w-4 h-4" />
+                      ยกเลิกการแก้ไข
+                    </button>
+                  )}
+                </div>
+
+                {dealSuccessMsg && (
+                  <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold p-4 rounded-xl flex items-center gap-2">
+                    <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                    <span>{dealSuccessMsg}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      ชื่อสินค้า / แบรนด์ (หัวข้อโปรโมชั่น)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="เช่น Nike Air Jordan 1 Retro High OG"
+                      value={dealTitle}
+                      onChange={(e) => setDealTitle(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      ราคาดีลพิเศษ (THB)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="เช่น 5990"
+                      value={dealPrice}
+                      onChange={(e) => setDealPrice(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      ราคาปกติ (ถ้ามี)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="เช่น 12900"
+                      value={dealOrigPrice}
+                      onChange={(e) => setDealOrigPrice(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
+                    />
+                  </div>
+
+                  {/* Direct Supabase Storage Image Uploader (Optional + Auto WebP) */}
+                  <div className="sm:col-span-2">
+                    <ImageUploader
+                      label="รูปภาพสินค้า (อัปโหลดตรงเข้า Supabase หรือวางลิงก์)"
+                      value={dealImgUrl}
+                      onChange={setDealImgUrl}
+                      folder="deals"
+                      adminPassword={activeAdminPassword}
+                      helperText="แนะนำให้อัปโหลดไฟล์รูปจากเครื่อง/มือถือ เพื่อให้ได้ลิงก์ถาวรจาก Supabase Storage ไม่หมดอายุเหมือนลิงก์ Facebook CDN"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      ลิงก์โพสต์ต้นฉบับบน Facebook Page (ถ้ามี)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="https://www.facebook.com/us2th/posts/..."
+                      value={dealAffiliateUrl}
+                      onChange={(e) => setDealAffiliateUrl(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      คำอธิบายดีลสั้นๆ (ถ้ามี)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="เช่น มี 2 สี ดำ/ขาว หรือ สินค้าพร้อมส่งในไทย"
+                      value={dealDescription}
+                      onChange={(e) => setDealDescription(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      ขนาดไซส์ที่มี (Sizes)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="เช่น XL 2XL 3XL หรือ US 9 - 14"
+                      value={dealSizes}
+                      onChange={(e) => setDealSizes(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
+                    />
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {[
+                        { label: 'เสื้อ S-2XL', val: 'S M L XL 2XL' },
+                        { label: 'เสื้อ XL-4XL', val: 'XL 2XL 3XL 4XL' },
+                        { label: 'รองเท้า US 7-13', val: 'US 7 / 8 / 8.5 / 9 / 9.5 / 10 / 10.5 / 11 / 12 / 13' },
+                        { label: 'ไซส์ใหญ่ US 11-15', val: 'US 11 / 12 / 13 / 14 / 15' },
+                        { label: 'One Size', val: 'One Size' },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setDealSizes(preset.val)}
+                          className="min-h-[38px] text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3 rounded-lg transition-colors cursor-pointer"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      ลิงก์รูปตารางไซส์ประกอบ (Size Chart URL - ถ้ามี)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="ปล่อยว่างหากใช้ตารางไซส์รองเท้ามาตรฐานอัตโนมัติ"
+                      value={dealSizeChartUrl}
+                      onChange={(e) => setDealSizeChartUrl(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
+                    />
+                  </div>
+
+                  {editingDealId !== null ? (
+                    <div className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider font-heading flex items-center gap-1.5">
+                          <Clock className="w-4 h-4 text-slate-600" />
+                          ต่อเวลานับถอยหลังใหม่
+                        </label>
+                        {(() => {
+                          const info = formatDealExpiry(editingDealEndTime);
+                          return (
+                            <span
+                              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                                info.expired
+                                  ? 'bg-red-100 text-red-700'
+                                  : 'bg-emerald-100 text-emerald-700'
+                              }`}
+                            >
+                              เดิม: {info.label}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {[
+                          { value: 'keep' as const, label: 'คงเวลาเดิม' },
+                          { value: '24' as const, label: '+24 ชม.' },
+                          { value: '72' as const, label: '+72 ชม.' },
+                          { value: '168' as const, label: '+7 วัน' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setDealExtendOption(opt.value)}
+                            className={`min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer font-heading border ${
+                              dealExtendOption === opt.value
+                                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                        ระยะเวลานับถอยหลัง
+                      </label>
+                      <select
+                        value={dealDurationHours}
+                        onChange={(e) => setDealDurationHours(e.target.value)}
+                        className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none font-semibold"
+                      >
+                        <option value="12">12 ชั่วโมง</option>
+                        <option value="24">24 ชั่วโมง (1 วัน)</option>
+                        <option value="48">48 ชั่วโมง (2 วัน)</option>
+                        <option value="72">72 ชั่วโมง (3 วัน)</option>
+                        <option value="96">96 ชั่วโมง (4 วัน)</option>
+                        <option value="168">168 ชั่วโมง (7 วัน)</option>
+                      </select>
+                    </div>
+                  )}
+
+                  <div className={editingDealId !== null ? 'sm:col-span-2' : ''}>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      ประเภทการจัดส่ง
+                    </label>
+                    <select
+                      value={dealShippingTime}
+                      onChange={(e) => setDealShippingTime(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none font-semibold"
+                    >
+                      {DEFAULT_SHIPPING_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                      {dealShippingTime &&
+                        !DEFAULT_SHIPPING_OPTIONS.some((o) => o.value === dealShippingTime) && (
+                          <option value={dealShippingTime}>{dealShippingTime}</option>
+                        )}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+                  <button
+                    type="submit"
+                    disabled={dealSaveLoading}
+                    className={`flex-1 min-h-[48px] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer font-heading shadow-md ${
+                      editingDealId !== null
+                        ? 'bg-emerald-600 hover:bg-emerald-700'
+                        : 'bg-slate-900 hover:bg-slate-800'
+                    }`}
+                  >
+                    {editingDealId !== null ? (
+                      <Save className="w-4 h-4" />
+                    ) : (
+                      <Plus className="w-5 h-5" />
+                    )}
+                    <span>
+                      {dealSaveLoading
+                        ? 'กำลังบันทึก...'
+                        : editingDealId !== null
+                        ? 'อัปเดตข้อมูลดีล'
+                        : 'บันทึกดีลสินค้าและเปิดขาย'}
+                    </span>
+                  </button>
+                  {editingDealId !== null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetDealForm();
+                        setDealSuccessMsg('');
+                      }}
+                      disabled={dealSaveLoading}
+                      className="sm:w-44 min-h-[48px] bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading border border-slate-200"
+                    >
+                      <X className="w-4 h-4" />
+                      ยกเลิกการแก้ไข
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+
+            {/* Right: Flash Sale Deals List with Search, Status Filters, Quick Extend, Duplicate, FB Caption */}
+            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5 min-w-0">
+              <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 font-heading">
+                    รายการดีล Flash Sale ({filteredDeals.length})
+                  </h2>
+                  <p className="text-xs text-slate-500 font-medium">
+                    ต่อเวลาด่วน ทำสำเนา หรือก๊อปปี้แคปชันโพสต์ Facebook ได้ทันที
+                  </p>
+                </div>
+              </div>
+
+              {/* Search & Status Filter */}
+              <div className="space-y-3">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={dealSearch}
+                    onChange={(e) => setDealSearch(e.target.value)}
+                    placeholder="ค้นหาชื่อรุ่น ราคา หรือไซส์..."
+                    className="w-full min-h-[44px] pl-10 pr-4 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'all' as const, label: `ทั้งหมด (${dealCounts.all})` },
+                    { id: 'active' as const, label: `กำลังแสดง (${dealCounts.active})` },
+                    { id: 'expired' as const, label: `หมดอายุ (${dealCounts.expired})` },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setDealFilter(f.id)}
+                      className={`min-h-[44px] px-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer font-heading ${
+                        dealFilter === f.id
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Deal Cards */}
+              {loadingList ? (
+                <div className="text-center py-10 text-xs font-bold text-slate-400">
+                  กำลังโหลดรายการดีล...
+                </div>
+              ) : filteredDeals.length === 0 ? (
+                <div className="text-center py-10 text-xs text-slate-500 font-semibold bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  ไม่พบรายการดีลที่ตรงกับเงื่อนไข
+                </div>
+              ) : (
+                <div className="space-y-3.5 lg:max-h-[760px] lg:overflow-y-auto lg:pr-1">
+                  {filteredDeals.map((deal) => {
+                    const isEditing = editingDealId === deal.id;
+                    const expiryInfo = formatDealExpiry(deal.end_time);
+                    const isExpired = !deal.is_active || expiryInfo.expired;
+                    const isExtending = quickExtendingId === deal.id;
+                    const captionKey = `deal-fb-${deal.id}`;
+
+                    return (
+                      <div
+                        key={deal.id}
+                        className={`p-4 rounded-2xl border transition-all space-y-3 min-w-0 ${
+                          isEditing
+                            ? 'bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500/20'
+                            : 'bg-slate-50 border-slate-200'
+                        }`}
+                      >
+                        {/* Top Info */}
+                        <div className="flex items-start gap-3 min-w-0">
+                          <SafeImage
+                            src={deal.img_url}
+                            alt={deal.title}
+                            loading="lazy"
+                            className="w-16 h-16 object-cover rounded-xl border border-slate-200 bg-white shrink-0"
+                          />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full font-heading ${
+                                  isExpired
+                                    ? 'bg-red-100 text-red-700 border border-red-200'
+                                    : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                }`}
+                              >
+                                {isExpired ? 'หมดอายุ (Expired)' : 'กำลังแสดง (Active)'}
+                              </span>
+                              <span className="text-[10px] text-slate-500 font-medium">
+                                {expiryInfo.label}
+                              </span>
+                            </div>
+
+                            <h3 className="text-sm font-bold text-slate-900 leading-snug font-heading break-words">
+                              {deal.title}
+                            </h3>
+
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <span className="text-sm font-black text-emerald-700 font-mono">
+                                {deal.deal_price}
+                              </span>
+                              {deal.original_price && (
+                                <span className="text-xs text-slate-400 line-through font-mono">
+                                  {deal.original_price}
+                                </span>
+                              )}
+                              {deal.sizes && (
+                                <span className="text-[11px] text-slate-600 font-medium truncate">
+                                  • ไซส์: {deal.sizes}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Quick Extend Row (Touch-Friendly >= 44px) */}
+                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/80">
+                          <span className="text-[11px] font-bold text-slate-500 mr-1 inline-flex items-center gap-1 font-heading">
+                            <Clock className="w-3.5 h-3.5" /> ต่อเวลาด่วน:
+                          </span>
+                          {[
+                            { hours: 24, label: '+24 ชม.' },
+                            { hours: 72, label: '+3 วัน' },
+                            { hours: 168, label: '+7 วัน' },
+                          ].map((ext) => (
+                            <button
+                              key={ext.hours}
+                              type="button"
+                              disabled={isExtending}
+                              onClick={() => void handleQuickExtendDeal(deal, ext.hours, ext.label)}
+                              className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-emerald-600 text-slate-700 hover:text-white border border-slate-200 hover:border-emerald-600 text-xs font-bold transition-colors cursor-pointer font-heading disabled:opacity-50"
+                            >
+                              {isExtending ? '...' : ext.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Action Buttons Row (Touch-Friendly >= 44px) */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditDeal(deal)}
+                            className={`min-h-[44px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 border transition-colors cursor-pointer font-heading ${
+                              isEditing
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-900 hover:text-white hover:border-slate-900'
+                            }`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>แก้ไข</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDuplicateDeal(deal)}
+                            className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-slate-900 text-slate-800 hover:text-white border border-slate-200 hover:border-slate-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
+                          >
+                            <Files className="w-3.5 h-3.5" />
+                            <span>ทำสำเนา</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyCaption(
+                                captionKey,
+                                buildDealFacebookCaption(deal),
+                                'ดีล'
+                              )
+                            }
+                            className="min-h-[44px] px-3 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-800 hover:text-white border border-blue-200 hover:border-blue-600 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
+                          >
+                            {copiedKey === captionKey ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>คัดลอกแล้ว</span>
+                              </>
+                            ) : (
+                              <>
+                                <Share2 className="w-3.5 h-3.5" />
+                                <span>คัดลอกโพสต์ FB</span>
+                              </>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteDeal(deal.id)}
+                            className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>ลบ</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ======================================================= */}
+        {/* TAB 2: ARTICLES / JOURNAL STUDIO (WIDE SPLIT EDITOR)    */}
+        {/* ======================================================= */}
+        {activeTab === 'articles' && (
+          <div className="space-y-6">
+            {/* AI Auto-News Generator Banner */}
+            <div className="bg-slate-900 text-white rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-800">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold mb-2">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    AI NEWS AGENT
+                  </div>
+                  <h2 className="text-lg sm:text-xl font-bold !text-white font-heading">
+                    ดึงข่าวสตรีทแวร์และเขียนบทความอัตโนมัติด้วย AI
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
+                    ระบบจะดึงข่าวสนีกเกอร์เปิดตัวใหม่จาก Hypebeast และ Sneaker News แปลและเรียบเรียงเป็นบทความภาษาไทยให้อัตโนมัติ
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleGenerateAiArticle}
+                  disabled={aiGenerating}
+                  className="min-h-[48px] px-5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 text-white font-bold text-xs sm:text-sm rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm shrink-0 w-full md:w-auto font-heading"
+                >
+                  {aiGenerating ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <span>AI กำลังเขียนข่าว...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      <span>ดึงข่าวและสร้างบทความใหม่ทันที</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {aiResultMsg && (
+                <div
+                  className={`mt-4 p-3.5 rounded-xl text-xs sm:text-sm font-semibold flex items-start gap-2 ${
+                    aiResultMsg.type === 'success'
+                      ? 'bg-emerald-500/20 border border-emerald-500/30 text-emerald-300'
+                      : 'bg-red-500/20 border border-red-500/30 text-red-200'
+                  }`}
+                >
+                  {aiResultMsg.type === 'success' ? (
+                    <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  )}
+                  <span className="break-words">{aiResultMsg.text}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Full-Width Article Studio Editor */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-8 shadow-sm min-w-0">
+              <form
+                ref={articleFormRef}
+                onSubmit={handleSaveArticle}
+                className="space-y-6 scroll-mt-24"
+              >
+                <div className="border-b border-slate-100 pb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-heading">
+                      {editingArticleId !== null
+                        ? `แก้ไขบทความ SEO (#${editingArticleId})`
+                        : 'เขียนบทความ / ข่าวใหม่ (Markdown Studio)'}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                      รองรับโหมดฉบับร่าง (Draft) / เผยแพร่ (Published), อัปโหลดรูปลง Supabase และดูตัวอย่างหน้าบทความจริงแบบเรียลไทม์
+                    </p>
+                  </div>
+                  {editingArticleId !== null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetArticleForm();
+                        setArtSuccessMsg('');
+                      }}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer font-heading"
+                    >
+                      <X className="w-4 h-4" />
+                      ยกเลิกการแก้ไข
+                    </button>
+                  )}
+                </div>
+
+                {artSuccessMsg && (
+                  <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold p-4 rounded-xl flex items-center gap-2">
+                    <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                    <span>{artSuccessMsg}</span>
+                  </div>
+                )}
+
+                {statusColumnNotice && (
+                  <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold p-3.5 rounded-xl flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <span>{statusColumnNotice}</span>
+                  </div>
+                )}
+
+                {/* Metadata Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                  <div className="md:col-span-8">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      หัวข้อบทความ (Article Title)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="เช่น รีวิว Nike Air Max รุ่นใหม่ล่าสุด พร้อมวิธีเช็คไซส์ก่อนสั่ง"
+                      value={artTitle}
+                      onChange={(e) => setArtTitle(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-semibold"
+                    />
+                  </div>
+
+                  {/* Draft / Published Status Selector */}
+                  <div className="md:col-span-4">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      สถานะบทความ (Status)
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setArtStatus('published')}
+                        className={`min-h-[44px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 border transition-colors cursor-pointer font-heading ${
+                          artStatus === 'published'
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Globe className="w-3.5 h-3.5" />
+                        เผยแพร่
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setArtStatus('draft')}
+                        className={`min-h-[44px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 border transition-colors cursor-pointer font-heading ${
+                          artStatus === 'draft'
+                            ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        <FileEdit className="w-3.5 h-3.5" />
+                        ฉบับร่าง
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-5">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      ลิงก์ Slug (ภาษาอังกฤษ)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="เช่น nike-air-max-review (ปล่อยว่างจะสร้างให้อัตโนมัติ)"
+                      value={artSlug}
+                      onChange={(e) => setArtSlug(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-semibold"
+                    />
+                  </div>
+
+                  <div className="md:col-span-4">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      หมวดหมู่ (Category)
+                    </label>
+                    <select
+                      value={artCategory}
+                      onChange={(e) => setArtCategory(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none font-semibold"
+                    >
+                      {DEFAULT_ARTICLE_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                      {artCategory && !DEFAULT_ARTICLE_CATEGORIES.includes(artCategory) && (
+                        <option value={artCategory}>{artCategory}</option>
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-3">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      เวลาอ่าน (Read Time)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="เช่น 4 min read"
+                      value={artReadTime}
+                      onChange={(e) => setArtReadTime(e.target.value)}
+                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-semibold"
+                    />
+                  </div>
+
+                  {/* Cover Image Uploader (Optional + Auto WebP) */}
+                  <div className="md:col-span-12">
+                    <ImageUploader
+                      label="รูปปกบทความ (Cover Image)"
+                      value={artImgUrl}
+                      onChange={setArtImgUrl}
+                      folder="articles"
+                      adminPassword={activeAdminPassword}
+                    />
+                  </div>
+
+                  <div className="md:col-span-12">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      บทนำย่อสั้นๆ (Excerpt - แสดงในการ์ดหน้าแรกและ Google)
+                    </label>
+                    <textarea
+                      rows={2}
+                      required={editingArticleId === null}
+                      placeholder="สรุปจุดเด่นของบทความ 1-2 ประโยค..."
+                      value={artExcerpt}
+                      onChange={(e) => setArtExcerpt(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl p-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
+                    />
+                  </div>
+                </div>
+
+                {/* Wide Split Markdown Editor + Live Preview */}
+                <MarkdownArticleEditor
+                  title={artTitle}
+                  excerpt={artExcerpt}
+                  category={artCategory}
+                  readTime={artReadTime}
+                  coverImgUrl={artImgUrl}
+                  value={artContent}
+                  onChange={setArtContent}
+                  adminPassword={activeAdminPassword}
+                />
+
+                {/* Submit / Cancel Buttons */}
+                <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                  <button
+                    type="submit"
+                    disabled={artSaveLoading}
+                    className={`flex-1 min-h-[48px] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer font-heading shadow-md ${
+                      artStatus === 'draft'
+                        ? 'bg-amber-600 hover:bg-amber-700'
+                        : editingArticleId !== null
+                        ? 'bg-emerald-600 hover:bg-emerald-700'
+                        : 'bg-slate-900 hover:bg-slate-800'
+                    }`}
+                  >
+                    {editingArticleId !== null ? (
+                      <Save className="w-4 h-4" />
+                    ) : (
+                      <Plus className="w-5 h-5" />
+                    )}
+                    <span>
+                      {artSaveLoading
+                        ? 'กำลังบันทึกบทความ...'
+                        : editingArticleId !== null
+                        ? artStatus === 'draft'
+                          ? 'บันทึกเป็นฉบับร่าง (Draft)'
+                          : 'อัปเดตบทความ'
+                        : artStatus === 'draft'
+                        ? 'สร้างบทความฉบับร่าง (Draft)'
+                        : 'เผยแพร่บทความขึ้นเว็บไซต์'}
+                    </span>
+                  </button>
+
+                  {editingArticleId !== null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetArticleForm();
+                        setArtSuccessMsg('');
+                      }}
+                      disabled={artSaveLoading}
+                      className="sm:w-48 min-h-[48px] bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading border border-slate-200"
+                    >
+                      <X className="w-4 h-4" />
+                      ยกเลิกการแก้ไข
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+
+            {/* Article Library Grid */}
+            <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-7 shadow-sm space-y-5 min-w-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 font-heading">
+                    คลังบทความทั้งหมด ({filteredArticles.length})
+                  </h2>
+                  <p className="text-xs text-slate-500 font-medium">
+                    กดแก้ไขเพื่อดึงเข้าสู่ Markdown Studio ด้านบน หรือกดคัดลอกโพสต์ไปวางบน Facebook ได้ทันที
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: 'all' as const, label: `ทั้งหมด (${articleCounts.all})` },
+                    { id: 'published' as const, label: `เผยแพร่แล้ว (${articleCounts.published})` },
+                    { id: 'draft' as const, label: `ฉบับร่าง (${articleCounts.draft})` },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setArticleFilter(f.id)}
+                      className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer font-heading ${
+                        articleFilter === f.id
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={articleSearch}
+                  onChange={(e) => setArticleSearch(e.target.value)}
+                  placeholder="ค้นหาหัวข้อบทความ, slug หรือหมวดหมู่..."
+                  className="w-full min-h-[44px] pl-10 pr-4 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                />
+              </div>
+
+              {loadingList ? (
+                <div className="text-center py-10 text-xs font-bold text-slate-400">
+                  กำลังโหลดบทความ...
+                </div>
+              ) : filteredArticles.length === 0 ? (
+                <div className="text-center py-10 text-xs text-slate-500 font-semibold bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  ไม่พบบทความที่ตรงกับเงื่อนไข
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {filteredArticles.map((art) => {
+                    const isEditing = editingArticleId === art.id;
+                    const status = normalizeArticleStatus(art.status);
+                    const captionKey = `art-fb-${art.id}`;
+
+                    return (
+                      <div
+                        key={art.id}
+                        className={`p-4 rounded-2xl border flex flex-col justify-between gap-4 transition-all min-w-0 ${
+                          isEditing
+                            ? 'bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500/20'
+                            : 'bg-slate-50 border-slate-200'
+                        }`}
+                      >
+                        <div className="space-y-3 min-w-0">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <SafeImage
+                              src={art.img_url}
+                              alt={art.title}
+                              loading="lazy"
+                              className="w-16 h-16 object-cover rounded-xl border border-slate-200 bg-white shrink-0"
+                            />
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full font-heading ${
+                                    status === 'draft'
+                                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                      : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                  }`}
+                                >
+                                  {status === 'draft' ? 'ฉบับร่าง (Draft)' : 'เผยแพร่ (Published)'}
+                                </span>
+                                <span className="text-[10px] font-mono font-bold text-slate-500 uppercase">
+                                  {normalizeCategoryTag(art.category)}
+                                </span>
+                              </div>
+                              <h3 className="text-sm font-bold text-slate-900 line-clamp-2 leading-snug font-heading break-words">
+                                {art.title}
+                              </h3>
+                              <div className="text-[11px] text-slate-500 truncate">
+                                /{art.slug} • {formatThaiArticleDate(art.created_at)}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Action Buttons (Touch-Friendly >= 44px) */}
+                        <div className="grid grid-cols-2 gap-2 pt-3 border-t border-slate-200/80">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditArticle(art)}
+                            className={`min-h-[44px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 border transition-colors cursor-pointer font-heading ${
+                              isEditing
+                                ? 'bg-slate-900 text-white border-slate-900'
+                                : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-900 hover:text-white hover:border-slate-900'
+                            }`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>แก้ไข</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyCaption(
+                                captionKey,
+                                buildArticleFacebookCaption(art),
+                                'บทความ'
+                              )
+                            }
+                            className="min-h-[44px] px-3 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-800 hover:text-white border border-blue-200 hover:border-blue-600 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
+                          >
+                            {copiedKey === captionKey ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>คัดลอกแล้ว</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>คัดลอกโพสต์ FB</span>
+                              </>
+                            )}
+                          </button>
+
+                          {status === 'published' ? (
+                            <Link
+                              href={`/journal/${art.slug}`}
+                              target="_blank"
+                              className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors font-heading"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>ดูหน้าจริง</span>
+                            </Link>
+                          ) : (
+                            <span className="min-h-[44px] px-3 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 font-heading">
+                              <FileEdit className="w-3.5 h-3.5" />
+                              <span>ยังไม่เผยแพร่</span>
+                            </span>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteArticle(art)}
+                            className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>ลบ</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ======================================================= */}
+        {/* TAB 3: SOURCING INQUIRIES                               */}
+        {/* ======================================================= */}
+        {activeTab === 'inquiries' && (
+          <InquiriesTab
+            inquiries={inquiries}
+            loading={loadingInquiries}
+            warnings={inquiryWarnings}
+            adminPassword={activeAdminPassword}
+            onRefresh={() => void fetchInquiries()}
+            onToast={showToast}
+          />
+        )}
+
+        {/* ======================================================= */}
+        {/* TAB 4: REVIEWS & DELIVERIES                             */}
+        {/* ======================================================= */}
+        {activeTab === 'reviews' && (
+          <ReviewsTab
+            reviews={reviews}
+            loading={loadingReviews}
+            tableMissing={reviewsTableMissing}
+            adminPassword={activeAdminPassword}
+            onRefresh={() => void fetchReviews()}
+            onToast={showToast}
+          />
+        )}
+      </main>
+
+      {/* Footer bar */}
+      <footer className="w-full bg-white border-t border-slate-200 py-5 px-4 text-center text-xs text-slate-400 mt-10">
+        &copy; {new Date().getFullYear()} US2TH CMS — Content Studio. แยกการจัดการคอนเทนต์ออกจากระบบบัญชีอย่างชัดเจน
+      </footer>
+    </div>
+  );
+}
