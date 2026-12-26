@@ -61,7 +61,7 @@ export default function AdminPage() {
   // Form states - Articles
   const [artTitle, setArtTitle] = useState('');
   const [artSlug, setArtSlug] = useState('');
-  const [artCategory, setArtCategory] = useState('SOURCING GUIDE');
+  const [artCategory, setArtCategory] = useState('FOOTWEAR');
   const [artReadTime, setArtReadTime] = useState('5 min read');
   const [artImgUrl, setArtImgUrl] = useState('');
   const [artExcerpt, setArtExcerpt] = useState('');
@@ -113,6 +113,7 @@ export default function AdminPage() {
       });
       if (res.ok) {
         sessionStorage.setItem('us2th_admin_session', 'authorized');
+        sessionStorage.setItem('us2th_admin_key', password);
         setIsAuthorized(true);
       } else {
         setAuthError('รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง');
@@ -124,6 +125,7 @@ export default function AdminPage() {
 
   const handleLogout = () => {
     sessionStorage.removeItem('us2th_admin_session');
+    sessionStorage.removeItem('us2th_admin_key');
     setIsAuthorized(false);
     setPassword('');
   };
@@ -241,16 +243,32 @@ export default function AdminPage() {
     setAiGenerating(true);
     setAiResultMsg(null);
     try {
-      const res = await fetch('/api/cron/fetch-news');
+      const adminKey = sessionStorage.getItem('us2th_admin_key') || password;
+      if (!adminKey) {
+        throw new Error('กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อยืนยันสิทธิ์ก่อนดึงข่าว AI');
+      }
+      const res = await fetch('/api/cron/fetch-news', {
+        method: 'POST',
+        headers: {
+          'x-admin-password': adminKey,
+        },
+      });
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'ไม่สามารถดึงข้อมูลข่าวสารได้');
       }
-      setAiResultMsg({
-        type: 'success',
-        text: `สร้างบทความสำเร็จ: "${data.article?.title}" เผยแพร่ลงหน้าเว็บเรียบร้อยแล้ว!`
-      });
-      fetchData();
+      if (data.skipped) {
+        setAiResultMsg({
+          type: 'success',
+          text: data.message || 'ข่าวทั้งหมดจาก RSS ถูกเผยแพร่แล้ว ยังไม่มีข่าวใหม่',
+        });
+      } else {
+        setAiResultMsg({
+          type: 'success',
+          text: `สร้างบทความสำเร็จ: "${data.article?.title}" เผยแพร่ลงหน้าเว็บเรียบร้อยแล้ว!`
+        });
+        fetchData();
+      }
     } catch (err: any) {
       setAiResultMsg({
         type: 'error',
@@ -720,10 +738,10 @@ export default function AdminPage() {
                     onChange={(e) => setArtCategory(e.target.value)}
                     className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all font-semibold"
                   >
-                    <option value="SOURCING GUIDE">SOURCING GUIDE</option>
-                    <option value="STREET CULTURE">STREET CULTURE</option>
-                    <option value="AUTHENTIC TIPS">AUTHENTIC TIPS</option>
-                    <option value="SMART SHOPPING">SMART SHOPPING</option>
+                    <option value="FOOTWEAR">FOOTWEAR</option>
+                    <option value="DROP">DROP</option>
+                    <option value="STREETWEAR">STREETWEAR</option>
+                    <option value="SIZE GUIDE">SIZE GUIDE</option>
                     <option value="COLLECTIBLES">COLLECTIBLES</option>
                   </select>
                 </div>

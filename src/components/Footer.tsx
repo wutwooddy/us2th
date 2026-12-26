@@ -5,7 +5,7 @@ import { ShieldCheck, Calendar, ArrowUpRight } from 'lucide-react';
 
 export default function Footer() {
   return (
-    <footer className="w-full bg-[#F4F4F0] border-t border-[#E5E5E0] pt-16 pb-28 md:pb-16 px-4 md:px-8 text-[#555555] font-sans">
+    <footer className="w-full bg-[#F4F4F0] border-t border-[#E5E5E0] pt-16 pb-28 lg:pb-16 px-4 sm:px-6 lg:px-8 text-[#555555] font-sans overflow-x-hidden">
       <div className="max-w-[1400px] mx-auto">
         
         {/* Guarantees Grid */}
@@ -80,7 +80,7 @@ export default function Footer() {
               href="https://lin.ee/ByS27YW"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#059669] hover:text-[#047857] flex items-center gap-1.5 transition-colors bg-white border border-[#D4D4CE] hover:border-[#111111] px-4 py-2 rounded-full tactile-btn font-semibold shadow-2xs"
+              className="min-h-[44px] text-[#059669] hover:text-[#047857] inline-flex items-center gap-1.5 transition-colors bg-white border border-[#D4D4CE] hover:border-[#111111] px-4 py-2 rounded-full tactile-btn font-semibold shadow-2xs"
             >
               LINE OA <ArrowUpRight className="w-4 h-4" />
             </a>
@@ -88,7 +88,7 @@ export default function Footer() {
               href="https://www.facebook.com/us2th"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#111111] hover:text-[#059669] flex items-center gap-1.5 transition-colors bg-white border border-[#D4D4CE] hover:border-[#111111] px-4 py-2 rounded-full tactile-btn font-semibold shadow-2xs"
+              className="min-h-[44px] text-[#111111] hover:text-[#059669] inline-flex items-center gap-1.5 transition-colors bg-white border border-[#D4D4CE] hover:border-[#111111] px-4 py-2 rounded-full tactile-btn font-semibold shadow-2xs"
             >
               Facebook US2TH <ArrowUpRight className="w-4 h-4" />
             </a>
@@ -96,7 +96,7 @@ export default function Footer() {
               href="https://bit.ly/3FFICJz"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#555555] hover:text-[#111111] flex items-center gap-1.5 transition-colors bg-white border border-[#D4D4CE] hover:border-[#111111] px-4 py-2 rounded-full tactile-btn font-semibold shadow-2xs"
+              className="min-h-[44px] text-[#555555] hover:text-[#111111] inline-flex items-center gap-1.5 transition-colors bg-white border border-[#D4D4CE] hover:border-[#111111] px-4 py-2 rounded-full tactile-btn font-semibold shadow-2xs"
             >
               LINE OpenChat <ArrowUpRight className="w-4 h-4" />
             </a>

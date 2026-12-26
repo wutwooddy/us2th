@@ -44,9 +44,13 @@ const BRAND_SIZE_CHARTS: Record<string, string> = {
   on: `${SIZE_CHART_BASE_URL}/on.jpg`,
 };
 
-export default function HeroSection({ selectedTestimonial }: { selectedTestimonial?: any }) {
+export default function HeroSection({
+  initialPromotions,
+}: {
+  initialPromotions?: Promotion[];
+}) {
   // Active Promotions State (filtered to exclude expired deals)
-  const [deals, setDeals] = useState<Promotion[]>([]);
+  const [deals, setDeals] = useState<Promotion[]>(initialPromotions || []);
   const [now, setNow] = useState<number>(() => Date.now());
   const [sizeChartModalUrl, setSizeChartModalUrl] = useState<string | null>(null);
   const [sizeChartBroken, setSizeChartBroken] = useState(false);
@@ -132,9 +136,9 @@ export default function HeroSection({ selectedTestimonial }: { selectedTestimoni
   };
 
   return (
-    <section className="relative w-full bg-[#FBFBFA] border-b border-[#E5E5E0] text-[#111111] overflow-hidden pt-12 md:pt-16 pb-16 md:pb-24">
+    <section className="relative w-full bg-[#FBFBFA] border-b border-[#E5E5E0] text-[#111111] overflow-x-hidden pt-10 sm:pt-14 pb-16 sm:pb-24">
       
-      <div className="max-w-[1400px] mx-auto px-4 md:px-8 relative z-10">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         
         {/* Top Editorial Header */}
         <div className="max-w-4xl mx-auto text-center mb-10 md:mb-14">

@@ -50,9 +50,13 @@ const formatPriceString = (price: string) => {
   return `฿${parseInt(num).toLocaleString('th-TH')}`;
 };
 
-export default function FlashSaleSection() {
-  const [promotions, setPromotions] = useState<Promotion[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function FlashSaleSection({
+  initialPromotions,
+}: {
+  initialPromotions?: Promotion[];
+}) {
+  const [promotions, setPromotions] = useState<Promotion[]>(initialPromotions || []);
+  const [loading, setLoading] = useState(!initialPromotions);
   const [showModal, setShowModal] = useState(false);
   const [activeDealTitle, setActiveDealTitle] = useState('');
   const [activeDealPrice, setActiveDealPrice] = useState('');
@@ -159,7 +163,7 @@ export default function FlashSaleSection() {
   }
 
   return (
-    <section id="flashsale" className="w-full bg-[#FBFBFA] py-20 md:py-24 px-4 md:px-8 border-b border-[#E5E5E0] text-[#111111] relative">
+    <section id="flashsale" className="w-full bg-[#FBFBFA] py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-b border-[#E5E5E0] text-[#111111] relative overflow-x-hidden">
       <div className="max-w-[1400px] mx-auto">
         
         {/* Section Header */}
@@ -185,7 +189,7 @@ export default function FlashSaleSection() {
         </div>
 
         {/* Promotions Grid (Only active, non-expired deals are rendered) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
           {activePromotions.map((deal) => {
             const countdown = getCountdown(deal.end_time);
 

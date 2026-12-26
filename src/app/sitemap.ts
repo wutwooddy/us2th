@@ -1,16 +1,24 @@
 import { MetadataRoute } from 'next';
 import { supabase } from '@/lib/supabaseClient';
 
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = 'https://us2th.vercel.app';
+  const baseUrl = 'https://www.us2th.com';
 
   // 1. Base Static URLs
-  const staticUrls = [
+  const staticUrls: MetadataRoute.Sitemap = [
     {
       url: baseUrl,
       lastModified: new Date(),
-      changeFrequency: 'daily' as const,
+      changeFrequency: 'daily',
       priority: 1.0,
+    },
+    {
+      url: `${baseUrl}/journal`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.9,
     },
   ];
 
@@ -22,10 +30,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .order('created_at', { ascending: false });
 
     if (articles && articles.length > 0) {
-      const articleUrls = articles.map((article) => ({
+      const articleUrls: MetadataRoute.Sitemap = articles.map((article) => ({
         url: `${baseUrl}/journal/${article.slug}`,
-        lastModified: new Date(article.created_at),
-        changeFrequency: 'weekly' as const,
+        lastModified: article.created_at ? new Date(article.created_at) : new Date(),
+        changeFrequency: 'weekly',
         priority: 0.8,
       }));
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { ArrowLeft, Clock, Calendar } from 'lucide-react';
@@ -8,7 +9,13 @@ import Footer from '@/components/Footer';
 import SafetyBanner from '@/components/SafetyBanner';
 import StickyMobileBottomBar from '@/components/StickyMobileBottomBar';
 import SafeImage from '@/components/SafeImage';
+import ArticleCtaBlock from '@/components/ArticleCtaBlock';
 import { mockArticles } from '@/lib/mockArticles';
+import { formatThaiArticleDate, normalizeCategoryTag } from '@/lib/articleUtils';
+
+export const revalidate = 60;
+
+const SITE_URL = 'https://www.us2th.com';
 
 interface PageProps {
   params: Promise<{
@@ -16,44 +23,104 @@ interface PageProps {
   }>;
 }
 
-export async function generateMetadata({ params }: PageProps) {
-  const resolvedParams = await params;
-  const slug = resolvedParams.slug;
-  
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+
   let article = null;
   try {
     const { data } = await supabase
       .from('articles')
-      .select('title, excerpt')
+      .select('title, excerpt, img_url, created_at')
       .eq('slug', slug)
       .single();
     if (data) {
       article = data;
     }
-  } catch (err) {
+  } catch {
     // Ignore query error, will try fallback
   }
 
-  // Fallback to mockup
   if (!article) {
     article = mockArticles.find((a) => a.slug === slug);
   }
 
   if (!article) {
     return {
-      title: 'Not Found | US2TH',
+      title: 'ไม่พบบทความ | US2TH',
     };
   }
 
+  const pageUrl = `${SITE_URL}/journal/${slug}`;
+  const description =
+    article.excerpt ||
+    'อ่านบทความและข่าวสารสตรีทแวร์ สนีกเกอร์ และการสั่งซื้อของแท้จากต่างประเทศกับ US2TH Journal';
+
   return {
     title: `${article.title} | US2TH Journal`,
-    description: article.excerpt || 'อ่านบทความแนะนำด้านสตรีทแวร์ แบรนด์เนม และการนำเข้าสินค้าจากต่างประเทศกับ US2TH Journal',
+    description,
+    alternates: {
+      canonical: pageUrl,
+    },
+    openGraph: {
+      title: `${article.title} | US2TH Journal`,
+      description,
+      url: pageUrl,
+      siteName: 'US2TH',
+      images: article.img_url ? [{ url: article.img_url }] : [],
+      locale: 'th_TH',
+      type: 'article',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: article.title,
+      description,
+      images: article.img_url ? [article.img_url] : [],
+    },
   };
 }
 
+function renderArticleBlocks(content: string) {
+  const blocks = content
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+
+  return blocks.map((block, index) => {
+    if (block.startsWith('### ')) {
+      return (
+        <h3
+          key={index}
+          className="text-lg sm:text-xl font-bold text-[#111111] font-heading leading-[1.4] pt-2 break-words"
+        >
+          {block.replace(/^###\s+/, '')}
+        </h3>
+      );
+    }
+
+    if (block.startsWith('## ')) {
+      return (
+        <h2
+          key={index}
+          className="text-xl sm:text-2xl font-bold text-[#111111] font-heading leading-[1.4] pt-3 break-words"
+        >
+          {block.replace(/^##\s+/, '')}
+        </h2>
+      );
+    }
+
+    return (
+      <p
+        key={index}
+        className="text-[#333333] text-[15px] sm:text-base lg:text-[17px] leading-[1.75] whitespace-pre-line font-sans break-words"
+      >
+        {block}
+      </p>
+    );
+  });
+}
+
 export default async function ArticlePage({ params }: PageProps) {
-  const resolvedParams = await params;
-  const slug = resolvedParams.slug;
+  const { slug } = await params;
 
   let article = null;
   try {
@@ -69,7 +136,6 @@ export default async function ArticlePage({ params }: PageProps) {
     console.error('Supabase query error, fallback to mockup: ', err);
   }
 
-  // Fallback check
   if (!article) {
     const mock = mockArticles.find((a) => a.slug === slug);
     if (mock) {
@@ -81,57 +147,88 @@ export default async function ArticlePage({ params }: PageProps) {
     notFound();
   }
 
-  const date = new Date(article.created_at);
-  const day = date.getDate();
-  const thaiMonthsShort = [
-    'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
-    'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
-  ];
-  const month = thaiMonthsShort[date.getMonth()];
-  const year = date.getFullYear() + 543;
-  const formattedDate = `${day} ${month} ${year}`;
+  const formattedDate = formatThaiArticleDate(article.created_at);
+  const normalizedCategory = normalizeCategoryTag(article.category);
+  const pageUrl = `${SITE_URL}/journal/${slug}`;
+
+  const articleSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: article.title,
+    description: article.excerpt || '',
+    image: article.img_url ? [article.img_url] : [],
+    datePublished: article.created_at,
+    dateModified: article.created_at,
+    author: {
+      '@type': 'Organization',
+      name: 'US2TH',
+      url: SITE_URL,
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'US2TH',
+      url: SITE_URL,
+    },
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': pageUrl,
+    },
+    inLanguage: 'th-TH',
+  };
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#FBFBFA] text-[#111111] font-sans antialiased selection:bg-[#111111] selection:text-white">
-      {/* Safety warning banner */}
+    <div className="flex flex-col min-h-screen bg-[#FBFBFA] text-[#111111] font-sans antialiased overflow-x-hidden selection:bg-[#111111] selection:text-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
+      />
+
       <SafetyBanner />
-
-      {/* Main navigation header */}
       <Header />
-      
-      <main className="flex-grow max-w-[860px] w-full mx-auto px-4 py-12 md:py-16 text-left">
-        <Link 
-          href="/#magazine" 
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#666666] hover:text-[#111111] transition-colors mb-8 font-heading uppercase tracking-wider"
-        >
-          <ArrowLeft className="w-4 h-4 text-[#059669]" /> กลับไปอ่าน Journal ทั้งหมด
-        </Link>
 
-        <article className="bg-white border border-[#D4D4CE] p-6 md:p-12 rounded-2xl shadow-xs">
+      <main className="flex-grow max-w-3xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-24 lg:pb-16 text-left">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+          <Link
+            href="/journal"
+            className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-[#555555] hover:text-[#111111] transition-colors font-heading"
+          >
+            <ArrowLeft className="w-4 h-4 text-[#059669]" />
+            <span>บทความทั้งหมด</span>
+          </Link>
+
+          <Link
+            href="/#flashsale"
+            className="min-h-[44px] inline-flex items-center text-xs sm:text-sm font-bold text-[#059669] hover:text-[#047857] transition-colors font-heading"
+          >
+            ดูดีลพิเศษวันนี้ →
+          </Link>
+        </div>
+
+        <article className="bg-white border border-[#E5E5E0] p-5 sm:p-8 lg:p-10 rounded-2xl min-w-0">
           {/* Article Header Metadata */}
-          <div className="flex flex-wrap items-center gap-3 text-sm font-medium text-[#059669] mb-6 font-mono uppercase">
-            <span className="bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-1 rounded">
-              {article.category}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm mb-5">
+            <span className="bg-[#111111] text-white px-2.5 py-1 rounded text-[11px] font-mono font-semibold uppercase tracking-widest">
+              {normalizedCategory}
             </span>
-            <span className="text-[#999999]">•</span>
-            <span className="text-[#666666] flex items-center gap-1 font-sans">
-              <Calendar className="w-4 h-4 text-[#666666]" />
-              {formattedDate}
-            </span>
-            <span className="text-[#999999]">•</span>
-            <span className="text-[#666666] flex items-center gap-1 font-sans">
-              <Clock className="w-4 h-4 text-[#666666]" />
-              {article.read_time}
+            {formattedDate && (
+              <span className="text-[#666666] inline-flex items-center gap-1.5 font-sans">
+                <Calendar className="w-3.5 h-3.5 text-[#666666]" />
+                {formattedDate}
+              </span>
+            )}
+            <span className="text-[#666666] inline-flex items-center gap-1.5 font-sans">
+              <Clock className="w-3.5 h-3.5 text-[#666666]" />
+              {article.read_time || '4 min read'}
             </span>
           </div>
 
           {/* Article Title */}
-          <h1 className="text-2xl sm:text-4xl font-bold text-[#111111] leading-tight mb-6 font-heading">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#111111] leading-[1.35] mb-6 font-heading break-words">
             {article.title}
           </h1>
 
           {/* Featured Image */}
-          <div className="w-full aspect-[16/10] relative rounded-xl overflow-hidden mb-8 bg-[#F4F4F0] border border-[#E5E5E0]">
+          <div className="w-full aspect-[16/10] relative rounded-xl overflow-hidden mb-7 bg-[#F4F4F0] border border-[#E5E5E0]">
             <SafeImage
               src={article.img_url}
               alt={article.title}
@@ -140,23 +237,23 @@ export default async function ArticlePage({ params }: PageProps) {
             />
           </div>
 
-          {/* Excerpt */}
+          {/* Excerpt Lead */}
           {article.excerpt && (
-            <div className="border border-[#E5E5E0] bg-[#FBFBFA] px-6 py-4 rounded-xl text-[#444444] text-base leading-relaxed mb-8 font-sans">
+            <div className="border-l-2 border-[#059669] bg-[#FBFBFA] px-4 sm:px-5 py-3.5 rounded-r-xl text-[#444444] text-[15px] sm:text-base leading-[1.75] mb-7 font-sans break-words">
               {article.excerpt}
             </div>
           )}
 
-          {/* Content Body - comfortable 17px/18px font size for 40+ */}
-          <div 
-            className="text-[#333333] text-base sm:text-lg leading-[1.85] whitespace-pre-line space-y-6 font-sans"
-          >
-            {article.content}
+          {/* Content Body */}
+          <div className="space-y-5">
+            {renderArticleBlocks(article.content || '')}
           </div>
+
+          {/* Automatic US2TH Conversion CTA Block */}
+          <ArticleCtaBlock articleTitle={article.title} />
         </article>
       </main>
 
-      {/* Footer & Mobile Navigation bar */}
       <Footer />
       <StickyMobileBottomBar />
     </div>
