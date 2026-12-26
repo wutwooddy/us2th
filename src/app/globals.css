@@ -31,27 +31,29 @@
   --foreground: #111111;
 }
 
-body {
-  background-color: #FBFBFA;
-  color: #333333;
-  font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.8;
-  overflow-x: hidden;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-}
+@layer base {
+  body {
+    background-color: #FBFBFA;
+    color: #333333;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.8;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
 
-/* Minimal Editorial Headings - Clear contrast & vowel spacing */
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-heading);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  color: #111111;
-  letter-spacing: -0.02em;
-  line-height: 1.35;
+  /* Minimal Editorial Headings - Clear contrast & vowel spacing */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    color: #111111;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+  }
 }
 
 /* Clean Minimal Scrollbar */

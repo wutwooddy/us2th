@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabaseClient';
-import { Lock, Trash2, Plus, Clock, ArrowLeft, BookOpen, Zap, LogOut, CheckCircle, AlertCircle, Sparkles, RefreshCw } from 'lucide-react';
+import { Lock, Trash2, Plus, Clock, ArrowLeft, BookOpen, Zap, LogOut, CheckCircle, AlertCircle, Sparkles, RefreshCw, Pencil, X, Save } from 'lucide-react';
 import Link from 'next/link';
 import SafeImage from '@/components/SafeImage';
 
@@ -16,6 +16,9 @@ interface Promotion {
   end_time: string | null;
   is_active: boolean;
   shipping_time: string | null;
+  description: string | null;
+  sizes: string | null;
+  size_chart_url: string | null;
 }
 
 interface Article {
@@ -23,11 +26,43 @@ interface Article {
   title: string;
   slug: string;
   excerpt: string | null;
+  content: string | null;
   category: string | null;
   read_time: string | null;
   img_url: string | null;
   featured: boolean;
   created_at: string;
+}
+
+const DEFAULT_SHIPPING_OPTIONS = [
+  { value: '✈️ พรีออเดอร์ 20-30 วัน', label: '✈️ พรีออเดอร์ 20-30 วัน (USA/UK/EU)' },
+  { value: '✈️ พรีออเดอร์ 15-20 วัน', label: '✈️ พรีออเดอร์ 15-20 วัน (JP/KR/CN)' },
+  { value: '📦 พร้อมส่งในไทย 2-5 วัน', label: '📦 พร้อมส่งในไทย 2-5 วัน (สินค้าอยู่ไทย)' },
+];
+
+const DEFAULT_ARTICLE_CATEGORIES = [
+  'FOOTWEAR',
+  'DROP',
+  'STREETWEAR',
+  'SIZE GUIDE',
+  'COLLECTIBLES',
+];
+
+function formatDealExpiry(endTime: string | null): { label: string; expired: boolean } | null {
+  if (!endTime) return null;
+  const date = new Date(endTime);
+  if (Number.isNaN(date.getTime())) return null;
+  const expired = date.getTime() <= Date.now();
+  const formatted = date.toLocaleString('th-TH', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return {
+    label: expired ? `หมดเวลาแล้ว (${formatted})` : `หมดเวลา ${formatted}`,
+    expired,
+  };
 }
 
 export default function AdminPage() {
@@ -45,6 +80,9 @@ export default function AdminPage() {
   const [loadingList, setLoadingList] = useState(false);
 
   // Form states - Deals
+  const [editingDealId, setEditingDealId] = useState<number | null>(null);
+  const [editingDealEndTime, setEditingDealEndTime] = useState<string | null>(null);
+  const [dealExtendOption, setDealExtendOption] = useState<'keep' | '24' | '72' | '168'>('keep');
   const [dealTitle, setDealTitle] = useState('');
   const [dealPrice, setDealPrice] = useState('');
   const [dealOrigPrice, setDealOrigPrice] = useState('');
@@ -59,6 +97,8 @@ export default function AdminPage() {
   const [dealSuccessMsg, setDealSuccessMsg] = useState('');
 
   // Form states - Articles
+  const [editingArticleId, setEditingArticleId] = useState<number | null>(null);
+  const [editingArticleOriginalSlug, setEditingArticleOriginalSlug] = useState<string | null>(null);
   const [artTitle, setArtTitle] = useState('');
   const [artSlug, setArtSlug] = useState('');
   const [artCategory, setArtCategory] = useState('FOOTWEAR');
@@ -68,6 +108,54 @@ export default function AdminPage() {
   const [artContent, setArtContent] = useState('');
   const [artSaveLoading, setArtSaveLoading] = useState(false);
   const [artSuccessMsg, setArtSuccessMsg] = useState('');
+
+  const dealFormRef = useRef<HTMLFormElement>(null);
+  const articleFormRef = useRef<HTMLFormElement>(null);
+
+  const triggerRevalidate = async (paths: string[]) => {
+    try {
+      const adminKey = sessionStorage.getItem('us2th_admin_key') || password;
+      if (!adminKey) return;
+      await fetch('/api/admin/revalidate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': adminKey,
+        },
+        body: JSON.stringify({ paths }),
+      });
+    } catch (err) {
+      console.warn('Revalidate request failed:', err);
+    }
+  };
+
+  const resetDealForm = () => {
+    setEditingDealId(null);
+    setEditingDealEndTime(null);
+    setDealExtendOption('keep');
+    setDealTitle('');
+    setDealPrice('');
+    setDealOrigPrice('');
+    setDealImgUrl('');
+    setDealAffiliateUrl('');
+    setDealDurationHours('24');
+    setDealShippingTime('✈️ พรีออเดอร์ 20-30 วัน');
+    setDealDescription('');
+    setDealSizes('');
+    setDealSizeChartUrl('');
+  };
+
+  const resetArticleForm = () => {
+    setEditingArticleId(null);
+    setEditingArticleOriginalSlug(null);
+    setArtTitle('');
+    setArtSlug('');
+    setArtCategory('FOOTWEAR');
+    setArtReadTime('5 min read');
+    setArtImgUrl('');
+    setArtExcerpt('');
+    setArtContent('');
+  };
 
   useEffect(() => {
     // Check local session storage for authorization
@@ -130,41 +218,107 @@ export default function AdminPage() {
     setPassword('');
   };
 
-  // Submit Deal
+  // Start Edit Deal
+  const handleStartEditDeal = (deal: Promotion) => {
+    setActiveTab('deals');
+    setDealSuccessMsg('');
+    setEditingDealId(deal.id);
+    setEditingDealEndTime(deal.end_time || null);
+    setDealExtendOption('keep');
+    setDealTitle(deal.title || '');
+    setDealPrice((deal.deal_price || '').replace(/^฿/, '').trim());
+    setDealOrigPrice((deal.original_price || '').replace(/^฿/, '').trim());
+    setDealImgUrl(deal.img_url || '');
+    setDealAffiliateUrl(deal.affiliate_url || '');
+    setDealDescription(deal.description || '');
+    setDealSizes(deal.sizes || '');
+    setDealSizeChartUrl(deal.size_chart_url || '');
+    setDealShippingTime(deal.shipping_time || '✈️ พรีออเดอร์ 20-30 วัน');
+    setTimeout(() => {
+      dealFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
+  const handleCancelEditDeal = () => {
+    resetDealForm();
+    setDealSuccessMsg('');
+  };
+
+  // Submit Deal (Create or Update)
   const handleSaveDeal = async (e: React.FormEvent) => {
     e.preventDefault();
     setDealSaveLoading(true);
     setDealSuccessMsg('');
     try {
-      const endTime = new Date(Date.now() + parseInt(dealDurationHours) * 60 * 60 * 1000).toISOString();
-      const { error } = await supabase.from('promotions').insert({
-        title: dealTitle,
-        deal_price: dealPrice.startsWith('฿') ? dealPrice : `฿${dealPrice}`,
-        original_price: dealOrigPrice ? (dealOrigPrice.startsWith('฿') ? dealOrigPrice : `฿${dealOrigPrice}`) : null,
-        img_url: dealImgUrl || null,
-        affiliate_url: dealAffiliateUrl || null,
-        end_time: endTime,
-        is_active: true,
-        shipping_time: dealShippingTime,
-        description: dealDescription || null,
-        sizes: dealSizes || null,
-        size_chart_url: dealSizeChartUrl || null,
-      });
+      const normalizedPrice = dealPrice.trim().startsWith('฿')
+        ? dealPrice.trim()
+        : `฿${dealPrice.trim()}`;
+      const normalizedOrigPrice = dealOrigPrice.trim()
+        ? dealOrigPrice.trim().startsWith('฿')
+          ? dealOrigPrice.trim()
+          : `฿${dealOrigPrice.trim()}`
+        : null;
 
-      if (error) throw error;
+      if (editingDealId !== null) {
+        const nextEndTime =
+          dealExtendOption === 'keep'
+            ? editingDealEndTime
+            : new Date(
+                Date.now() + parseInt(dealExtendOption, 10) * 60 * 60 * 1000
+              ).toISOString();
 
-      setDealSuccessMsg('บันทึกโปรโมชั่นด่วนสำเร็จแล้ว!');
-      // Reset form
-      setDealTitle('');
-      setDealPrice('');
-      setDealOrigPrice('');
-      setDealImgUrl('');
-      setDealAffiliateUrl('');
-      setDealShippingTime('✈️ พรีออเดอร์ 20-30 วัน');
-      setDealDescription('');
-      setDealSizes('');
-      setDealSizeChartUrl('');
-      fetchData();
+        const { error } = await supabase
+          .from('promotions')
+          .update({
+            title: dealTitle.trim(),
+            deal_price: normalizedPrice,
+            original_price: normalizedOrigPrice,
+            img_url: dealImgUrl.trim() || null,
+            affiliate_url: dealAffiliateUrl.trim() || null,
+            end_time: nextEndTime,
+            is_active: true,
+            shipping_time: dealShippingTime,
+            description: dealDescription.trim() || null,
+            sizes: dealSizes.trim() || null,
+            size_chart_url: dealSizeChartUrl.trim() || null,
+          })
+          .eq('id', editingDealId);
+
+        if (error) throw error;
+
+        await triggerRevalidate(['/']);
+        setDealSuccessMsg(
+          dealExtendOption === 'keep'
+            ? 'อัปเดตข้อมูลดีลและรีเฟรชหน้าแรกสำเร็จแล้ว!'
+            : `อัปเดตข้อมูลดีลและต่อเวลาใหม่ (+${dealExtendOption === '168' ? '7 วัน' : `${dealExtendOption} ชม.`}) สำเร็จแล้ว!`
+        );
+        resetDealForm();
+        fetchData();
+      } else {
+        const endTime = new Date(
+          Date.now() + parseInt(dealDurationHours, 10) * 60 * 60 * 1000
+        ).toISOString();
+        const { error } = await supabase.from('promotions').insert({
+          title: dealTitle.trim(),
+          deal_price: normalizedPrice,
+          original_price: normalizedOrigPrice,
+          img_url: dealImgUrl.trim() || null,
+          affiliate_url: dealAffiliateUrl.trim() || null,
+          end_time: endTime,
+          is_active: true,
+          shipping_time: dealShippingTime,
+          description: dealDescription.trim() || null,
+          sizes: dealSizes.trim() || null,
+          size_chart_url: dealSizeChartUrl.trim() || null,
+        });
+
+        if (error) throw error;
+
+        await triggerRevalidate(['/']);
+        setDealSuccessMsg('บันทึกโปรโมชั่นด่วนสำเร็จแล้ว!');
+        resetDealForm();
+        fetchData();
+      }
     } catch (err: any) {
       alert(`Error saving promotion: ${err.message}`);
     } finally {
@@ -178,44 +332,107 @@ export default function AdminPage() {
     try {
       const { error } = await supabase.from('promotions').delete().eq('id', id);
       if (error) throw error;
+      if (editingDealId === id) {
+        resetDealForm();
+      }
+      await triggerRevalidate(['/']);
       fetchData();
     } catch (err: any) {
       alert(`Error deleting deal: ${err.message}`);
     }
   };
 
-  // Submit Article
+  // Start Edit Article
+  const handleStartEditArticle = (art: Article) => {
+    setActiveTab('articles');
+    setArtSuccessMsg('');
+    setEditingArticleId(art.id);
+    setEditingArticleOriginalSlug(art.slug);
+    setArtTitle(art.title || '');
+    setArtSlug(art.slug || '');
+    setArtCategory(art.category || 'FOOTWEAR');
+    setArtReadTime(art.read_time || '5 min read');
+    setArtImgUrl(art.img_url || '');
+    setArtExcerpt(art.excerpt || '');
+    setArtContent(art.content || '');
+    setTimeout(() => {
+      articleFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
+
+  const handleCancelEditArticle = () => {
+    resetArticleForm();
+    setArtSuccessMsg('');
+  };
+
+  // Submit Article (Create or Update)
   const handleSaveArticle = async (e: React.FormEvent) => {
     e.preventDefault();
     setArtSaveLoading(true);
     setArtSuccessMsg('');
     try {
       // Auto-generate slug if empty
-      let finalSlug = artSlug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      let finalSlug = artSlug
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
       if (!finalSlug) {
-        finalSlug = artTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') + '-' + Date.now().toString().slice(-4);
+        finalSlug =
+          editingArticleOriginalSlug ||
+          artTitle
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '') +
+            '-' +
+            Date.now().toString().slice(-4);
       }
 
-      const { error } = await supabase.from('articles').insert({
-        title: artTitle,
-        slug: finalSlug,
-        category: artCategory,
-        read_time: artReadTime,
-        img_url: artImgUrl || null,
-        excerpt: artExcerpt || null,
-        content: artContent,
-        featured: false,
-      });
+      if (editingArticleId !== null) {
+        const { error } = await supabase
+          .from('articles')
+          .update({
+            title: artTitle.trim(),
+            slug: finalSlug,
+            category: artCategory,
+            read_time: artReadTime.trim() || '5 min read',
+            img_url: artImgUrl.trim() || null,
+            excerpt: artExcerpt.trim() || null,
+            content: artContent,
+          })
+          .eq('id', editingArticleId);
 
-      if (error) throw error;
+        if (error) throw error;
 
-      setArtSuccessMsg('เขียนบทความใหม่และบันทึกลงระบบสำเร็จแล้ว!');
-      setArtTitle('');
-      setArtSlug('');
-      setArtImgUrl('');
-      setArtExcerpt('');
-      setArtContent('');
-      fetchData();
+        const pathsToRevalidate = ['/', '/journal', `/journal/${finalSlug}`, '/sitemap.xml'];
+        if (editingArticleOriginalSlug && editingArticleOriginalSlug !== finalSlug) {
+          pathsToRevalidate.push(`/journal/${editingArticleOriginalSlug}`);
+        }
+        await triggerRevalidate(pathsToRevalidate);
+
+        setArtSuccessMsg('อัปเดตบทความและรีเฟรชหน้าเว็บสำเร็จแล้ว!');
+        resetArticleForm();
+        fetchData();
+      } else {
+        const { error } = await supabase.from('articles').insert({
+          title: artTitle.trim(),
+          slug: finalSlug,
+          category: artCategory,
+          read_time: artReadTime.trim() || '5 min read',
+          img_url: artImgUrl.trim() || null,
+          excerpt: artExcerpt.trim() || null,
+          content: artContent,
+          featured: false,
+        });
+
+        if (error) throw error;
+
+        await triggerRevalidate(['/', '/journal', `/journal/${finalSlug}`, '/sitemap.xml']);
+        setArtSuccessMsg('เขียนบทความใหม่และบันทึกลงระบบสำเร็จแล้ว!');
+        resetArticleForm();
+        fetchData();
+      }
     } catch (err: any) {
       alert(`Error saving article: ${err.message}`);
     } finally {
@@ -224,11 +441,15 @@ export default function AdminPage() {
   };
 
   // Delete Article
-  const handleDeleteArticle = async (id: number) => {
+  const handleDeleteArticle = async (art: Article) => {
     if (!confirm('ยืนยันที่จะลบบทความนี้ออกจากเว็บไซต์ใช่หรือไม่?')) return;
     try {
-      const { error } = await supabase.from('articles').delete().eq('id', id);
+      const { error } = await supabase.from('articles').delete().eq('id', art.id);
       if (error) throw error;
+      if (editingArticleId === art.id) {
+        resetArticleForm();
+      }
+      await triggerRevalidate(['/', '/journal', `/journal/${art.slug}`, '/sitemap.xml']);
       fetchData();
     } catch (err: any) {
       alert(`Error deleting article: ${err.message}`);
@@ -293,7 +514,7 @@ export default function AdminPage() {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4 font-sans">
         <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-8 shadow-md">
           <div className="flex flex-col items-center mb-8">
-            <div className="w-12 h-12 rounded-full bg-brand-blue/10 border border-brand-blue/20 flex items-center justify-center text-brand-blue mb-4">
+            <div className="w-12 h-12 rounded-full bg-slate-900/10 border border-slate-900/20 flex items-center justify-center text-slate-900 mb-4">
               <Lock className="w-6 h-6" />
             </div>
             <h1 className="text-xl font-bold text-slate-900 font-heading">US2TH Admin Panel</h1>
@@ -308,7 +529,7 @@ export default function AdminPage() {
                 placeholder="ป้อนรหัสผ่านหลังบ้าน"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-12 bg-slate-50 border border-slate-200 rounded-xl px-4 text-sm text-slate-800 focus:bg-white focus:border-brand-blue outline-none transition-all placeholder:text-slate-400 font-semibold"
+                className="w-full h-12 bg-slate-50 border border-slate-200 rounded-xl px-4 text-sm text-slate-800 focus:bg-white focus:border-slate-900 outline-none transition-all placeholder:text-slate-400 font-semibold"
               />
             </div>
 
@@ -328,7 +549,7 @@ export default function AdminPage() {
           </form>
 
           <div className="mt-8 border-t border-slate-100 pt-6 text-center">
-            <Link href="/" className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-brand-blue transition-colors font-heading">
+            <Link href="/" className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-900 transition-colors font-heading">
               <ArrowLeft className="w-3.5 h-3.5" /> กลับสู่หน้าหลักร้านค้า
             </Link>
           </div>
@@ -345,20 +566,20 @@ export default function AdminPage() {
       <header className="w-full bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
         <div className="max-w-[1400px] mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-lg font-bold text-slate-900 font-heading">US2TH <span className="text-brand-blue">Admin</span></span>
+            <span className="text-lg font-bold text-slate-900 font-heading">US2TH <span className="text-emerald-600">Admin</span></span>
             <span className="text-[10px] bg-slate-100 text-slate-500 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">BACK OFFICE</span>
           </div>
 
           <div className="flex items-center gap-4">
             <Link 
               href="/" 
-              className="hidden sm:inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-brand-blue transition-colors font-heading"
+              className="hidden sm:inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors font-heading"
             >
               <ArrowLeft className="w-4 h-4" /> ดูหน้าเว็บจริง
             </Link>
             <button 
               onClick={handleLogout}
-              className="h-9 px-3 border border-slate-200 hover:bg-slate-50 text-slate-650 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer font-heading"
+              className="h-9 px-3 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer font-heading"
             >
               <LogOut className="w-4 h-4 text-slate-500" />
               <span>ออกระบบ</span>
@@ -376,6 +597,7 @@ export default function AdminPage() {
           {/* Tab Selector */}
           <div className="flex border-b border-slate-100 pb-4 mb-6 gap-2">
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('deals');
                 setDealSuccessMsg('');
@@ -383,14 +605,15 @@ export default function AdminPage() {
               }}
               className={`flex-grow md:flex-initial h-10 px-6 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading ${
                 activeTab === 'deals'
-                  ? 'bg-brand-blue text-white shadow-sm'
-                  : 'bg-slate-50 text-slate-500 border border-slate-100 hover:bg-slate-100 hover:text-slate-800'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 hover:text-slate-900'
               }`}
             >
               <Zap className="w-4 h-4" />
               ดีลโปรโมชั่นด่วน
             </button>
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('articles');
                 setDealSuccessMsg('');
@@ -398,8 +621,8 @@ export default function AdminPage() {
               }}
               className={`flex-grow md:flex-initial h-10 px-6 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading ${
                 activeTab === 'articles'
-                  ? 'bg-brand-blue text-white shadow-sm'
-                  : 'bg-slate-50 text-slate-500 border border-slate-100 hover:bg-slate-100 hover:text-slate-800'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 hover:text-slate-900'
               }`}
             >
               <BookOpen className="w-4 h-4" />
@@ -409,10 +632,30 @@ export default function AdminPage() {
 
           {/* TAB 1: DEAL PROMOTION FORM */}
           {activeTab === 'deals' && (
-            <form onSubmit={handleSaveDeal} className="space-y-6">
-              <div className="border-b border-slate-100 pb-3">
-                <h2 className="text-lg font-bold text-slate-900 font-heading">กรอกโปรโมชั่น / Flash Sale ชิ้นใหม่</h2>
-                <p className="text-xs text-slate-400 mt-0.5 font-semibold">ข้อมูลจะอัปเดตและเริ่มตัวจับเวลาบนหน้าแรกของเว็ปไซต์ทันที</p>
+            <form ref={dealFormRef} onSubmit={handleSaveDeal} className="space-y-6 scroll-mt-24">
+              <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900 font-heading">
+                    {editingDealId !== null
+                      ? `แก้ไขดีล Flash Sale (#${editingDealId})`
+                      : 'กรอกโปรโมชั่น / Flash Sale ชิ้นใหม่'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5 font-semibold">
+                    {editingDealId !== null
+                      ? 'แก้ไขข้อมูลเดิมและเลือกต่อเวลานับถอยหลังใหม่ได้ทันที ระบบจะอัปเดตหน้าแรกอัตโนมัติ'
+                      : 'ข้อมูลจะอัปเดตและเริ่มตัวจับเวลาบนหน้าแรกของเว็บไซต์ทันที'}
+                  </p>
+                </div>
+                {editingDealId !== null && (
+                  <button
+                    type="button"
+                    onClick={handleCancelEditDeal}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer font-heading"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    ยกเลิกการแก้ไข
+                  </button>
+                )}
               </div>
 
               {dealSuccessMsg && (
@@ -424,7 +667,7 @@ export default function AdminPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     ชื่อสินค้า/แบรนด์ (หัวข้อโปรโมชั่น)
                   </label>
                   <input
@@ -433,12 +676,12 @@ export default function AdminPage() {
                     placeholder="เช่น Off-White Sunglasses & Eyewear"
                     value={dealTitle}
                     onChange={(e) => setDealTitle(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     ราคาดีลพิเศษ (THB)
                   </label>
                   <input
@@ -447,12 +690,12 @@ export default function AdminPage() {
                     placeholder="เช่น 5990"
                     value={dealPrice}
                     onChange={(e) => setDealPrice(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     ราคาปกติ (ถ้ามี)
                   </label>
                   <input
@@ -460,21 +703,21 @@ export default function AdminPage() {
                     placeholder="เช่น 12900"
                     value={dealOrigPrice}
                     onChange={(e) => setDealOrigPrice(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     ที่อยู่รูปภาพสินค้า (วางลิงก์รูปเฟซบุ๊กที่ก๊อปมา)
                   </label>
                   <input
                     type="text"
-                    required
+                    required={editingDealId === null}
                     placeholder="วางลิงก์ไฟล์รูปภาพ (เช่น https://scontent... หรือ Unsplash)"
                     value={dealImgUrl}
                     onChange={(e) => setDealImgUrl(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                   <p className="text-[10px] text-amber-600 mt-1 font-semibold">
                     *หมายเหตุ: ลิงก์รูปตรงจาก Facebook CDN (scontent...) มีวันหมดอายุและอาจโหลดไม่ขึ้นในภายหลัง แนะนำให้ใช้ลิงก์รูปถาวร (เช่น Supabase Storage / CDN ถาวร) หากโหลดไม่ขึ้นระบบหน้าเว็บจะแสดงภาพ US2TH placeholder แทนอัตโนมัติ
@@ -482,7 +725,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     ลิงก์โพสต์ต้นฉบับบน Facebook Page
                   </label>
                   <input
@@ -490,12 +733,12 @@ export default function AdminPage() {
                     placeholder="วางลิงก์โพสต์ (เช่น https://www.facebook.com/us2th/posts/...)"
                     value={dealAffiliateUrl}
                     onChange={(e) => setDealAffiliateUrl(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     คำอธิบายดีลสั้นๆ (Description - ถ้ามี)
                   </label>
                   <input
@@ -503,12 +746,12 @@ export default function AdminPage() {
                     placeholder="เช่น มีสองสี ฟ้า และ แดง หรือ มีสินค้าพร้อมส่งเลย"
                     value={dealDescription}
                     onChange={(e) => setDealDescription(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     ขนาดไซส์ที่มี (Sizes - ถ้ามี)
                   </label>
                   <input
@@ -516,7 +759,7 @@ export default function AdminPage() {
                     placeholder="เช่น XL 2XL 3XL หรือ US 7 - 13"
                     value={dealSizes}
                     onChange={(e) => setDealSizes(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                   
                   {/* Sizing Quick Presets */}
@@ -561,7 +804,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     ลิงก์รูปภาพตารางไซส์ประกอบ (Size Chart URL - เสื้อผ้า/กำหนดเอง)
                   </label>
                   <input
@@ -569,56 +812,132 @@ export default function AdminPage() {
                     placeholder="วางลิงก์รูปตารางไซส์สำหรับเสื้อผ้า หรือยี่ห้อเฉพาะ (ปล่อยว่างหากต้องการใช้ตารางรองเท้ามาตรฐาน)"
                     value={dealSizeChartUrl}
                     onChange={(e) => setDealSizeChartUrl(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                   <p className="text-[10px] text-slate-400 mt-1 font-semibold">
                     *สำหรับรองเท้าแบรนด์ดัง (เช่น Nike, Jordan, Adidas, New Balance, On Running) ระบบจะดึงตารางไซส์มาตรฐานขึ้นมาให้ลูกค้าตรวจเช็คได้อัตโนมัติโดยที่คุณไม่ต้องใส่ช่องนี้ครับ
                   </p>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
-                    ระยะเวลานับถอยหลังโปรโมชั่น (ชั่วโมง)
-                  </label>
-                  <select
-                    value={dealDurationHours}
-                    onChange={(e) => setDealDurationHours(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all font-semibold"
-                  >
-                    <option value="12">12 ชั่วโมง</option>
-                    <option value="24">24 ชั่วโมง (1 วัน)</option>
-                    <option value="48">48 ชั่วโมง (2 วัน)</option>
-                    <option value="72">72 ชั่วโมง (3 วัน)</option>
-                    <option value="96">96 ชั่วโมง (4 วัน)</option>
-                    <option value="168">168 ชั่วโมง (7 วัน)</option>
-                  </select>
-                </div>
+                {editingDealId !== null ? (
+                  <div className="md:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider font-heading flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-slate-600" />
+                        ต่อเวลานับถอยหลังใหม่
+                      </label>
+                      {(() => {
+                        const info = formatDealExpiry(editingDealEndTime);
+                        if (!info) return null;
+                        return (
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              info.expired
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-emerald-100 text-emerald-700'
+                            }`}
+                          >
+                            เดิม: {info.label}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[
+                        { value: 'keep' as const, label: 'คงเวลาเดิม' },
+                        { value: '24' as const, label: '+24 ชม.' },
+                        { value: '72' as const, label: '+72 ชม.' },
+                        { value: '168' as const, label: '+7 วัน' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setDealExtendOption(opt.value)}
+                          className={`h-10 rounded-xl text-xs font-bold transition-all cursor-pointer font-heading border ${
+                            dealExtendOption === opt.value
+                              ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                      ระยะเวลานับถอยหลังโปรโมชั่น (ชั่วโมง)
+                    </label>
+                    <select
+                      value={dealDurationHours}
+                      onChange={(e) => setDealDurationHours(e.target.value)}
+                      className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all font-semibold"
+                    >
+                      <option value="12">12 ชั่วโมง</option>
+                      <option value="24">24 ชั่วโมง (1 วัน)</option>
+                      <option value="48">48 ชั่วโมง (2 วัน)</option>
+                      <option value="72">72 ชั่วโมง (3 วัน)</option>
+                      <option value="96">96 ชั่วโมง (4 วัน)</option>
+                      <option value="168">168 ชั่วโมง (7 วัน)</option>
+                    </select>
+                  </div>
+                )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                <div className={editingDealId !== null ? 'md:col-span-2' : ''}>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     ระยะเวลาการจัดส่ง / ประเภทดีล
                   </label>
                   <select
                     value={dealShippingTime}
                     onChange={(e) => setDealShippingTime(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all font-semibold"
                   >
-                    <option value="✈️ พรีออเดอร์ 20-30 วัน">✈️ พรีออเดอร์ 20-30 วัน (USA/UK/EU)</option>
-                    <option value="✈️ พรีออเดอร์ 15-20 วัน">✈️ พรีออเดอร์ 15-20 วัน (JP/KR/CN)</option>
-                    <option value="📦 พร้อมส่งในไทย 2-5 วัน">📦 พร้อมส่งในไทย 2-5 วัน (สินค้าอยู่ไทย)</option>
+                    {DEFAULT_SHIPPING_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                    {dealShippingTime &&
+                      !DEFAULT_SHIPPING_OPTIONS.some((o) => o.value === dealShippingTime) && (
+                        <option value={dealShippingTime}>{dealShippingTime}</option>
+                      )}
                   </select>
                 </div>
               </div>
 
-              <div>
+              <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   type="submit"
                   disabled={dealSaveLoading}
-                  className="w-full h-12 bg-brand-blue hover:bg-brand-blue-hover text-white text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md cursor-pointer font-heading"
+                  className={`flex-1 h-12 text-white text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md cursor-pointer font-heading ${
+                    editingDealId !== null
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : 'bg-slate-900 hover:bg-slate-800'
+                  }`}
                 >
-                  <Plus className="w-5 h-5" />
-                  {dealSaveLoading ? 'กำลังบันทึกลงฐานข้อมูล...' : 'บันทึกดีลสินค้าและเปิดขาย'}
+                  {editingDealId !== null ? (
+                    <Save className="w-4 h-4" />
+                  ) : (
+                    <Plus className="w-5 h-5" />
+                  )}
+                  {dealSaveLoading
+                    ? 'กำลังบันทึกลงฐานข้อมูล...'
+                    : editingDealId !== null
+                    ? 'อัปเดตข้อมูลดีล'
+                    : 'บันทึกดีลสินค้าและเปิดขาย'}
                 </button>
+                {editingDealId !== null && (
+                  <button
+                    type="button"
+                    onClick={handleCancelEditDeal}
+                    disabled={dealSaveLoading}
+                    className="sm:w-44 h-12 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading border border-slate-200"
+                  >
+                    <X className="w-4 h-4" />
+                    ยกเลิกการแก้ไข
+                  </button>
+                )}
               </div>
             </form>
           )}
@@ -634,7 +953,7 @@ export default function AdminPage() {
                       <Sparkles className="w-3.5 h-3.5" />
                       AI NEWS AGENT
                     </div>
-                    <h3 className="text-lg font-bold text-white font-heading">
+                    <h3 className="text-lg font-bold !text-white font-heading">
                       ดึงข่าวสตรีทแวร์และเขียนบทความอัตโนมัติด้วย AI
                     </h3>
                     <p className="text-xs text-slate-300 mt-1 max-w-xl font-sans leading-relaxed">
@@ -674,10 +993,30 @@ export default function AdminPage() {
                 )}
               </div>
 
-              <form onSubmit={handleSaveArticle} className="space-y-6">
-                <div className="border-b border-slate-100 pb-3">
-                  <h2 className="text-lg font-bold text-slate-900 font-heading">หรือเขียนบทความเองด้วยตนเอง</h2>
-                  <p className="text-xs text-slate-400 mt-0.5 font-semibold">เมื่อเขียนเสร็จ ระบบจะนำข้อมูลไปอัปเดตและสร้างลิงก์ Sitemap สำหรับ Google ให้อัตโนมัติ</p>
+              <form ref={articleFormRef} onSubmit={handleSaveArticle} className="space-y-6 scroll-mt-24">
+                <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900 font-heading">
+                      {editingArticleId !== null
+                        ? `แก้ไขบทความ SEO (#${editingArticleId})`
+                        : 'หรือเขียนบทความเองด้วยตนเอง'}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5 font-semibold">
+                      {editingArticleId !== null
+                        ? 'แก้ไขข้อมูลและเนื้อหาบทความ เมื่ออัปเดตแล้วระบบจะรีเฟรชหน้าแรก วารสาร และหน้าบทความให้อัตโนมัติ'
+                        : 'เมื่อเขียนเสร็จ ระบบจะนำข้อมูลไปอัปเดตและสร้างลิงก์ Sitemap สำหรับ Google ให้อัตโนมัติ'}
+                    </p>
+                  </div>
+                  {editingArticleId !== null && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditArticle}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer font-heading"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      ยกเลิกการแก้ไข
+                    </button>
+                  )}
                 </div>
 
                 {artSuccessMsg && (
@@ -689,7 +1028,7 @@ export default function AdminPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     หัวข้อบทความ (Article Title)
                   </label>
                   <input
@@ -698,12 +1037,12 @@ export default function AdminPage() {
                     placeholder="เช่น เจาะลึกกระแสแบรนด์หรูพรีออร์เดอร์สุดฮิต..."
                     value={artTitle}
                     onChange={(e) => setArtTitle(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     ลิงก์ Slug (คำสั้นสำหรับลิงก์ URL ภาษาอังกฤษ)
                   </label>
                   <input
@@ -711,12 +1050,12 @@ export default function AdminPage() {
                     placeholder="เช่น off-white-glasses-deal (หากปล่อยว่างจะสร้างให้เอง)"
                     value={artSlug}
                     onChange={(e) => setArtSlug(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     เวลาที่ใช้อ่าน (Read Time)
                   </label>
                   <input
@@ -725,57 +1064,60 @@ export default function AdminPage() {
                     placeholder="เช่น 5 min read"
                     value={artReadTime}
                     onChange={(e) => setArtReadTime(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     หมวดหมู่บทความ (Category)
                   </label>
                   <select
                     value={artCategory}
                     onChange={(e) => setArtCategory(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all font-semibold"
                   >
-                    <option value="FOOTWEAR">FOOTWEAR</option>
-                    <option value="DROP">DROP</option>
-                    <option value="STREETWEAR">STREETWEAR</option>
-                    <option value="SIZE GUIDE">SIZE GUIDE</option>
-                    <option value="COLLECTIBLES">COLLECTIBLES</option>
+                    {DEFAULT_ARTICLE_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                    {artCategory && !DEFAULT_ARTICLE_CATEGORIES.includes(artCategory) && (
+                      <option value={artCategory}>{artCategory}</option>
+                    )}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     ที่อยู่รูปภาพประกอบ (Image URL)
                   </label>
                   <input
                     type="text"
-                    required
+                    required={editingArticleId === null}
                     placeholder="วางลิงก์รูปภาพประกอบหลัก"
                     value={artImgUrl}
                     onChange={(e) => setArtImgUrl(e.target.value)}
-                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-semibold"
+                    className="w-full h-11 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     บทนำย่อสั้นๆ (Excerpt - แสดงผลในการ์ดหน้าแรก)
                   </label>
                   <textarea
                     rows={2}
-                    required
-                    placeholder="เขียนสลุปสั้นๆ ดึงดูดความสนใจของลูกค้า..."
+                    required={editingArticleId === null}
+                    placeholder="เขียนสรุปสั้นๆ ดึงดูดความสนใจของลูกค้า..."
                     value={artExcerpt}
                     onChange={(e) => setArtExcerpt(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl p-3 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-medium"
+                    className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl p-3 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-medium"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold text-slate-650 mb-1.5 uppercase tracking-wider font-heading">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                     เนื้อหาบทความฉบับเต็ม (Content - รองรับการเว้นวรรคและย่อหน้าได้ปกติ)
                   </label>
                   <textarea
@@ -784,20 +1126,43 @@ export default function AdminPage() {
                     placeholder="พิมพ์เนื้อหาข่าวสาร หรือบทความแนะนำแบรนด์แบบละเอียด..."
                     value={artContent}
                     onChange={(e) => setArtContent(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-brand-blue rounded-xl p-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-450 font-medium"
+                    className="w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl p-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-medium"
                   />
                 </div>
               </div>
 
-              <div>
+              <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   type="submit"
                   disabled={artSaveLoading}
-                  className="w-full h-12 bg-brand-blue hover:bg-brand-blue-hover text-white text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md cursor-pointer font-heading"
+                  className={`flex-1 h-12 text-white text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-md cursor-pointer font-heading ${
+                    editingArticleId !== null
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : 'bg-slate-900 hover:bg-slate-800'
+                  }`}
                 >
-                  <Plus className="w-5 h-5" />
-                  {artSaveLoading ? 'กำลังบันทึกลงฐานข้อมูล...' : 'เผยแพร่บทความขึ้นเว็บไซต์'}
+                  {editingArticleId !== null ? (
+                    <Save className="w-4 h-4" />
+                  ) : (
+                    <Plus className="w-5 h-5" />
+                  )}
+                  {artSaveLoading
+                    ? 'กำลังบันทึกลงฐานข้อมูล...'
+                    : editingArticleId !== null
+                    ? 'อัปเดตบทความ'
+                    : 'เผยแพร่บทความขึ้นเว็บไซต์'}
                 </button>
+                {editingArticleId !== null && (
+                  <button
+                    type="button"
+                    onClick={handleCancelEditArticle}
+                    disabled={artSaveLoading}
+                    className="sm:w-44 h-12 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading border border-slate-200"
+                  >
+                    <X className="w-4 h-4" />
+                    ยกเลิกการแก้ไข
+                  </button>
+                )}
               </div>
             </form>
           </div>
@@ -811,11 +1176,12 @@ export default function AdminPage() {
           <div className="border-b border-slate-100 pb-3 mb-6 flex justify-between items-center">
             <div>
               <h2 className="text-base font-bold text-slate-900 font-heading">รายการที่มีอยู่ในระบบ</h2>
-              <p className="text-[10px] text-slate-400 font-semibold">ดึงข้อมูลจริงจาก Supabase Database</p>
+              <p className="text-[10px] text-slate-500 font-semibold">ดึงข้อมูลจริงจาก Supabase Database</p>
             </div>
             <button
+              type="button"
               onClick={fetchData}
-              className="text-[10px] font-bold text-brand-blue border border-brand-blue/20 hover:bg-brand-blue/5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer font-heading"
+              className="text-[10px] font-bold text-slate-700 border border-slate-200 hover:bg-slate-100 px-2.5 py-1 rounded-lg transition-colors cursor-pointer font-heading"
             >
               รีเฟรชข้อมูล
             </button>
@@ -837,45 +1203,80 @@ export default function AdminPage() {
                       ไม่มีรายการโปรโมชั่นในระบบ
                     </p>
                   ) : (
-                    <div className="space-y-3 max-h-[450px] overflow-y-auto pr-1">
-                      {deals.map((deal) => (
-                        <div 
-                          key={deal.id}
-                          className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-100 rounded-2xl justify-between"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <SafeImage
-                              src={deal.img_url}
-                              alt={deal.title}
-                              loading="lazy"
-                              className="w-10 h-10 object-cover rounded-lg border border-slate-200 flex-shrink-0"
-                            />
-                            <div className="min-w-0">
-                              <span className="block text-xs font-bold text-slate-800 truncate leading-snug font-heading" title={deal.title}>
-                                {deal.title}
-                              </span>
-                              <div className="flex gap-2 items-center mt-0.5">
-                                <span className="text-[10px] font-black text-brand-blue font-heading">
-                                  {deal.deal_price}
+                    <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
+                      {deals.map((deal) => {
+                        const isEditing = editingDealId === deal.id;
+                        const expiryInfo = formatDealExpiry(deal.end_time);
+                        return (
+                          <div 
+                            key={deal.id}
+                            className={`flex items-center gap-3 p-3 rounded-2xl justify-between border transition-colors ${
+                              isEditing
+                                ? 'bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500/20'
+                                : 'bg-slate-50 border-slate-100'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <SafeImage
+                                src={deal.img_url}
+                                alt={deal.title}
+                                loading="lazy"
+                                className="w-10 h-10 object-cover rounded-lg border border-slate-200 flex-shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <span className="block text-xs font-bold text-slate-800 truncate leading-snug font-heading" title={deal.title}>
+                                  {deal.title}
                                 </span>
-                                {deal.shipping_time && (
-                                  <span className="text-[9px] font-bold text-slate-400">
-                                    • {deal.shipping_time}
+                                <div className="flex flex-wrap gap-x-2 gap-y-0.5 items-center mt-0.5">
+                                  <span className="text-[10px] font-black text-emerald-700 font-heading">
+                                    {deal.deal_price}
                                   </span>
-                                )}
+                                  {deal.shipping_time && (
+                                    <span className="text-[9px] font-bold text-slate-500">
+                                      • {deal.shipping_time}
+                                    </span>
+                                  )}
+                                  {expiryInfo && (
+                                    <span
+                                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                        expiryInfo.expired
+                                          ? 'bg-red-100 text-red-700'
+                                          : 'bg-slate-200/70 text-slate-600'
+                                      }`}
+                                    >
+                                      {expiryInfo.expired ? 'หมดเวลาแล้ว' : expiryInfo.label}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </div>
+                            
+                            <div className="flex items-center gap-1.5 flex-shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditDeal(deal)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-2 border rounded-lg text-[11px] font-bold transition-colors cursor-pointer font-heading ${
+                                  isEditing
+                                    ? 'bg-slate-900 text-white border-slate-900'
+                                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-900 hover:text-white hover:border-slate-900'
+                                }`}
+                                title="แก้ไข / ต่อเวลาดีลนี้"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>แก้ไข</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteDeal(deal.id)}
+                                className="p-2 border border-red-200 bg-white hover:bg-red-50 text-red-500 rounded-lg transition-colors cursor-pointer"
+                                title="ลบดีลนี้"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
-                          
-                          <button
-                            onClick={() => handleDeleteDeal(deal.id)}
-                            className="p-2 border border-red-100 hover:bg-red-50 text-red-500 rounded-lg transition-colors cursor-pointer"
-                            title="ลบดีลนี้"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -890,38 +1291,61 @@ export default function AdminPage() {
                       ไม่มีบทความอยู่ในระบบ
                     </p>
                   ) : (
-                    <div className="space-y-3 max-h-[450px] overflow-y-auto pr-1">
-                      {articles.map((art) => (
-                        <div 
-                          key={art.id}
-                          className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-100 rounded-2xl justify-between"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <SafeImage
-                              src={art.img_url}
-                              alt={art.title}
-                              loading="lazy"
-                              className="w-10 h-10 object-cover rounded-lg border border-slate-200 flex-shrink-0"
-                            />
-                            <div className="min-w-0">
-                              <span className="block text-xs font-bold text-slate-800 truncate leading-snug font-heading" title={art.title}>
-                                {art.title}
-                              </span>
-                              <span className="text-[9px] text-slate-400 font-bold tracking-wider font-heading mt-0.5 block">
-                                SLUG: {art.slug}
-                              </span>
+                    <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
+                      {articles.map((art) => {
+                        const isEditing = editingArticleId === art.id;
+                        return (
+                          <div 
+                            key={art.id}
+                            className={`flex items-center gap-3 p-3 rounded-2xl justify-between border transition-colors ${
+                              isEditing
+                                ? 'bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500/20'
+                                : 'bg-slate-50 border-slate-100'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <SafeImage
+                                src={art.img_url}
+                                alt={art.title}
+                                loading="lazy"
+                                className="w-10 h-10 object-cover rounded-lg border border-slate-200 flex-shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <span className="block text-xs font-bold text-slate-800 truncate leading-snug font-heading" title={art.title}>
+                                  {art.title}
+                                </span>
+                                <span className="text-[9px] text-slate-500 font-bold tracking-wider font-heading mt-0.5 block truncate">
+                                  SLUG: {art.slug}
+                                </span>
+                              </div>
+                            </div>
+                            
+                            <div className="flex items-center gap-1.5 flex-shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditArticle(art)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-2 border rounded-lg text-[11px] font-bold transition-colors cursor-pointer font-heading ${
+                                  isEditing
+                                    ? 'bg-slate-900 text-white border-slate-900'
+                                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-900 hover:text-white hover:border-slate-900'
+                                }`}
+                                title="แก้ไขบทความนี้"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>แก้ไข</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteArticle(art)}
+                                className="p-2 border border-red-200 bg-white hover:bg-red-50 text-red-500 rounded-lg transition-colors cursor-pointer"
+                                title="ลบบทความนี้"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
                             </div>
                           </div>
-                          
-                          <button
-                            onClick={() => handleDeleteArticle(art.id)}
-                            className="p-2 border border-red-100 hover:bg-red-50 text-red-500 rounded-lg transition-colors cursor-pointer"
-                            title="ลบบทความนี้"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
