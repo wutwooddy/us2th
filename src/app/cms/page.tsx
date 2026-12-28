@@ -2361,6 +2361,7 @@ export default function Us2thCmsPage() {
                   category={artCategory}
                   readTime={artReadTime}
                   coverImgUrl={artImgUrl}
+                  galleryImages={artGalleryImages}
                   value={artContent}
                   onChange={setArtContent}
                   adminPassword={activeAdminPassword}

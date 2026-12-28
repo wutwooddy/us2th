@@ -52,12 +52,19 @@ function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[
   });
 }
 
-type ImageAlignment = 'full' | 'left' | 'right';
+export type ImageAlign = 'center' | 'left' | 'right';
+export type ImageSize = 'sm' | 'md' | 'full';
+
+interface GridImageItem {
+  alt: string;
+  src: string;
+}
 
 type EditorialBlock =
   | { type: 'h2'; text: string }
   | { type: 'h3'; text: string }
-  | { type: 'image'; alt: string; src: string; align: ImageAlignment }
+  | { type: 'image'; alt: string; src: string; align: ImageAlign; size: ImageSize }
+  | { type: 'grid'; cols: 2 | 3; images: GridImageItem[] }
   | { type: 'quote'; lines: string[] }
   | { type: 'note'; title: string; lines: string[] }
   | { type: 'cta'; title: string; lines: string[] }
@@ -66,27 +73,108 @@ type EditorialBlock =
   | { type: 'paragraph'; lines: string[] };
 
 const STANDALONE_IMG_REGEX = /^!\[([^\]]*)\]\(([^)]+)\)$/;
-const FENCE_OPEN_REGEX = /^:::(note|cta)(?:\s+(.*))?$/i;
+const FENCE_OPEN_REGEX = /^:::(note|cta|grid)(?:\s+(.*))?$/i;
 const FENCE_CLOSE_REGEX = /^:::\s*$/;
 const UL_LINE_REGEX = /^([-*•])\s+(.*)$/;
 const OL_LINE_REGEX = /^\d+\.\s+(.*)$/;
 
-function parseImageMeta(rawAlt: string): { alt: string; align: ImageAlignment } {
-  const parts = rawAlt.split('|').map((p) => p.trim());
-  const maybeAlign = (parts[parts.length - 1] || '').toLowerCase();
+function cleanCaption(raw: string): string {
+  const trimmed = raw.trim();
+  return trimmed.toLowerCase() === 'image' ? '' : trimmed;
+}
 
-  if (parts.length >= 2 && (maybeAlign === 'full' || maybeAlign === 'left' || maybeAlign === 'right')) {
-    const label = parts.slice(0, -1).join(' | ').trim();
+/**
+ * Parses image alt + optional layout spec after '|':
+ * Examples:
+ * - ![image|full](url)        -> align: 'center', size: 'full'
+ * - ![image|left](url)        -> align: 'left',   size: 'md'
+ * - ![image|left-sm](url)     -> align: 'left',   size: 'sm'
+ * - ![image|right-md](url)    -> align: 'right',  size: 'md'
+ * - ![image|center-sm](url)   -> align: 'center', size: 'sm'
+ * - ![image|center-md](url)   -> align: 'center', size: 'md'
+ * - ![caption|sm](url)        -> align: 'center', size: 'sm'
+ */
+function parseImageMeta(rawAlt: string): {
+  alt: string;
+  align: ImageAlign;
+  size: ImageSize;
+} {
+  const parts = rawAlt.split('|').map((p) => p.trim());
+  if (parts.length >= 2) {
+    const rawSpec = (parts[parts.length - 1] || '').toLowerCase();
+    const tokens = rawSpec.split(/[-_\s]+/).filter(Boolean);
+    const recognizedTokens = new Set(['full', 'lg', 'md', 'sm', 'left', 'right', 'center']);
+
+    if (tokens.length > 0 && tokens.every((t) => recognizedTokens.has(t))) {
+      let align: ImageAlign = 'center';
+      let size: ImageSize | null = null;
+
+      for (const token of tokens) {
+        if (token === 'left' || token === 'right' || token === 'center') {
+          align = token;
+        } else if (token === 'sm') {
+          size = 'sm';
+        } else if (token === 'md') {
+          size = 'md';
+        } else if (token === 'full' || token === 'lg') {
+          size = 'full';
+        }
+      }
+
+      const resolvedSize: ImageSize =
+        size ?? (align === 'left' || align === 'right' ? 'md' : 'full');
+
+      return {
+        alt: cleanCaption(parts.slice(0, -1).join(' | ')),
+        align,
+        size: resolvedSize,
+      };
+    }
+  }
+
+  return {
+    alt: cleanCaption(rawAlt),
+    align: 'center',
+    size: 'full',
+  };
+}
+
+function getSingleImageClasses(align: ImageAlign, size: ImageSize): {
+  figureClass: string;
+  imgClass: string;
+} {
+  if (size === 'full') {
     return {
-      alt: label.toLowerCase() === 'image' ? '' : label,
-      align: maybeAlign,
+      figureClass: 'clear-both my-5 w-full',
+      imgClass:
+        'w-full max-h-[540px] object-cover rounded-xl border border-[#E5E5E0] bg-[#F4F4F0]',
     };
   }
 
-  const trimmed = rawAlt.trim();
+  if (align === 'left') {
+    const widthClass = size === 'sm' ? 'md:w-[34%]' : 'md:w-[46%]';
+    return {
+      figureClass: `my-4 md:my-1.5 md:float-left ${widthClass} md:mr-6 md:mb-4`,
+      imgClass:
+        'w-full max-h-[420px] md:max-h-[340px] object-cover rounded-xl border border-[#E5E5E0] bg-[#F4F4F0] shadow-2xs',
+    };
+  }
+
+  if (align === 'right') {
+    const widthClass = size === 'sm' ? 'md:w-[34%]' : 'md:w-[46%]';
+    return {
+      figureClass: `my-4 md:my-1.5 md:float-right ${widthClass} md:ml-6 md:mb-4`,
+      imgClass:
+        'w-full max-h-[420px] md:max-h-[340px] object-cover rounded-xl border border-[#E5E5E0] bg-[#F4F4F0] shadow-2xs',
+    };
+  }
+
+  // Center aligned (sm or md)
+  const centerWidthClass = size === 'sm' ? 'md:w-[48%]' : 'md:w-[72%]';
   return {
-    alt: trimmed.toLowerCase() === 'image' ? '' : trimmed,
-    align: 'full',
+    figureClass: `clear-both my-5 w-full ${centerWidthClass} mx-auto`,
+    imgClass:
+      'w-full max-h-[460px] object-cover rounded-xl border border-[#E5E5E0] bg-[#F4F4F0] shadow-2xs',
   };
 }
 
@@ -116,11 +204,11 @@ function parseEditorialBlocks(content: string): EditorialBlock[] {
       continue;
     }
 
-    // 1. Fenced :::note or :::cta block
+    // 1. Fenced :::note, :::cta, or :::grid block
     const fenceMatch = trimmed.match(FENCE_OPEN_REGEX);
     if (fenceMatch) {
-      const kind = fenceMatch[1].toLowerCase() as 'note' | 'cta';
-      const title = (fenceMatch[2] || '').trim();
+      const kind = fenceMatch[1].toLowerCase() as 'note' | 'cta' | 'grid';
+      const headerArg = (fenceMatch[2] || '').trim();
       const bodyLines: string[] = [];
       i += 1;
 
@@ -132,21 +220,47 @@ function parseEditorialBlocks(content: string): EditorialBlock[] {
         i += 1;
       }
 
-      // Trim leading/trailing blank lines inside the fenced block
       while (bodyLines.length > 0 && bodyLines[0].trim() === '') bodyLines.shift();
       while (bodyLines.length > 0 && bodyLines[bodyLines.length - 1].trim() === '') {
         bodyLines.pop();
       }
 
-      blocks.push({ type: kind, title, lines: bodyLines });
+      if (kind === 'grid') {
+        const parsedCols: 2 | 3 = /3/.test(headerArg) ? 3 : 2;
+        const images: GridImageItem[] = [];
+
+        for (const rawLine of bodyLines) {
+          const line = rawLine.trim();
+          if (!line) continue;
+          const imgMatch = line.match(STANDALONE_IMG_REGEX);
+          if (imgMatch) {
+            const { alt } = parseImageMeta(imgMatch[1]);
+            const src = imgMatch[2].trim();
+            if (isSafeHref(src)) {
+              images.push({ alt, src });
+            }
+          } else if (isSafeHref(line)) {
+            images.push({ alt: '', src: line });
+          }
+        }
+
+        if (images.length > 0) {
+          const effectiveCols: 2 | 3 =
+            headerArg ? parsedCols : images.length >= 3 ? 3 : 2;
+          blocks.push({ type: 'grid', cols: effectiveCols, images });
+        }
+        continue;
+      }
+
+      blocks.push({ type: kind, title: headerArg, lines: bodyLines });
       continue;
     }
 
-    // 2. Standalone image (supports ![image|full](url), ![image|left](url), ![image|right](url))
+    // 2. Standalone image (supports ![image|left-md](url), ![image|right-sm](url), ![image|full](url), etc.)
     const imgMatch = trimmed.match(STANDALONE_IMG_REGEX);
     if (imgMatch) {
-      const { alt, align } = parseImageMeta(imgMatch[1]);
-      blocks.push({ type: 'image', alt, src: imgMatch[2].trim(), align });
+      const { alt, align, size } = parseImageMeta(imgMatch[1]);
+      blocks.push({ type: 'image', alt, src: imgMatch[2].trim(), align, size });
       i += 1;
       continue;
     }
@@ -223,7 +337,9 @@ function parseEditorialBlocks(content: string): EditorialBlock[] {
  * Shared magazine-grade Markdown block renderer used identically by BOTH /journal/[slug] and /cms Live Preview.
  * Supports:
  * - Lead first paragraph + airy reading rhythm
- * - Images with layout alignment: ![alt|full](url), ![alt|left](url), ![alt|right](url)
+ * - Single images with size (sm/md/full) & alignment (center/left/right):
+ *   e.g. ![image|left-md](url), ![image|right-sm](url), ![image|center-md](url), ![image|full](url)
+ * - Multi-image responsive grid blocks (:::grid 2 ... ::: or :::grid 3 ... :::)
  * - Pull Quotes (> text)
  * - Notepad / Spec callout boxes (:::note ... :::)
  * - Inline Shop CTA blocks (:::cta ... :::)
@@ -239,18 +355,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
     switch (block.type) {
       case 'image': {
         if (!isSafeHref(block.src)) return null;
-
-        const figureClass =
-          block.align === 'left'
-            ? 'my-4 md:my-1.5 md:float-left md:w-[46%] md:mr-6 md:mb-4'
-            : block.align === 'right'
-            ? 'my-4 md:my-1.5 md:float-right md:w-[46%] md:ml-6 md:mb-4'
-            : 'clear-both my-5 w-full';
-
-        const imgClass =
-          block.align === 'full'
-            ? 'w-full max-h-[520px] object-cover rounded-xl border border-[#E5E5E0] bg-[#F4F4F0]'
-            : 'w-full max-h-[420px] md:max-h-[340px] object-cover rounded-xl border border-[#E5E5E0] bg-[#F4F4F0] shadow-2xs';
+        const { figureClass, imgClass } = getSingleImageClasses(block.align, block.size);
 
         return (
           <figure key={index} className={figureClass}>
@@ -267,6 +372,37 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
               </figcaption>
             )}
           </figure>
+        );
+      }
+
+      case 'grid': {
+        const gridColsClass =
+          block.cols === 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2';
+
+        return (
+          <div
+            key={index}
+            className={`clear-both my-6 grid ${gridColsClass} gap-3`}
+          >
+            {block.images.map((item, imgIdx) => (
+              <figure key={imgIdx} className="m-0 min-w-0">
+                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-[#E5E5E0] bg-[#F4F4F0]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.src}
+                    alt={item.alt || `US2TH editorial grid photo ${imgIdx + 1}`}
+                    loading="lazy"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                {item.alt && (
+                  <figcaption className="text-[11px] text-[#777777] mt-1.5 text-center font-sans">
+                    {item.alt}
+                  </figcaption>
+                )}
+              </figure>
+            ))}
+          </div>
         );
       }
 
@@ -313,7 +449,6 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
             key={index}
             className="clear-both relative my-7 rounded-xl bg-[#FFFDF5] border border-[#EAE3C8] px-5 pt-6 pb-4 shadow-[0_3px_10px_rgba(17,17,17,0.05)] text-left"
           >
-            {/* Translucent Washi Tape Strip matching REVIEWS Sticky Notes */}
             <span
               aria-hidden="true"
               className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-12 h-4 rounded-[2px] bg-[#F3E8C8]/80 border border-[#E2D4AA]/60 backdrop-blur-[1px] -rotate-2 pointer-events-none"

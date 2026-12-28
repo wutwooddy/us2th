@@ -324,7 +324,14 @@ export default function MultiImageUploader({
             return (
               <div
                 key={`${url}-${idx}`}
-                className={`group relative rounded-2xl overflow-hidden border bg-white flex flex-col ${
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData('application/x-us2th-image-url', url);
+                  e.dataTransfer.setData('text/plain', url);
+                  e.dataTransfer.effectAllowed = 'copy';
+                }}
+                title="ลากรูปนี้ไปวางในช่อง Markdown Editor ด้านล่างเพื่อแทรกได้ทันที"
+                className={`group relative rounded-2xl overflow-hidden border bg-white flex flex-col cursor-grab active:cursor-grabbing ${
                   isCover
                     ? 'border-emerald-500 ring-2 ring-emerald-500/20'
                     : 'border-slate-200'
