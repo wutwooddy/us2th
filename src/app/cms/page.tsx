@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { supabase } from '@/lib/supabaseClient';
 import { isPromotionExpired } from '@/lib/promotionUtils';
 import {
   formatThaiArticleDate,
@@ -333,38 +332,35 @@ export default function Us2thCmsPage() {
 
   const fetchData = useCallback(async (adminKeyOverride?: string) => {
     const keyToUse = adminKeyOverride || storedAdminKey || password;
+    if (!keyToUse) return;
     setLoadingList(true);
     try {
-      const [dealsRes, articlesFetch] = await Promise.all([
-        supabase.from('promotions').select('*').order('created_at', { ascending: false }),
-        keyToUse
-          ? fetch('/api/cms/articles', {
-              headers: { 'x-admin-password': keyToUse },
-              cache: 'no-store',
-            })
-              .then(async (res) => {
-                const json = await res.json().catch(() => ({}));
-                if (res.ok && json.success && Array.isArray(json.articles)) {
-                  return json.articles as Article[];
-                }
-                return null;
-              })
-              .catch(() => null)
-          : Promise.resolve(null),
+      const [dealsRes, articlesRes] = await Promise.all([
+        fetch('/api/cms/promotions', {
+          headers: { 'x-admin-password': keyToUse },
+          cache: 'no-store',
+        }),
+        fetch('/api/cms/articles', {
+          headers: { 'x-admin-password': keyToUse },
+          cache: 'no-store',
+        }),
       ]);
 
-      if (dealsRes.data) setDeals(dealsRes.data as Promotion[]);
+      const [dealsJson, articlesJson] = await Promise.all([
+        dealsRes.json().catch(() => ({})),
+        articlesRes.json().catch(() => ({})),
+      ]);
 
-      if (articlesFetch !== null) {
-        setArticles(articlesFetch);
-      } else {
-        const fallbackArticlesRes = await supabase
-          .from('articles')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (fallbackArticlesRes.data) {
-          setArticles(fallbackArticlesRes.data as Article[]);
-        }
+      if (dealsRes.ok && dealsJson.success && Array.isArray(dealsJson.promotions)) {
+        setDeals(dealsJson.promotions as Promotion[]);
+      } else if (!dealsRes.ok) {
+        console.error('Error fetching promotions:', dealsJson.error || dealsRes.status);
+      }
+
+      if (articlesRes.ok && articlesJson.success && Array.isArray(articlesJson.articles)) {
+        setArticles(articlesJson.articles as Article[]);
+      } else if (!articlesRes.ok) {
+        console.error('Error fetching articles:', articlesJson.error || articlesRes.status);
       }
     } catch (err) {
       console.error('Error fetching CMS data:', err);
@@ -386,22 +382,6 @@ export default function Us2thCmsPage() {
     }
     setCheckingAuth(false);
   }, [fetchData]);
-
-  const triggerRevalidate = async (paths: string[]) => {
-    try {
-      if (!activeAdminPassword) return;
-      await fetch('/api/admin/revalidate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-password': activeAdminPassword,
-        },
-        body: JSON.stringify({ paths }),
-      });
-    } catch (err) {
-      console.warn('Revalidate request failed:', err);
-    }
-  };
 
   const resetDealForm = () => {
     setEditingDealId(null);
@@ -568,13 +548,26 @@ export default function Us2thCmsPage() {
   const handleQuickExtendDeal = async (deal: Promotion, hours: number, label: string) => {
     setQuickExtendingId(deal.id);
     try {
+      if (!activeAdminPassword) {
+        throw new Error('กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อยืนยันสิทธิ์ก่อนต่อเวลาดีล');
+      }
       const nextEndTime = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
-      const { error } = await supabase
-        .from('promotions')
-        .update({ end_time: nextEndTime, is_active: true })
-        .eq('id', deal.id);
-      if (error) throw error;
-      await triggerRevalidate(['/']);
+      const res = await fetch('/api/cms/promotions', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': activeAdminPassword,
+        },
+        body: JSON.stringify({
+          id: deal.id,
+          end_time: nextEndTime,
+          is_active: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถต่อเวลาดีลได้`);
+      }
       showToast(`ต่อเวลา "${deal.title}" (${label}) สำเร็จแล้ว`);
       await fetchData();
     } catch (err) {
@@ -589,6 +582,10 @@ export default function Us2thCmsPage() {
     setDealSaveLoading(true);
     setDealSuccessMsg('');
     try {
+      if (!activeAdminPassword) {
+        throw new Error('กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อยืนยันสิทธิ์ก่อนบันทึกดีล');
+      }
+
       const normalizedPrice = dealPrice.trim().startsWith('฿')
         ? dealPrice.trim()
         : `฿${dealPrice.trim()}`;
@@ -606,9 +603,14 @@ export default function Us2thCmsPage() {
                 Date.now() + parseInt(dealExtendOption, 10) * 60 * 60 * 1000
               ).toISOString();
 
-        const { error } = await supabase
-          .from('promotions')
-          .update({
+        const res = await fetch('/api/cms/promotions', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-password': activeAdminPassword,
+          },
+          body: JSON.stringify({
+            id: editingDealId,
             title: dealTitle.trim(),
             deal_price: normalizedPrice,
             original_price: normalizedOrigPrice,
@@ -620,12 +622,14 @@ export default function Us2thCmsPage() {
             description: dealDescription.trim() || null,
             sizes: dealSizes.trim() || null,
             size_chart_url: dealSizeChartUrl.trim() || null,
-          })
-          .eq('id', editingDealId);
+          }),
+        });
 
-        if (error) throw error;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถอัปเดตดีลได้`);
+        }
 
-        await triggerRevalidate(['/']);
         setDealSuccessMsg(
           dealExtendOption === 'keep'
             ? 'อัปเดตข้อมูลดีลและรีเฟรชหน้าแรกสำเร็จแล้ว!'
@@ -637,23 +641,33 @@ export default function Us2thCmsPage() {
         const endTime = new Date(
           Date.now() + parseInt(dealDurationHours, 10) * 60 * 60 * 1000
         ).toISOString();
-        const { error } = await supabase.from('promotions').insert({
-          title: dealTitle.trim(),
-          deal_price: normalizedPrice,
-          original_price: normalizedOrigPrice,
-          img_url: dealImgUrl.trim() || null,
-          affiliate_url: dealAffiliateUrl.trim() || null,
-          end_time: endTime,
-          is_active: true,
-          shipping_time: dealShippingTime,
-          description: dealDescription.trim() || null,
-          sizes: dealSizes.trim() || null,
-          size_chart_url: dealSizeChartUrl.trim() || null,
+
+        const res = await fetch('/api/cms/promotions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-password': activeAdminPassword,
+          },
+          body: JSON.stringify({
+            title: dealTitle.trim(),
+            deal_price: normalizedPrice,
+            original_price: normalizedOrigPrice,
+            img_url: dealImgUrl.trim() || null,
+            affiliate_url: dealAffiliateUrl.trim() || null,
+            end_time: endTime,
+            is_active: true,
+            shipping_time: dealShippingTime,
+            description: dealDescription.trim() || null,
+            sizes: dealSizes.trim() || null,
+            size_chart_url: dealSizeChartUrl.trim() || null,
+          }),
         });
 
-        if (error) throw error;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถสร้างดีลได้`);
+        }
 
-        await triggerRevalidate(['/']);
         setDealSuccessMsg('บันทึกโปรโมชั่นด่วนและเผยแพร่ขึ้นหน้าแรกสำเร็จแล้ว!');
         resetDealForm();
         await fetchData();
@@ -668,11 +682,26 @@ export default function Us2thCmsPage() {
   const handleDeleteDeal = async (id: number) => {
     if (!confirm('ยืนยันที่จะลบโปรโมชั่นนี้ใช่หรือไม่?')) return;
     try {
-      const { error } = await supabase.from('promotions').delete().eq('id', id);
-      if (error) throw error;
+      if (!activeAdminPassword) {
+        throw new Error('กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อยืนยันสิทธิ์ก่อนลบดีล');
+      }
+
+      const res = await fetch('/api/cms/promotions', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': activeAdminPassword,
+        },
+        body: JSON.stringify({ id }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถลบดีลได้`);
+      }
+
       if (editingDealId === id) resetDealForm();
-      await triggerRevalidate(['/']);
-      showToast('ลบรายการดีลแล้ว');
+      showToast('ลบรายการดีลและรีเฟรชหน้าแรกเรียบร้อยแล้ว');
       await fetchData();
     } catch (err) {
       alert(`Error deleting deal: ${extractErrorMessage(err)}`);
