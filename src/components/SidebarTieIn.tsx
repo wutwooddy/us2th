@@ -13,6 +13,8 @@ export type SidebarTieInMode = 'review' | 'delivery' | 'action';
 interface SidebarTieInProps {
   reviews?: ReviewItem[];
   deliveries?: DeliveryItem[];
+  /** When true, renders a rich dual-block filler (2 sticky notes + action OR delivery slide + action) */
+  expanded?: boolean;
   /** Differentiates multiple slots on the same page so they don't repeat the same card */
   slotSeed?: number;
   /** Optional explicit mode override */
@@ -25,6 +27,7 @@ const DELIVERY_SLIDE_MS = 3800;
 export default function SidebarTieIn({
   reviews,
   deliveries,
+  expanded = false,
   slotSeed = 0,
   forcedMode,
 }: SidebarTieInProps) {
@@ -49,7 +52,6 @@ export default function SidebarTieIn({
 
   useEffect(() => {
     if (forcedMode) return;
-    // Use setTimeout(0) so the random selection runs cleanly as a client callback after hydration
     const timer = window.setTimeout(() => {
       const seed = Math.floor(Math.random() * 12);
       setRandomOffset(seed);
@@ -57,10 +59,11 @@ export default function SidebarTieIn({
     return () => window.clearTimeout(timer);
   }, [forcedMode]);
 
+  const isExpandedDualMode = !forcedMode && expanded;
+  const dualVariant = (randomOffset + Math.abs(slotSeed)) % 2; // 0: 2 sticky reviews + action | 1: delivery slide + action
   const activeMode: SidebarTieInMode =
     forcedMode || MODES[(randomOffset + Math.abs(slotSeed)) % MODES.length];
 
-  // Pick up to 4 slides for Mini Delivery Slide based on offset so each load varies naturally
   const deliverySlides = useMemo(() => {
     if (deliveryPool.length <= 4) return deliveryPool;
     const start = (randomOffset + slotSeed) % deliveryPool.length;
@@ -71,15 +74,21 @@ export default function SidebarTieIn({
     return picked;
   }, [deliveryPool, randomOffset, slotSeed]);
 
-  // Pick 1 review note for Mini Review Note
-  const activeReview = useMemo(() => {
-    if (reviewPool.length === 0) return defaultReviews[0];
-    return reviewPool[(randomOffset + Math.abs(slotSeed)) % reviewPool.length];
+  const pickedReviews = useMemo(() => {
+    if (reviewPool.length === 0) return defaultReviews.slice(0, 2);
+    const idx1 = (randomOffset + Math.abs(slotSeed)) % reviewPool.length;
+    const idx2 = (idx1 + 1) % reviewPool.length;
+    return reviewPool.length > 1
+      ? [reviewPool[idx1], reviewPool[idx2]]
+      : [reviewPool[idx1]];
   }, [reviewPool, randomOffset, slotSeed]);
 
-  // Auto-slide delivery photos when in 'delivery' mode
+  const needsDeliveryInterval =
+    (isExpandedDualMode && dualVariant === 1) ||
+    (!isExpandedDualMode && activeMode === 'delivery');
+
   useEffect(() => {
-    if (activeMode !== 'delivery' || deliverySlides.length <= 1) return;
+    if (!needsDeliveryInterval || deliverySlides.length <= 1) return;
     if (
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -92,165 +101,232 @@ export default function SidebarTieIn({
     }, DELIVERY_SLIDE_MS);
 
     return () => window.clearInterval(interval);
-  }, [activeMode, deliverySlides.length]);
+  }, [needsDeliveryInterval, deliverySlides.length]);
 
   const currentDelivery =
     deliverySlides[deliverySlideIdx % Math.max(1, deliverySlides.length)] ||
     defaultDeliveredItems[0];
 
-  // Hidden on mobile (< lg) so mobile stays fast, compact, and uncluttered
-  return (
-    <div className="hidden lg:flex flex-col mt-auto pt-3.5 border-t border-[#EDEDE8] min-w-0">
-      {/* MODE 1: MINI REVIEW NOTE (Sticky Note Style) */}
-      {activeMode === 'review' && activeReview && (
-        <Link
-          href="/#testimonials"
-          className="group relative block rounded-xl bg-[#FFFDF5] border border-[#EAE3C8] px-4 pt-5 pb-3.5 shadow-[0_2px_8px_rgba(17,17,17,0.05)] hover:shadow-[0_6px_16px_rgba(17,17,17,0.09)] rotate-[-1deg] hover:rotate-0 transition-all duration-300 text-left"
-        >
-          {/* Translucent Tape Strip */}
-          <span
-            aria-hidden="true"
-            className="absolute -top-2 left-1/2 -translate-x-1/2 w-10 h-3.5 rounded-[2px] bg-[#F3E8C8]/80 border border-[#E2D4AA]/60 backdrop-blur-[1px] -rotate-2 pointer-events-none"
-          />
+  const renderQuickActionBar = (compact = false) => (
+    <div
+      className={`rounded-xl bg-zinc-950 text-white border border-zinc-800 text-left ${
+        compact ? 'p-3 space-y-2' : 'p-3.5 space-y-2.5'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-emerald-400">
+          US2TH CONCIERGE
+        </span>
+        <span className="text-[10px] text-zinc-400 font-sans">
+          ราคาเหมาจ่ายจบหน้าบ้าน
+        </span>
+      </div>
 
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <div className="flex items-center gap-0.5" aria-label="คะแนน 5 จาก 5 ดาว">
-              {[...Array(5)].map((_, i) => (
-                <Star
-                  key={i}
-                  className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]"
-                />
-              ))}
-            </div>
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#8C7B48]">
-              CUSTOMER NOTE
-            </span>
-          </div>
-
-          <p className="text-xs text-[#262626] leading-[1.6] line-clamp-2 font-sans break-words">
-            &ldquo;{activeReview.quote?.trim()}&rdquo;
-          </p>
-
-          <div className="mt-2.5 pt-2 border-t border-black/[0.06] flex items-center justify-between text-[11px]">
-            <span className="font-bold text-[#444444] font-heading">
-              — {activeReview.customer_name.trim().replace(/^—\s*/, '')}
-            </span>
-            <span className="inline-flex items-center gap-0.5 font-bold text-[#059669] group-hover:translate-x-0.5 transition-transform font-heading">
-              <span>ดูรีวิว</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </span>
-          </div>
-        </Link>
+      {!compact && (
+        <p className="text-xs font-bold text-white leading-snug font-heading">
+          เจอคู่ที่ใช่หรือหาไซส์ใหญ่ไม่เจอ? ส่งลิงก์เช็คราคาฟรี
+        </p>
       )}
 
-      {/* MODE 2: MINI DELIVERY SLIDE (Auto-Sliding Real Delivery Photos) */}
-      {activeMode === 'delivery' && currentDelivery && (
+      <div className="flex items-center gap-1.5">
         <Link
-          href="/#showcase"
-          className="group relative block rounded-xl overflow-hidden border border-[#E5E5E0] hover:border-[#111111]/40 bg-[#111111] aspect-[16/9] max-h-[152px] w-full transition-colors text-left"
+          href="/#inquiry"
+          className="flex-1 min-h-[34px] px-2.5 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors font-heading"
         >
-          <SafeImage
-            key={currentDelivery.id}
-            src={currentDelivery.image_url}
-            alt={currentDelivery.title?.trim() || 'US2TH Delivery Photo'}
-            loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-          />
-
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"
-          />
-
-          <div className="absolute top-2.5 left-2.5 z-10">
-            <span className="px-2 py-0.5 rounded bg-black/60 backdrop-blur-xs border border-white/15 text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-300">
-              DELIVERY GALLERY
-            </span>
-          </div>
-
-          <div className="absolute inset-x-0 bottom-0 p-3 z-10 flex items-end justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-white leading-snug font-heading truncate">
-                ของถึงมือจริง · อัปเดตเรื่อยๆ
-              </p>
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0 pb-0.5">
-              {deliverySlides.map((slide, idx) => (
-                <span
-                  key={slide.id}
-                  className={`h-1.5 rounded-full transition-all ${
-                    idx === deliverySlideIdx % deliverySlides.length
-                      ? 'w-4 bg-emerald-400'
-                      : 'w-1.5 bg-white/45'
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
+          <span>ฝากหาของ / เช็คราคา</span>
+          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
         </Link>
-      )}
 
-      {/* MODE 3: QUICK ACTION / SOCIAL EDITORIAL CARD */}
-      {activeMode === 'action' && (
-        <div className="rounded-xl bg-[#111111] text-white p-3.5 space-y-2.5 text-left border border-[#222222]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-emerald-400">
-              US2TH CONCIERGE
-            </span>
-            <span className="text-[10px] text-zinc-400 font-sans">
-              ราคาเหมาจ่ายจบหน้าบ้าน
-            </span>
-          </div>
+        <a
+          href="https://bit.ly/3FFICJz"
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() =>
+            trackEvent('click_social_contact', {
+              channel: 'line_openchat',
+              location: 'sidebar_tiein',
+            })
+          }
+          title="เข้ากลุ่ม LINE OpenChat"
+          className="min-h-[34px] px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold inline-flex items-center gap-1 transition-colors font-heading shrink-0"
+        >
+          <MessageCircle className="w-3.5 h-3.5 text-[#06C755]" />
+          <span>OpenChat</span>
+        </a>
 
-          <p className="text-xs font-bold text-white leading-snug font-heading">
-            เจอคู่ที่ใช่หรือหาไซส์ใหญ่ไม่เจอ? ส่งลิงก์ให้ทีมงานช่วยเช็คราคาฟรี
-          </p>
+        <a
+          href="https://www.facebook.com/us2th"
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() =>
+            trackEvent('click_social_contact', {
+              channel: 'facebook_page',
+              location: 'sidebar_tiein',
+            })
+          }
+          title="เพจ Facebook US2TH"
+          className="min-h-[34px] px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold inline-flex items-center gap-0.5 transition-colors font-heading shrink-0"
+        >
+          <span>FB</span>
+          <ArrowUpRight className="w-3 h-3 text-zinc-400" />
+        </a>
+      </div>
+    </div>
+  );
 
-          <div className="flex items-center gap-1.5 pt-0.5">
-            <Link
-              href="/#inquiry"
-              className="flex-1 min-h-[36px] px-3 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors font-heading"
-            >
-              <span>ฝากหาของ / เช็คราคา</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-            </Link>
+  const renderDeliverySlide = (tall = false) => (
+    <Link
+      href="/#showcase"
+      className={`group relative block rounded-xl overflow-hidden border border-[#E5E5E0] hover:border-[#111111]/40 bg-[#111111] w-full transition-colors text-left ${
+        tall ? 'flex-1 min-h-[126px]' : 'h-[118px]'
+      }`}
+    >
+      <SafeImage
+        key={currentDelivery.id}
+        src={currentDelivery.image_url}
+        alt={currentDelivery.title?.trim() || 'US2TH Delivery Photo'}
+        loading="lazy"
+        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+      />
 
-            <a
-              href="https://bit.ly/3FFICJz"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() =>
-                trackEvent('click_social_contact', {
-                  channel: 'line_openchat',
-                  location: 'sidebar_tiein',
-                })
-              }
-              title="เข้ากลุ่ม LINE OpenChat"
-              className="min-h-[36px] px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold inline-flex items-center gap-1 transition-colors font-heading shrink-0"
-            >
-              <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
-              <span>OpenChat</span>
-            </a>
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"
+      />
 
-            <a
-              href="https://www.facebook.com/us2th"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() =>
-                trackEvent('click_social_contact', {
-                  channel: 'facebook_page',
-                  location: 'sidebar_tiein',
-                })
-              }
-              title="เพจ Facebook US2TH"
-              className="min-h-[36px] px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold inline-flex items-center gap-0.5 transition-colors font-heading shrink-0"
-            >
-              <span>FB</span>
-              <ArrowUpRight className="w-3 h-3 text-zinc-400" />
-            </a>
-          </div>
+      <div className="absolute top-2 left-2.5 z-10">
+        <span className="px-2 py-0.5 rounded bg-black/60 backdrop-blur-xs border border-white/15 text-[9px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+          DELIVERY GALLERY
+        </span>
+      </div>
+
+      <div className="absolute inset-x-0 bottom-0 p-2.5 z-10 flex items-end justify-between gap-2">
+        <p className="text-[11px] font-bold text-white leading-snug font-heading truncate">
+          ของถึงมือจริง · อัปเดตเรื่อยๆ
+        </p>
+
+        <div className="flex items-center gap-1 shrink-0 pb-0.5">
+          {deliverySlides.map((slide, idx) => (
+            <span
+              key={slide.id}
+              className={`h-1.5 rounded-full transition-all ${
+                idx === deliverySlideIdx % deliverySlides.length
+                  ? 'w-3.5 bg-emerald-400'
+                  : 'w-1.5 bg-white/45'
+              }`}
+            />
+          ))}
         </div>
+      </div>
+    </Link>
+  );
+
+  const renderSingleReviewNote = (review: ReviewItem, compact = false) => (
+    <Link
+      href="/#testimonials"
+      className={`group relative block rounded-xl bg-[#FFFDF5] border border-[#EAE3C8] shadow-[0_2px_8px_rgba(17,17,17,0.05)] hover:shadow-[0_6px_16px_rgba(17,17,17,0.09)] rotate-[-0.8deg] hover:rotate-0 transition-all duration-300 text-left ${
+        compact ? 'px-3 pt-4 pb-2.5' : 'px-3.5 pt-4 pb-3'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className="absolute -top-2 left-1/2 -translate-x-1/2 w-9 h-3 rounded-[2px] bg-[#F3E8C8]/80 border border-[#E2D4AA]/60 backdrop-blur-[1px] -rotate-2 pointer-events-none"
+      />
+
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <div className="flex items-center gap-0.5" aria-label="คะแนน 5 จาก 5 ดาว">
+          {[...Array(5)].map((_, i) => (
+            <Star
+              key={i}
+              className="w-2.5 h-2.5 fill-[#F59E0B] text-[#F59E0B]"
+            />
+          ))}
+        </div>
+        <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-[#8C7B48]">
+          REVIEW
+        </span>
+      </div>
+
+      <p className="text-[11px] sm:text-xs text-[#262626] leading-[1.5] line-clamp-2 font-sans break-words">
+        &ldquo;{review.quote?.trim()}&rdquo;
+      </p>
+
+      <div className="mt-2 pt-1.5 border-t border-black/[0.06] flex items-center justify-between text-[10px]">
+        <span className="font-bold text-[#444444] font-heading truncate">
+          — {review.customer_name.trim().replace(/^—\s*/, '')}
+        </span>
+        <span className="inline-flex items-center gap-0.5 font-bold text-[#059669] shrink-0 font-heading">
+          <span>รีวิว</span>
+          <ArrowUpRight className="w-3 h-3" />
+        </span>
+      </div>
+    </Link>
+  );
+
+  // Hidden on mobile (< lg) so mobile stays compact and uncluttered
+  return (
+    <div
+      className={`hidden lg:flex flex-col min-w-0 ${
+        isExpandedDualMode
+          ? 'flex-1 justify-end gap-2.5 pt-2.5 border-t border-[#EDEDE8]'
+          : 'mt-auto pt-2.5 border-t border-[#EDEDE8]'
+      }`}
+    >
+      {isExpandedDualMode ? (
+        dualVariant === 0 ? (
+          <>
+            {/* 2 Mini Sticky Review Notes side-by-side + Quick Action Bar */}
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              {pickedReviews.map((rev, idx) => (
+                <Link
+                  key={rev.id}
+                  href="/#testimonials"
+                  className={`group relative block rounded-xl border px-3 pt-4 pb-2.5 shadow-[0_2px_8px_rgba(17,17,17,0.05)] hover:shadow-[0_6px_14px_rgba(17,17,17,0.09)] hover:rotate-0 transition-all duration-300 text-left ${
+                    idx === 0
+                      ? 'bg-[#FFFDF5] border-[#EAE3C8] rotate-[-1deg]'
+                      : 'bg-[#FFF7ED] border-[#F2DFC8] rotate-[1deg]'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -top-2 left-1/2 -translate-x-1/2 w-8 h-3 rounded-[2px] border backdrop-blur-[1px] pointer-events-none ${
+                      idx === 0
+                        ? 'bg-[#F3E8C8]/80 border-[#E2D4AA]/60 -rotate-2'
+                        : 'bg-[#FDE6CE]/80 border-[#ECCBAE]/60 rotate-2'
+                    }`}
+                  />
+                  <div className="flex items-center gap-0.5 mb-1">
+                    {[...Array(5)].map((_, i) => (
+                      <Star
+                        key={i}
+                        className="w-2.5 h-2.5 fill-[#F59E0B] text-[#F59E0B]"
+                      />
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[#262626] leading-[1.45] line-clamp-2 font-sans break-words">
+                    &ldquo;{rev.quote?.trim()}&rdquo;
+                  </p>
+                  <span className="block mt-1.5 text-[10px] font-bold text-[#444444] font-heading truncate">
+                    — {rev.customer_name.trim().replace(/^—\s*/, '')}
+                  </span>
+                </Link>
+              ))}
+            </div>
+            {renderQuickActionBar(true)}
+          </>
+        ) : (
+          <>
+            {/* Delivery Slide + Compact Quick Action Bar */}
+            {renderDeliverySlide(true)}
+            {renderQuickActionBar(true)}
+          </>
+        )
+      ) : (
+        <>
+          {activeMode === 'review' && pickedReviews[0] && renderSingleReviewNote(pickedReviews[0], true)}
+          {activeMode === 'delivery' && renderDeliverySlide(false)}
+          {activeMode === 'action' && renderQuickActionBar(false)}
+        </>
       )}
     </div>
   );

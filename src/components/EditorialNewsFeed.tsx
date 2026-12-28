@@ -122,11 +122,10 @@ export default function EditorialNewsFeed({
     const darkBand: Article[] = [];
     claim(byPlacement.dark_band, 4, darkBand);
 
-    // 3. LATEST SIDEBAR (3–4 compact items so SidebarTieIn balances Hero height cleanly on Desktop)
+    // 3. SIDE EDITORIAL COLUMN (up to 3 stories: 1 wide horizontal row + 2 compact square/grid cards + adaptive Tie-in)
     const latest: Article[] = [];
-    claim(byPlacement.latest, 4, latest);
-    const unusedAfterExplicit = articles.filter((a) => !usedIds.has(a.id));
-    const latestTargetCount = unusedAfterExplicit.length <= 4 ? Math.min(4, latest.length + unusedAfterExplicit.length) : 3;
+    claim(byPlacement.latest, 3, latest);
+    const latestTargetCount = 3;
     if (latest.length < latestTargetCount) {
       claim(byPlacement.standard, latestTargetCount, latest);
     }
@@ -215,13 +214,18 @@ export default function EditorialNewsFeed({
   const asymSidePair = hasAsymmetricLead ? magazineArticles.slice(1, 3) : [];
   const asymGridRest = hasAsymmetricLead ? magazineArticles.slice(3) : magazineArticles;
 
+  const sideLeadStory = latestArticles[0] || null;
+  const sideMiniPair = latestArticles.slice(1, 3);
+
   return (
     <div className="space-y-8 sm:space-y-10">
       {/* ================================================================= */}
-      {/* ZONE 1: HERO CAROUSEL (3 SLIDES, LEFT 7–8 COLS) + LATEST SIDEBAR  */}
+      {/* ZONE 1: FLIPPED RHYTHM ON DESKTOP                                 */}
+      {/* LEFT (5 cols): 1 Wide Row + 2 Mini Cards + Adaptive Tie-in        */}
+      {/* RIGHT (7 cols): 3-Slide Hero Carousel (stays TOP on Mobile)       */}
       {/* ================================================================= */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-        {/* 1A. HERO SLIDER / CAROUSEL (7 cols on Desktop) */}
+        {/* 1A. HERO SLIDER / CAROUSEL (Right 7 cols on Desktop via lg:order-2, First on Mobile) */}
         <div
           role="region"
           aria-roledescription="carousel"
@@ -233,10 +237,10 @@ export default function EditorialNewsFeed({
           onTouchStart={handleHeroTouchStart}
           onTouchEnd={handleHeroTouchEnd}
           className={`relative overflow-hidden rounded-2xl bg-[#111111] border border-[#E5E5E0] hover:border-[#111111]/40 transition-colors min-w-0 text-left ${
-            latestArticles.length > 0 ? 'lg:col-span-7 xl:col-span-8' : 'lg:col-span-12'
+            latestArticles.length > 0 ? 'lg:order-2 lg:col-span-7' : 'lg:col-span-12'
           }`}
         >
-          <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-full lg:min-h-[460px] overflow-hidden bg-[#1A1A1A]">
+          <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[460px] overflow-hidden bg-[#1A1A1A]">
             {/* Slide Link Surface */}
             <Link
               key={currentHero.id}
@@ -350,14 +354,14 @@ export default function EditorialNewsFeed({
           </div>
         </div>
 
-        {/* 1B. COMPACT LATEST SIDEBAR (THE STANDARD Style — Right 4–5 cols + Desktop Smart Tie-in) */}
+        {/* 1B. FLIPPED LEFT COLUMN (5 cols on Desktop via lg:order-1, exact 460px height symmetry) */}
         {latestArticles.length > 0 && (
           <aside
             aria-label="ข่าวล่าสุด"
-            className="lg:col-span-5 xl:col-span-4 bg-white border border-[#E5E5E0] rounded-2xl p-4 sm:p-5 flex flex-col h-full justify-between min-w-0"
+            className="lg:order-1 lg:col-span-5 lg:h-[460px] bg-white border border-[#E5E5E0] rounded-2xl p-4 flex flex-col justify-between gap-3 min-w-0 overflow-hidden"
           >
-            <div>
-              <div className="flex items-center justify-between gap-2 pb-2.5 mb-1 border-b border-[#111111]/15">
+            <div className="space-y-2 min-w-0">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#111111]/15">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
                     className="w-2 h-2 rounded-full bg-[#059669] shrink-0"
@@ -386,53 +390,83 @@ export default function EditorialNewsFeed({
                 )}
               </div>
 
-              <div className="divide-y divide-[#EDEDE8]">
-                {latestArticles.map((article) => (
-                  <Link
-                    key={article.id}
-                    href={`/journal/${article.slug}`}
-                    className="group flex items-center gap-3 py-2.5 first:pt-2 last:pb-1 transition-colors min-w-0 text-left"
-                  >
-                    <div className="w-[80px] h-[60px] sm:w-[84px] sm:h-[62px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
-                      <SafeImage
-                        src={article.img_url}
-                        alt={article.title}
-                        loading="lazy"
-                        className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                      />
+              {/* Top Wide Horizontal Row (Story #1) */}
+              {sideLeadStory && (
+                <Link
+                  href={`/journal/${sideLeadStory.slug}`}
+                  className="group flex items-center gap-3 pb-2 border-b border-[#EDEDE8] transition-colors min-w-0 text-left"
+                >
+                  <div className="w-[100px] h-[68px] rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                    <SafeImage
+                      src={sideLeadStory.img_url}
+                      alt={sideLeadStory.title}
+                      loading="lazy"
+                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                    />
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px]">
+                      <span className="font-mono font-bold uppercase tracking-wider text-[#059669]">
+                        {normalizeCategoryTag(sideLeadStory.category)}
+                      </span>
+                      <span className="text-[#CCCCCC]" aria-hidden="true">
+                        •
+                      </span>
+                      <span className="text-[#666666] font-sans">
+                        {formatThaiArticleDate(sideLeadStory.created_at, sideLeadStory.date)}
+                      </span>
                     </div>
 
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] sm:text-[11px]">
-                        <span className="font-mono font-bold uppercase tracking-wider text-[#059669]">
-                          {normalizeCategoryTag(article.category)}
-                        </span>
-                        <span className="text-[#CCCCCC]" aria-hidden="true">
-                          •
-                        </span>
-                        <span className="text-[#666666] font-sans">
-                          {formatThaiArticleDate(article.created_at, article.date)}
-                        </span>
+                    <h4 className="text-[13px] sm:text-sm font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.35] line-clamp-2 font-heading break-words">
+                      {sideLeadStory.title}
+                    </h4>
+                  </div>
+                </Link>
+              )}
+
+              {/* Middle Pair: 2 Compact Visual Cards Side-by-Side (Stories #2 & #3) */}
+              {sideMiniPair.length > 0 && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {sideMiniPair.map((article) => (
+                    <Link
+                      key={article.id}
+                      href={`/journal/${article.slug}`}
+                      className="group flex flex-col gap-1.5 min-w-0 text-left"
+                    >
+                      <div className="aspect-[16/10] lg:aspect-auto lg:h-[92px] w-full rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0]">
+                        <SafeImage
+                          src={article.img_url}
+                          alt={article.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                        />
                       </div>
 
-                      <h4 className="text-[13px] sm:text-sm font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.35] line-clamp-2 font-heading break-words">
-                        {article.title}
-                      </h4>
-                    </div>
-                  </Link>
-                ))}
-              </div>
+                      <div className="space-y-0.5 min-w-0">
+                        <span className="block text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-wider text-[#059669] truncate">
+                          {normalizeCategoryTag(article.category)}
+                        </span>
+                        <h4 className="text-xs font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.32] line-clamp-2 font-heading break-words">
+                          {article.title}
+                        </h4>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Desktop-only Smart Tie-in Filler (balances vertical height with Hero Carousel) */}
+            {/* Desktop-only Adaptive Smart Tie-in Filler (expands to dual-block when <= 1 story) */}
             <SidebarTieIn
               reviews={reviews}
               deliveries={deliveries}
+              expanded={latestArticles.length <= 1}
               slotSeed={tieInSeed}
             />
 
             {/* Mobile-only compact preorder footer */}
-            <div className="flex lg:hidden mt-3 pt-3 border-t border-[#EDEDE8] items-center justify-between gap-2 text-xs">
+            <div className="flex lg:hidden pt-2.5 border-t border-[#EDEDE8] items-center justify-between gap-2 text-xs">
               <span className="text-[#666666] font-sans truncate">
                 เจอคู่ที่ใช่? ส่งลิงก์เช็คราคาเหมาจ่ายฟรี
               </span>

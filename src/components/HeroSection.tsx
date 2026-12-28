@@ -232,15 +232,15 @@ export default function HeroSection({
           </div>
         </div>
 
-        {/* Dynamic Asymmetric Magazine Hero Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
-          {/* LEFT (7 cols): Featured Story Today (Compact Editorial Hero Overlay) */}
+        {/* Dynamic Asymmetric Magazine Hero Grid (Left: Hero 7 cols | Right: Deals or LATEST + Tie-in 5 cols) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+          {/* LEFT (7 cols): Featured Story Today (Fixed 460px on Desktop for symmetry) */}
           {featuredStory && (
             <Link
               href={`/journal/${featuredStory.slug}`}
               className="lg:col-span-7 group relative block overflow-hidden rounded-2xl bg-[#111111] border border-[#E5E5E0] hover:border-[#111111]/40 shadow-2xs hover:shadow-md transition-all min-w-0 text-left"
             >
-              <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-full lg:min-h-[420px] overflow-hidden bg-[#1A1A1A]">
+              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[460px] overflow-hidden bg-[#1A1A1A]">
                 <SafeImage
                   src={featuredStory.img_url}
                   alt={featuredStory.title}
@@ -297,8 +297,8 @@ export default function HeroSection({
             </Link>
           )}
 
-          {/* RIGHT (5 cols): Live Deal Highlight (1–2 active deals) OR Stories #2–#3 Fallback */}
-          <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
+          {/* RIGHT (5 cols): Live Deal Highlight (1–2 active deals) OR LATEST + Smart Tie-in (matched 460px height) */}
+          <div className="lg:col-span-5 lg:h-[460px] flex flex-col gap-3 min-w-0">
             {activeHighlightDeals.length > 0 ? (
               <>
                 <div className="flex items-center justify-between gap-2 px-1">
@@ -333,7 +333,7 @@ export default function HeroSection({
                         >
                           <div
                             className={`relative rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0 ${
-                              isSingle ? 'w-full aspect-[16/10]' : 'w-24 h-24 sm:w-28 sm:h-28'
+                              isSingle ? 'w-full aspect-[16/9] lg:h-[200px]' : 'w-24 h-24 sm:w-24 sm:h-24'
                             }`}
                           >
                             <SafeImage
@@ -409,9 +409,9 @@ export default function HeroSection({
                 </div>
               </>
             ) : (
-              /* Fallback when no active Flash Sale deals today: Compact LATEST list + Desktop Smart Tie-in */
-              <div className="bg-white border border-[#E5E5E0] rounded-2xl p-4 sm:p-5 flex flex-col h-full justify-between flex-1 min-w-0">
-                <div>
+              /* Fallback when no active Flash Sale deals today: Compact LATEST list + Adaptive Smart Tie-in */
+              <div className="bg-white border border-[#E5E5E0] rounded-2xl p-4 flex flex-col h-full justify-between gap-3 flex-1 min-w-0 overflow-hidden">
+                <div className="min-w-0">
                   <div className="flex items-center justify-between gap-2 pb-2.5 mb-1 border-b border-[#111111]/15">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
@@ -439,9 +439,9 @@ export default function HeroSection({
                       <Link
                         key={story.id}
                         href={`/journal/${story.slug}`}
-                        className="group flex items-center gap-3 py-2.5 first:pt-2 last:pb-1 transition-colors min-w-0 text-left"
+                        className="group flex items-center gap-3 py-2 first:pt-2 last:pb-1 transition-colors min-w-0 text-left"
                       >
-                        <div className="w-[80px] h-[60px] sm:w-[84px] sm:h-[62px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                        <div className="w-[76px] h-[56px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
                           <SafeImage
                             src={story.img_url}
                             alt={story.title}
@@ -449,8 +449,8 @@ export default function HeroSection({
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
                         </div>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] sm:text-[11px]">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px]">
                             <span className="font-mono font-bold uppercase tracking-wider text-[#059669]">
                               {normalizeCategoryTag(story.category)}
                             </span>
@@ -459,7 +459,7 @@ export default function HeroSection({
                               {formatThaiArticleDate(story.created_at, story.date)}
                             </span>
                           </div>
-                          <h3 className="text-[13px] sm:text-sm font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.35] line-clamp-2 font-heading break-words">
+                          <h3 className="text-[13px] font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.35] line-clamp-2 font-heading break-words">
                             {story.title}
                           </h3>
                         </div>
@@ -468,10 +468,11 @@ export default function HeroSection({
                   </div>
                 </div>
 
-                {/* Desktop-only Smart Tie-in Filler */}
+                {/* Desktop-only Adaptive Smart Tie-in Filler */}
                 <SidebarTieIn
                   reviews={initialReviews}
                   deliveries={initialDeliveries}
+                  expanded={fallbackStories.length <= 2}
                   slotSeed={0}
                 />
 
