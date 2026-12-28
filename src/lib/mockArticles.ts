@@ -18,6 +18,8 @@ export interface Article {
   show_release_specs?: boolean | null;
   show_image_credit?: boolean | null;
   image_credit?: string | null;
+  placement?: 'hero_slide' | 'dark_band' | 'latest' | 'standard' | string | null;
+  sort_order?: number | null;
   created_at: string;
   date: string;
 }

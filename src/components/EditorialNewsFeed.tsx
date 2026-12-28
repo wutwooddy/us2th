@@ -1,21 +1,36 @@
 'use client';
 
-import React from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Clock, Flame } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Flame,
+  Sparkles,
+} from 'lucide-react';
 import type { Article } from '@/lib/mockArticles';
-import { formatThaiArticleDate, normalizeCategoryTag } from '@/lib/articleUtils';
+import {
+  formatThaiArticleDate,
+  normalizeArticlePlacement,
+  normalizeCategoryTag,
+  sortArticlesByPlacementOrder,
+} from '@/lib/articleUtils';
 import SafeImage from '@/components/SafeImage';
 
 interface EditorialNewsFeedProps {
   articles: Article[];
-  /** Show "ดูทั้งหมด" link in the LATEST header (used on homepage, hidden on /journal) */
+  /** Show "ทั้งหมด" link in the LATEST header (used on homepage, hidden on /journal) */
   showViewAllInLatest?: boolean;
   /** Prioritize hero image loading on /journal where it is above the fold */
   heroPriority?: boolean;
-  /** Optional label above the Mixed Grid */
+  /** Optional label above the bottom Asymmetric Magazine Grid */
   moreHeading?: string;
 }
+
+const HERO_AUTOPLAY_MS = 5000;
 
 function CoverWatermark() {
   return (
@@ -40,110 +55,316 @@ export default function EditorialNewsFeed({
   heroPriority = false,
   moreHeading = 'ข่าวและบทความทั้งหมด',
 }: EditorialNewsFeedProps) {
-  if (!articles || articles.length === 0) return null;
+  const [rawSlideIndex, setRawSlideIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const touchStartXRef = useRef<number | null>(null);
 
-  // Lead story: prefer featured article when present, otherwise newest article
-  const featuredIndex = articles.findIndex((a) => a.featured);
-  const heroArticle = featuredIndex >= 0 ? articles[featuredIndex] : articles[0];
-  const remaining = articles.filter((a) => a.id !== heroArticle.id);
+  const preventContextMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+  }, []);
 
-  // Put 5 items in Latest when there are <= 5 remaining (avoids a tiny 1-card orphan row below),
-  // otherwise put 4 items in Latest to align tightly with Hero height and fill the 3-col Mixed Grid below.
-  const latestCount = remaining.length <= 5 ? remaining.length : 4;
-  const latestArticles = remaining.slice(0, latestCount);
-  const mixedGridArticles = remaining.slice(latestCount);
+  // Allocate articles cleanly across the 3 zones without duplicates, respecting placement & sort_order
+  const { heroSlides, latestArticles, darkBandArticles, magazineArticles } = useMemo(() => {
+    if (!articles || articles.length === 0) {
+      return {
+        heroSlides: [] as Article[],
+        latestArticles: [] as Article[],
+        darkBandArticles: [] as Article[],
+        magazineArticles: [] as Article[],
+      };
+    }
 
-  const heroCategory = getHeroBadgeLabel(heroArticle);
-  const heroDate = formatThaiArticleDate(heroArticle.created_at, heroArticle.date);
+    const usedIds = new Set<number>();
+
+    const byPlacement = {
+      hero_slide: sortArticlesByPlacementOrder(
+        articles.filter((a) => normalizeArticlePlacement(a.placement) === 'hero_slide')
+      ),
+      latest: sortArticlesByPlacementOrder(
+        articles.filter((a) => normalizeArticlePlacement(a.placement) === 'latest')
+      ),
+      dark_band: sortArticlesByPlacementOrder(
+        articles.filter((a) => normalizeArticlePlacement(a.placement) === 'dark_band')
+      ),
+      standard: sortArticlesByPlacementOrder(
+        articles.filter((a) => normalizeArticlePlacement(a.placement) === 'standard')
+      ),
+    };
+
+    const claim = (list: Article[], limit: number, target: Article[]) => {
+      for (const item of list) {
+        if (target.length >= limit) break;
+        if (usedIds.has(item.id)) continue;
+        usedIds.add(item.id);
+        target.push(item);
+      }
+    };
+
+    // 1. HERO CAROUSEL (up to 3 slides)
+    // Prefer explicit hero_slide first, then featured, then standard/latest (avoid stealing explicit dark_band unless needed)
+    const heroTargetCount = articles.length >= 4 ? 3 : Math.min(3, articles.length);
+    const hero: Article[] = [];
+    claim(byPlacement.hero_slide, 3, hero);
+
+    if (hero.length < heroTargetCount) {
+      const featuredFallback = sortArticlesByPlacementOrder(
+        articles.filter((a) => a.featured && normalizeArticlePlacement(a.placement) !== 'dark_band')
+      );
+      claim(featuredFallback, heroTargetCount, hero);
+    }
+    if (hero.length < heroTargetCount) {
+      claim(byPlacement.standard, heroTargetCount, hero);
+    }
+    if (hero.length < heroTargetCount) {
+      claim(byPlacement.latest, heroTargetCount, hero);
+    }
+    if (hero.length < heroTargetCount) {
+      claim(byPlacement.dark_band, heroTargetCount, hero);
+    }
+
+    // 2. DARK EDITORIAL BAND (reserve explicit dark_band first so LATEST backfill won't steal them)
+    const darkBand: Article[] = [];
+    claim(byPlacement.dark_band, 4, darkBand);
+
+    // 3. LATEST SIDEBAR (4–5 compact items)
+    const latest: Article[] = [];
+    claim(byPlacement.latest, 5, latest);
+    const unusedAfterExplicit = articles.filter((a) => !usedIds.has(a.id));
+    const latestTargetCount = unusedAfterExplicit.length <= 5 ? Math.min(5, latest.length + unusedAfterExplicit.length) : 4;
+    if (latest.length < latestTargetCount) {
+      claim(byPlacement.standard, latestTargetCount, latest);
+    }
+    if (latest.length < latestTargetCount) {
+      claim(byPlacement.hero_slide, latestTargetCount, latest);
+    }
+
+    // 4. Backfill DARK EDITORIAL BAND to 4 cards if explicit dark_band < 4 and enough stories remain
+    const remainingPool = sortArticlesByPlacementOrder(
+      articles.filter((a) => !usedIds.has(a.id))
+    );
+    if (darkBand.length > 0 && darkBand.length < 4 && remainingPool.length > 0) {
+      claim(remainingPool, 4, darkBand);
+    } else if (darkBand.length === 0 && remainingPool.length >= 4) {
+      // Auto-populate THE STANDARD-style dark band when enough stories exist
+      claim(remainingPool, 4, darkBand);
+    }
+
+    // 5. BOTTOM ASYMMETRIC MAGAZINE GRID (all remaining stories)
+    const magazine = sortArticlesByPlacementOrder(
+      articles.filter((a) => !usedIds.has(a.id))
+    );
+
+    return {
+      heroSlides: hero,
+      latestArticles: latest,
+      darkBandArticles: darkBand,
+      magazineArticles: magazine,
+    };
+  }, [articles]);
+
+  const slideCount = heroSlides.length;
+  const activeSlide = slideCount > 0 ? ((rawSlideIndex % slideCount) + slideCount) % slideCount : 0;
+
+  const goPrevSlide = useCallback(() => {
+    if (slideCount <= 1) return;
+    setRawSlideIndex((prev) => (prev - 1 + slideCount) % slideCount);
+  }, [slideCount]);
+
+  const goNextSlide = useCallback(() => {
+    if (slideCount <= 1) return;
+    setRawSlideIndex((prev) => (prev + 1) % slideCount);
+  }, [slideCount]);
+
+  // Auto-play Hero Carousel every ~5 seconds (pauses on hover/focus and respects reduced motion)
+  useEffect(() => {
+    if (slideCount <= 1 || isPaused) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setRawSlideIndex((prev) => (prev + 1) % slideCount);
+    }, HERO_AUTOPLAY_MS);
+
+    return () => window.clearInterval(timer);
+  }, [slideCount, isPaused]);
+
+  const handleHeroTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleHeroTouchEnd = (e: React.TouchEvent) => {
+    if (slideCount <= 1 || touchStartXRef.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? null;
+    if (endX === null) return;
+    const delta = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(delta) >= 40) {
+      if (delta > 0) goPrevSlide();
+      else goNextSlide();
+    }
+  };
+
+  if (heroSlides.length === 0) return null;
+
+  const currentHero = heroSlides[activeSlide];
+  const heroCategory = getHeroBadgeLabel(currentHero);
+  const heroDate = formatThaiArticleDate(currentHero.created_at, currentHero.date);
+
+  const hasAsymmetricLead = magazineArticles.length >= 3;
+  const asymLeadFeature = hasAsymmetricLead ? magazineArticles[0] : null;
+  const asymSidePair = hasAsymmetricLead ? magazineArticles.slice(1, 3) : [];
+  const asymGridRest = hasAsymmetricLead ? magazineArticles.slice(3) : magazineArticles;
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-8 sm:space-y-10">
       {/* ================================================================= */}
-      {/* TOP SPLIT: HERO CARD (LEFT 7 COLS) + COMPACT LATEST (RIGHT 5 COLS) */}
+      {/* ZONE 1: HERO CAROUSEL (3 SLIDES, LEFT 7–8 COLS) + LATEST SIDEBAR  */}
       {/* ================================================================= */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-        {/* 1. HERO CARD (Overlay Typography on Full-Bleed Image) */}
-        <Link
-          href={`/journal/${heroArticle.slug}`}
-          className={`group relative block overflow-hidden rounded-2xl bg-[#111111] border border-[#E5E5E0] hover:border-[#111111]/40 transition-all min-w-0 text-left ${
-            latestArticles.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'
+        {/* 1A. HERO SLIDER / CAROUSEL (7 cols on Desktop) */}
+        <div
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="ไฮไลต์ข่าวเด่นประจำวัน"
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          onFocus={() => setIsPaused(true)}
+          onBlur={() => setIsPaused(false)}
+          onTouchStart={handleHeroTouchStart}
+          onTouchEnd={handleHeroTouchEnd}
+          className={`relative overflow-hidden rounded-2xl bg-[#111111] border border-[#E5E5E0] hover:border-[#111111]/40 transition-colors min-w-0 text-left ${
+            latestArticles.length > 0 ? 'lg:col-span-7 xl:col-span-8' : 'lg:col-span-12'
           }`}
         >
-          <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-full lg:min-h-[450px] overflow-hidden bg-[#1A1A1A]">
-            <SafeImage
-              src={heroArticle.img_url}
-              alt={heroArticle.title}
-              fetchPriority={heroPriority ? 'high' : undefined}
-              loading={heroPriority ? undefined : 'lazy'}
-              draggable={false}
-              onContextMenu={(e) => e.preventDefault()}
-              className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-            />
+          <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-full lg:min-h-[460px] overflow-hidden bg-[#1A1A1A]">
+            {/* Slide Link Surface */}
+            <Link
+              key={currentHero.id}
+              href={`/journal/${currentHero.slug}`}
+              className="group block w-full h-full relative focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-400"
+            >
+              <SafeImage
+                src={currentHero.img_url}
+                alt={currentHero.title}
+                fetchPriority={heroPriority && activeSlide === 0 ? 'high' : undefined}
+                loading={heroPriority && activeSlide === 0 ? undefined : 'eager'}
+                draggable={false}
+                onContextMenu={preventContextMenu}
+                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+              />
 
-            {/* Dark Bottom Gradient Overlay for High-Legibility White Text */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/10 transition-opacity duration-300 group-hover:from-black/92"
-            />
-            <CoverWatermark />
+              {/* Dark Bottom Gradient Overlay */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/45 to-black/10"
+              />
 
-            {/* Top-Left Editorial Tag */}
-            <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-1.5 z-10">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#059669] text-white text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-widest shadow-xs">
-                <Flame className="w-3 h-3" />
-                {heroCategory}
-              </span>
-              {heroArticle.featured && heroCategory !== 'HOT DROP' && (
-                <span className="px-2.5 py-1 rounded-md bg-black/65 backdrop-blur-xs border border-white/15 text-white text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider">
-                  FEATURED
+              <CoverWatermark />
+
+              {/* Top-Left Category & Highlight Badge */}
+              <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-1.5 z-10 pr-24">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#059669] text-white text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-widest shadow-xs">
+                  <Flame className="w-3 h-3" />
+                  {heroCategory}
                 </span>
-              )}
-            </div>
-
-            {/* Bottom Overlay Content */}
-            <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 lg:p-7 z-10 flex flex-col gap-2.5">
-              {/* Date & Read Time */}
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-white/85 font-sans">
-                {heroDate && <span>{heroDate}</span>}
-                {heroDate && (
-                  <span className="text-white/40" aria-hidden="true">
-                    •
+                {slideCount > 1 && (
+                  <span className="px-2 py-1 rounded-md bg-black/60 backdrop-blur-xs border border-white/15 text-white/90 text-[10px] font-mono font-semibold">
+                    {activeSlide + 1} / {slideCount}
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                  {heroArticle.read_time || '4 min read'}
-                </span>
               </div>
 
-              {/* Bold White Title */}
-              <h3 className="text-lg sm:text-2xl lg:text-[28px] font-bold !text-white leading-[1.3] font-heading line-clamp-3 break-words drop-shadow-xs">
-                {heroArticle.title}
-              </h3>
+              {/* Bottom Overlay Content */}
+              <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 lg:p-7 pb-12 sm:pb-14 z-10 flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-white/85 font-sans">
+                  {heroDate && <span>{heroDate}</span>}
+                  {heroDate && (
+                    <span className="text-white/40" aria-hidden="true">
+                      •
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                    {currentHero.read_time || '4 min read'}
+                  </span>
+                </div>
 
-              {/* Compact Bottom Action Strip */}
-              <div className="pt-1 flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 group-hover:bg-[#059669] backdrop-blur-xs border border-white/20 group-hover:border-[#059669] text-white text-xs sm:text-sm font-bold transition-colors font-heading">
-                  <span>อ่านต่อ</span>
-                  <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </span>
+                <h3 className="text-lg sm:text-2xl lg:text-[30px] font-bold !text-white leading-[1.28] font-heading line-clamp-3 break-words drop-shadow-xs">
+                  {currentHero.title}
+                </h3>
 
-                <span className="hidden sm:inline-flex items-center text-[11px] font-medium text-white/75 font-sans">
-                  รับฝากพรีออเดอร์ของแท้ 100% กับ US2TH
-                </span>
+                <div className="pt-1 flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 group-hover:bg-[#059669] backdrop-blur-xs border border-white/20 group-hover:border-[#059669] text-white text-xs sm:text-sm font-bold transition-colors font-heading">
+                    <span>อ่านต่อ</span>
+                    <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </span>
+                </div>
               </div>
-            </div>
+            </Link>
+
+            {/* Carousel Prev / Next Controls (Sibling elements outside <Link> for valid HTML) */}
+            {slideCount > 1 && (
+              <>
+                <div className="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 z-20 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={goPrevSlide}
+                    aria-label="สไลด์ก่อนหน้า"
+                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/55 hover:bg-white text-white hover:text-[#111111] backdrop-blur-xs border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={goNextSlide}
+                    aria-label="สไลด์ถัดไป"
+                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/55 hover:bg-white text-white hover:text-[#111111] backdrop-blur-xs border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+                  </button>
+                </div>
+
+                {/* Slide Indicator Dots */}
+                <div
+                  role="tablist"
+                  aria-label="เลือกสไลด์ข่าวเด่น"
+                  className="absolute bottom-3.5 left-4 sm:bottom-4 sm:left-6 lg:left-7 z-20 flex items-center gap-2"
+                >
+                  {heroSlides.map((slide, idx) => {
+                    const isActive = idx === activeSlide;
+                    return (
+                      <button
+                        key={slide.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-label={`ไปยังสไลด์ที่ ${idx + 1}: ${slide.title}`}
+                        onClick={() => setRawSlideIndex(idx)}
+                        className={`h-2 rounded-full transition-all cursor-pointer ${
+                          isActive
+                            ? 'w-7 bg-[#10B981]'
+                            : 'w-2 bg-white/45 hover:bg-white/80'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
-        </Link>
+        </div>
 
-        {/* 2. COMPACT LATEST LIST (THE STANDARD Inspired — Right 5 Cols on Desktop) */}
+        {/* 1B. COMPACT LATEST SIDEBAR (THE STANDARD Style — Right 4–5 cols) */}
         {latestArticles.length > 0 && (
           <aside
             aria-label="ข่าวล่าสุด"
-            className="lg:col-span-5 bg-white border border-[#E5E5E0] rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-w-0"
+            className="lg:col-span-5 xl:col-span-4 bg-white border border-[#E5E5E0] rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-w-0"
           >
             <div>
-              {/* LATEST Header Bar */}
               <div className="flex items-center justify-between gap-2 pb-3 mb-1 border-b border-[#111111]/15">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -173,7 +394,6 @@ export default function EditorialNewsFeed({
                 )}
               </div>
 
-              {/* Compact Rows: Small Left Thumbnail + Right Meta & 2-Line Headline */}
               <div className="divide-y divide-[#EDEDE8]">
                 {latestArticles.map((article) => (
                   <Link
@@ -181,11 +401,13 @@ export default function EditorialNewsFeed({
                     href={`/journal/${article.slug}`}
                     className="group flex items-center gap-3 py-2.5 sm:py-3 first:pt-2.5 last:pb-1 transition-colors min-w-0 text-left"
                   >
-                    <div className="w-[84px] h-[64px] sm:w-[92px] sm:h-[68px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                    <div className="w-[82px] h-[62px] sm:w-[88px] sm:h-[66px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
                       <SafeImage
                         src={article.img_url}
                         alt={article.title}
                         loading="lazy"
+                        draggable={false}
+                        onContextMenu={preventContextMenu}
                         className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                       />
                     </div>
@@ -212,10 +434,9 @@ export default function EditorialNewsFeed({
               </div>
             </div>
 
-            {/* Subtle Preorder Tie-In Footer inside Latest Card */}
             <div className="mt-3 pt-3 border-t border-[#EDEDE8] flex items-center justify-between gap-2 text-xs">
               <span className="text-[#666666] font-sans truncate">
-                เจอคู่ที่ใช่ในข่าว? ส่งลิงก์เช็คราคาเหมาจ่ายได้ฟรี
+                เจอคู่ที่ใช่? ส่งลิงก์เช็คราคาเหมาจ่ายฟรี
               </span>
               <Link
                 href="/#inquiry"
@@ -230,15 +451,102 @@ export default function EditorialNewsFeed({
       </div>
 
       {/* ================================================================= */}
-      {/* BOTTOM MIXED GRID: 3-COL DESKTOP (OVERLAY + COMPACT CARD)         */}
-      {/* ON MOBILE (< sm): COMPACT HORIZONTAL ROWS FOR ONE-HANDED READING  */}
+      {/* ZONE 2: FULL-WIDTH DARK EDITORIAL BAND (bg-zinc-950, 4 COLUMNS)   */}
       {/* ================================================================= */}
-      {mixedGridArticles.length > 0 && (
-        <div className="space-y-4">
+      {darkBandArticles.length > 0 && (
+        <section
+          aria-label="ไฮไลต์คัดพิเศษ"
+          className="relative left-1/2 -translate-x-1/2 w-screen bg-zinc-950 text-white py-9 sm:py-12 border-y border-zinc-800/80"
+        >
+          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+            {/* Dark Band Header */}
+            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-800 pb-3.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-1.5 h-6 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                <div>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-emerald-400">
+                    <Sparkles className="w-3 h-3" />
+                    DARK EDITION • CURATED PICKS
+                  </span>
+                  <h3 className="text-lg sm:text-xl font-bold !text-white font-heading leading-tight mt-0.5">
+                    คัดพิเศษน่าจับตา
+                  </h3>
+                </div>
+              </div>
+
+              <span className="text-[11px] font-mono uppercase tracking-widest text-zinc-400">
+                US2TH SPOTLIGHT
+              </span>
+            </div>
+
+            {/* 4-Col Desktop | 2-Col Tablet | Horizontal Snap Carousel on Mobile */}
+            <div className="flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-5">
+              {darkBandArticles.map((article) => {
+                const category = normalizeCategoryTag(article.category);
+                const dateLabel = formatThaiArticleDate(article.created_at, article.date);
+
+                return (
+                  <Link
+                    key={article.id}
+                    href={`/journal/${article.slug}`}
+                    className="group snap-start shrink-0 w-[76vw] max-w-[290px] sm:w-auto sm:max-w-none flex flex-col justify-between bg-zinc-900/75 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/50 rounded-xl overflow-hidden transition-all text-left min-w-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-900">
+                        <SafeImage
+                          src={article.img_url}
+                          alt={article.title}
+                          loading="lazy"
+                          draggable={false}
+                          onContextMenu={preventContextMenu}
+                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"
+                        />
+                        <CoverWatermark />
+                        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-black/75 backdrop-blur-xs border border-white/10 text-emerald-400 text-[10px] font-mono font-bold uppercase tracking-wider">
+                          {category}
+                        </span>
+                      </div>
+
+                      <div className="p-3.5 sm:p-4 space-y-2">
+                        <div className="flex items-center gap-2 text-[11px] text-zinc-400 font-sans">
+                          <span>{dateLabel}</span>
+                          <span className="text-zinc-600">•</span>
+                          <span>{article.read_time || '4 min read'}</span>
+                        </div>
+
+                        <h4 className="text-[15px] font-bold !text-white group-hover:text-emerald-400 transition-colors leading-[1.4] line-clamp-2 font-heading break-words">
+                          {article.title}
+                        </h4>
+                      </div>
+                    </div>
+
+                    <div className="px-3.5 sm:px-4 pb-3.5 pt-2 border-t border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-400">
+                      <span className="font-mono uppercase tracking-wider text-zinc-500">
+                        READ STORY
+                      </span>
+                      <ArrowUpRight className="w-4 h-4 text-emerald-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ================================================================= */}
+      {/* ZONE 3: ASYMMETRIC MAGAZINE GRID (LIGHT SURFACE)                  */}
+      {/* ================================================================= */}
+      {magazineArticles.length > 0 && (
+        <div className="space-y-5">
           <div className="flex items-center justify-between gap-3 border-b border-[#E5E5E0] pb-2.5">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-[#059669]">
-                MORE STORIES
+                MAGAZINE FEED
               </span>
               <span className="text-[#CCCCCC]" aria-hidden="true">
                 /
@@ -248,20 +556,124 @@ export default function EditorialNewsFeed({
               </h3>
             </div>
             <span className="text-[11px] font-mono text-[#666666]">
-              {mixedGridArticles.length} บทความ
+              {magazineArticles.length} บทความ
             </span>
           </div>
 
-          {/* Mobile: Compact divided list | Tablet: 2-col grid | Desktop: 3-col Mixed Grid */}
-          <div className="flex flex-col divide-y divide-[#E5E5E0] bg-white sm:bg-transparent border border-[#E5E5E0] sm:border-0 rounded-2xl sm:rounded-none px-3.5 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-4 lg:gap-5 sm:divide-y-0">
-            {mixedGridArticles.map((article, idx) => {
-              // Checkerboard rhythm on 3-column desktop:
-              // Row 1: Overlay, Card, Overlay | Row 2: Card, Overlay, Card
-              const isOverlayCard = idx % 2 === 0;
-              const category = normalizeCategoryTag(article.category);
-              const dateLabel = formatThaiArticleDate(article.created_at, article.date);
+          {/* 3A. Asymmetric Lead Block (Large 7-col feature + 5-col stacked pair on Desktop) */}
+          {hasAsymmetricLead && asymLeadFeature && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+              {/* Left 7 cols: Wide Editorial Feature Card */}
+              <Link
+                href={`/journal/${asymLeadFeature.slug}`}
+                className="lg:col-span-7 group flex flex-col bg-white border border-[#E5E5E0] hover:border-[#111111]/40 rounded-2xl overflow-hidden transition-colors text-left min-w-0"
+              >
+                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#F4F4F0] border-b border-[#EDEDE8]">
+                  <SafeImage
+                    src={asymLeadFeature.img_url}
+                    alt={asymLeadFeature.title}
+                    loading="lazy"
+                    draggable={false}
+                    onContextMenu={preventContextMenu}
+                    className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  />
+                  <CoverWatermark />
+                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-[#111111] text-white text-[10px] font-mono font-bold uppercase tracking-wider">
+                    {normalizeCategoryTag(asymLeadFeature.category)}
+                  </span>
+                </div>
 
-              if (isOverlayCard) {
+                <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3 min-w-0">
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex items-center gap-2 text-xs text-[#666666] font-sans">
+                      <span>
+                        {formatThaiArticleDate(asymLeadFeature.created_at, asymLeadFeature.date)}
+                      </span>
+                      <span className="text-[#CCCCCC]">•</span>
+                      <span>{asymLeadFeature.read_time || '4 min read'}</span>
+                    </div>
+                    <h4 className="text-lg sm:text-xl font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.35] line-clamp-2 font-heading break-words">
+                      {asymLeadFeature.title}
+                    </h4>
+                    {asymLeadFeature.excerpt && (
+                      <p className="text-xs sm:text-sm text-[#555555] leading-[1.65] line-clamp-2 font-sans break-words">
+                        {asymLeadFeature.excerpt}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-2.5 border-t border-[#F0F0EB] flex items-center justify-between text-xs">
+                    <span className="font-mono text-[11px] text-[#666666] uppercase tracking-wider">
+                      FEATURED PICK
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-bold text-[#111111] group-hover:text-[#059669] font-heading">
+                      <span>อ่านบทความ</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#059669]" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+
+              {/* Right 5 cols: Stacked Pair of Editorial Side Cards */}
+              <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
+                {asymSidePair.map((article) => {
+                  const category = normalizeCategoryTag(article.category);
+                  const dateLabel = formatThaiArticleDate(article.created_at, article.date);
+
+                  return (
+                    <Link
+                      key={article.id}
+                      href={`/journal/${article.slug}`}
+                      className="group flex-1 bg-white border border-[#E5E5E0] hover:border-[#111111]/40 rounded-2xl p-3.5 sm:p-4 flex items-center gap-3.5 transition-colors text-left min-w-0"
+                    >
+                      <div className="relative w-24 h-20 sm:w-32 sm:h-28 rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                        <SafeImage
+                          src={article.img_url}
+                          alt={article.title}
+                          loading="lazy"
+                          draggable={false}
+                          onContextMenu={preventContextMenu}
+                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                        />
+                        <CoverWatermark />
+                      </div>
+
+                      <div className="min-w-0 flex-1 flex flex-col justify-between h-full gap-2">
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px]">
+                            <span className="font-mono font-bold uppercase tracking-wider text-[#059669]">
+                              {category}
+                            </span>
+                            <span className="text-[#CCCCCC]">•</span>
+                            <span className="text-[#666666] font-sans">{dateLabel}</span>
+                          </div>
+                          <h4 className="text-sm sm:text-base font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.38] line-clamp-2 font-heading break-words">
+                            {article.title}
+                          </h4>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[11px] text-[#666666]">
+                          <span>{article.read_time || '4 min read'}</span>
+                          <span className="inline-flex items-center gap-0.5 font-bold text-[#111111] group-hover:text-[#059669] font-heading">
+                            อ่านต่อ
+                            <ArrowUpRight className="w-3.5 h-3.5 text-[#059669]" />
+                          </span>
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 3B. Remaining Stories: Clean 3-Column Grid (Desktop) / Compact Horizontal Rows (Mobile) */}
+          {asymGridRest.length > 0 && (
+            <div className="flex flex-col divide-y divide-[#E5E5E0] bg-white sm:bg-transparent border border-[#E5E5E0] sm:border-0 rounded-2xl sm:rounded-none px-3.5 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-4 lg:gap-5 sm:divide-y-0">
+              {asymGridRest.map((article) => {
+                const category = normalizeCategoryTag(article.category);
+                const dateLabel = formatThaiArticleDate(article.created_at, article.date);
+
                 return (
                   <Link
                     key={article.id}
@@ -275,6 +687,8 @@ export default function EditorialNewsFeed({
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
+                          draggable={false}
+                          onContextMenu={preventContextMenu}
                           className="w-full h-full object-cover"
                         />
                       </div>
@@ -292,125 +706,53 @@ export default function EditorialNewsFeed({
                       </div>
                     </div>
 
-                    {/* Tablet & Desktop (sm+): Editorial Overlay Card */}
-                    <div className="hidden sm:block relative h-full min-h-[248px] rounded-xl overflow-hidden bg-[#111111] border border-[#E5E5E0] hover:border-[#111111]/40 transition-all">
-                      <SafeImage
-                        src={article.img_url}
-                        alt={article.title}
-                        loading="lazy"
-                        draggable={false}
-                        onContextMenu={(e) => e.preventDefault()}
-                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/5"
-                      />
-                      <CoverWatermark />
+                    {/* Tablet & Desktop (sm+): Crisp Editorial Card */}
+                    <div className="hidden sm:flex flex-col h-full bg-white border border-[#E5E5E0] hover:border-[#111111]/35 rounded-xl overflow-hidden transition-colors">
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F4F4F0] border-b border-[#EDEDE8]">
+                        <SafeImage
+                          src={article.img_url}
+                          alt={article.title}
+                          loading="lazy"
+                          draggable={false}
+                          onContextMenu={preventContextMenu}
+                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                        />
+                        <CoverWatermark />
+                      </div>
 
-                      <div className="relative z-10 h-full min-h-[248px] p-4 flex flex-col justify-between">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="px-2 py-0.5 rounded bg-[#059669] text-white text-[10px] font-mono font-bold uppercase tracking-wider">
-                            {category}
-                          </span>
-                          <span className="w-7 h-7 rounded-full bg-black/45 backdrop-blur-xs border border-white/20 text-white group-hover:bg-[#059669] group-hover:border-[#059669] flex items-center justify-center transition-colors">
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                          </span>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-2 text-[11px] text-white/80 font-sans">
-                            <span>{dateLabel}</span>
-                            <span className="text-white/40">•</span>
-                            <span>{article.read_time || '4 min read'}</span>
+                      <div className="p-3.5 sm:p-4 flex flex-col justify-between flex-1 gap-2.5 min-w-0">
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex items-center gap-2 text-[10px] sm:text-[11px]">
+                            <span className="font-mono font-bold uppercase tracking-wider text-[#059669]">
+                              {category}
+                            </span>
+                            <span className="text-[#CCCCCC]" aria-hidden="true">
+                              /
+                            </span>
+                            <span className="text-[#666666] font-sans">
+                              {article.read_time || '4 min read'}
+                            </span>
                           </div>
-                          <h4 className="text-base font-bold !text-white leading-[1.35] line-clamp-2 font-heading break-words">
+
+                          <h4 className="text-[15px] font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.38] line-clamp-2 font-heading break-words">
                             {article.title}
                           </h4>
+                        </div>
+
+                        <div className="pt-2 border-t border-[#F0F0EB] flex items-center justify-between text-[11px] text-[#666666]">
+                          <span className="font-sans">{dateLabel}</span>
+                          <span className="inline-flex items-center gap-0.5 font-bold text-[#111111] group-hover:text-[#059669] font-heading">
+                            <span>อ่านต่อ</span>
+                            <ArrowUpRight className="w-3.5 h-3.5 text-[#059669]" />
+                          </span>
                         </div>
                       </div>
                     </div>
                   </Link>
                 );
-              }
-
-              // Compact Standard Card (2-line headline below image, NO long excerpt)
-              return (
-                <Link
-                  key={article.id}
-                  href={`/journal/${article.slug}`}
-                  className="group block min-w-0 text-left py-3 sm:py-0"
-                >
-                  {/* Mobile (< sm): Compact Horizontal Row */}
-                  <div className="flex sm:hidden items-center gap-3 min-w-0">
-                    <div className="w-[88px] h-[66px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
-                      <SafeImage
-                        src={article.img_url}
-                        alt={article.title}
-                        loading="lazy"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-1.5 text-[10px]">
-                        <span className="font-mono font-bold uppercase tracking-wider text-[#059669]">
-                          {category}
-                        </span>
-                        <span className="text-[#CCCCCC]">•</span>
-                        <span className="text-[#666666] font-sans">{dateLabel}</span>
-                      </div>
-                      <h4 className="text-[13px] font-bold text-[#111111] group-hover:text-[#059669] leading-[1.38] line-clamp-2 font-heading break-words">
-                        {article.title}
-                      </h4>
-                    </div>
-                  </div>
-
-                  {/* Tablet & Desktop (sm+): Compact Image + 2-Line Title Card */}
-                  <div className="hidden sm:flex flex-col h-full bg-white border border-[#E5E5E0] hover:border-[#111111]/35 rounded-xl overflow-hidden transition-colors">
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F4F4F0] border-b border-[#EDEDE8]">
-                      <SafeImage
-                        src={article.img_url}
-                        alt={article.title}
-                        loading="lazy"
-                        draggable={false}
-                        onContextMenu={(e) => e.preventDefault()}
-                        className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                      />
-                      <CoverWatermark />
-                    </div>
-
-                    <div className="p-3.5 sm:p-4 flex flex-col justify-between flex-1 gap-2.5 min-w-0">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex items-center gap-2 text-[10px] sm:text-[11px]">
-                          <span className="font-mono font-bold uppercase tracking-wider text-[#059669]">
-                            {category}
-                          </span>
-                          <span className="text-[#CCCCCC]" aria-hidden="true">
-                            /
-                          </span>
-                          <span className="text-[#666666] font-sans">
-                            {article.read_time || '4 min read'}
-                          </span>
-                        </div>
-
-                        <h4 className="text-[15px] font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.38] line-clamp-2 font-heading break-words">
-                          {article.title}
-                        </h4>
-                      </div>
-
-                      <div className="pt-2 border-t border-[#F0F0EB] flex items-center justify-between text-[11px] text-[#666666]">
-                        <span className="font-sans">{dateLabel}</span>
-                        <span className="inline-flex items-center gap-0.5 font-bold text-[#111111] group-hover:text-[#059669] font-heading">
-                          <span>อ่านต่อ</span>
-                          <ArrowUpRight className="w-3.5 h-3.5 text-[#059669]" />
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>

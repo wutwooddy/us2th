@@ -3,9 +3,13 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { isPromotionExpired } from '@/lib/promotionUtils';
 import {
+  ARTICLE_PLACEMENT_OPTIONS,
   formatThaiArticleDate,
+  normalizeArticlePlacement,
   normalizeArticleStatus,
   normalizeCategoryTag,
+  normalizeSortOrder,
+  type ArticlePlacement,
   type ArticleStatus,
 } from '@/lib/articleUtils';
 import {
@@ -96,6 +100,8 @@ interface Article {
   show_release_specs?: boolean | null;
   show_image_credit?: boolean | null;
   image_credit?: string | null;
+  placement?: ArticlePlacement | string | null;
+  sort_order?: number | null;
   created_at: string;
 }
 
@@ -257,6 +263,8 @@ export default function Us2thCmsPage() {
   const [artShowReleaseSpecs, setArtShowReleaseSpecs] = useState(false);
   const [artShowImageCredit, setArtShowImageCredit] = useState(false);
   const [artImageCredit, setArtImageCredit] = useState('');
+  const [artPlacement, setArtPlacement] = useState<ArticlePlacement>('standard');
+  const [artSortOrder, setArtSortOrder] = useState('0');
   const [artSaveLoading, setArtSaveLoading] = useState(false);
   const [artSuccessMsg, setArtSuccessMsg] = useState('');
   const [lastSavedArticle, setLastSavedArticle] = useState<SavedArticleSnapshot | null>(null);
@@ -425,6 +433,8 @@ export default function Us2thCmsPage() {
     setArtShowReleaseSpecs(false);
     setArtShowImageCredit(false);
     setArtImageCredit('');
+    setArtPlacement('standard');
+    setArtSortOrder('0');
   };
 
   const handleGalleryImagesChange = (nextUrls: string[]) => {
@@ -758,6 +768,8 @@ export default function Us2thCmsPage() {
     setArtShowReleaseSpecs(Boolean(art.show_release_specs));
     setArtShowImageCredit(Boolean(art.show_image_credit));
     setArtImageCredit(art.image_credit || '');
+    setArtPlacement(normalizeArticlePlacement(art.placement));
+    setArtSortOrder(String(normalizeSortOrder(art.sort_order)));
     setTimeout(() => {
       articleFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 50);
@@ -825,6 +837,8 @@ export default function Us2thCmsPage() {
           show_release_specs: artShowReleaseSpecs,
           show_image_credit: artShowImageCredit,
           image_credit: artImageCredit.trim() || null,
+          placement: artPlacement,
+          sort_order: normalizeSortOrder(artSortOrder),
         }),
       });
 
@@ -2074,6 +2088,47 @@ export default function Us2thCmsPage() {
                     />
                   </div>
 
+                  {/* WordPress-style Placement & Sort Order Selector */}
+                  <div className="md:col-span-12 bg-slate-50 border border-slate-200 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                    <div className="md:col-span-8">
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                        ตำแหน่งจัดวางบนหน้าเว็บ (Placement)
+                      </label>
+                      <select
+                        value={artPlacement}
+                        onChange={(e) =>
+                          setArtPlacement(normalizeArticlePlacement(e.target.value))
+                        }
+                        className="w-full min-h-[44px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none font-semibold"
+                      >
+                        {ARTICLE_PLACEMENT_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="md:col-span-4">
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
+                        ลำดับการแสดงผล (Sort Order)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={artSortOrder}
+                        onChange={(e) => setArtSortOrder(e.target.value)}
+                        placeholder="0"
+                        className="w-full min-h-[44px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none font-mono font-bold"
+                      />
+                    </div>
+
+                    <p className="md:col-span-12 text-[11px] text-slate-500 -mt-1">
+                      ใส่เลขน้อยขึ้นก่อน เช่น <strong className="text-slate-700">1, 2, 3</strong> เพื่อล็อกลำดับในโซนที่เลือก (ค่า <code className="font-mono text-slate-700">0</code> = เรียงตามเวลาล่าสุดอัตโนมัติ)
+                    </p>
+                  </div>
+
                   {/* Multi-Image Uploader (Cover + Gallery -> Cloudflare R2) */}
                   <div className="md:col-span-12">
                     <MultiImageUploader
@@ -2402,6 +2457,11 @@ export default function Us2thCmsPage() {
                     const galleryCount = Array.isArray(art.gallery_images)
                       ? art.gallery_images.filter(Boolean).length
                       : 0;
+                    const placement = normalizeArticlePlacement(art.placement);
+                    const sortOrderVal = normalizeSortOrder(art.sort_order);
+                    const placementMeta = ARTICLE_PLACEMENT_OPTIONS.find(
+                      (o) => o.value === placement
+                    );
 
                     return (
                       <div
@@ -2434,6 +2494,25 @@ export default function Us2thCmsPage() {
                                 <span className="text-[10px] font-mono font-bold text-slate-500 uppercase">
                                   {normalizeCategoryTag(art.category)}
                                 </span>
+                                {placement !== 'standard' && (
+                                  <span
+                                    className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
+                                      placement === 'hero_slide'
+                                        ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                        : placement === 'dark_band'
+                                        ? 'bg-zinc-900 text-white border-zinc-800'
+                                        : 'bg-purple-50 text-purple-700 border-purple-200'
+                                    }`}
+                                  >
+                                    {placementMeta?.shortLabel || placement}
+                                    {sortOrderVal > 0 ? ` #${sortOrderVal}` : ''}
+                                  </span>
+                                )}
+                                {placement === 'standard' && sortOrderVal > 0 && (
+                                  <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">
+                                    #{sortOrderVal}
+                                  </span>
+                                )}
                                 {galleryCount > 1 && (
                                   <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded inline-flex items-center gap-0.5">
                                     <Images className="w-3 h-3" />

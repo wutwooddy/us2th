@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { normalizeArticleStatus, normalizeCategoryTag } from '@/lib/articleUtils';
+import {
+  normalizeArticlePlacement,
+  normalizeArticleStatus,
+  normalizeCategoryTag,
+  normalizeSortOrder,
+} from '@/lib/articleUtils';
 import { generateEnglishSlug, normalizeTagToken } from '@/lib/facebookPostParser';
 
 export const runtime = 'nodejs';
@@ -34,6 +39,8 @@ interface ArticleMutationBody {
   show_release_specs?: boolean;
   show_image_credit?: boolean;
   image_credit?: string | null;
+  placement?: string | null;
+  sort_order?: number | string | null;
   featured?: boolean;
 }
 
@@ -177,6 +184,8 @@ function buildArticlePayloads(body: ArticleMutationBody) {
       typeof body.image_credit === 'string' && body.image_credit.trim()
         ? body.image_credit.trim()
         : null,
+    placement: normalizeArticlePlacement(body.placement),
+    sort_order: normalizeSortOrder(body.sort_order),
   };
 
   return {

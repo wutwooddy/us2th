@@ -27,7 +27,7 @@ export default function MagazineSection({ initialArticles }: MagazineSectionProp
           .from('articles')
           .select('*')
           .order('created_at', { ascending: false })
-          .limit(11);
+          .limit(20);
 
         if (error) throw error;
         if (data && data.length > 0) {
@@ -77,9 +77,9 @@ export default function MagazineSection({ initialArticles }: MagazineSectionProp
           </Link>
         </div>
 
-        {/* Hero Overlay + Compact LATEST List + Mixed Grid */}
+        {/* Hero Carousel + Compact LATEST + Full-Width Dark Band + Asymmetric Magazine Grid */}
         <EditorialNewsFeed
-          articles={articles.slice(0, 11)}
+          articles={articles.slice(0, 17)}
           showViewAllInLatest
           moreHeading="ข่าวสนีกเกอร์และสตรีทแวร์ที่น่าสนใจ"
         />

@@ -81,3 +81,78 @@ export function toBasicSlug(input: string, maxLength = 48): string {
     .slice(0, maxLength)
     .replace(/-$/g, '');
 }
+
+export const ARTICLE_PLACEMENTS = [
+  'hero_slide',
+  'dark_band',
+  'latest',
+  'standard',
+] as const;
+
+export type ArticlePlacement = (typeof ARTICLE_PLACEMENTS)[number];
+
+export const ARTICLE_PLACEMENT_OPTIONS: Array<{
+  value: ArticlePlacement;
+  label: string;
+  shortLabel: string;
+}> = [
+  {
+    value: 'standard',
+    label: 'standard — ฟีดข่าวทั่วไป (ค่าเริ่มต้น)',
+    shortLabel: 'STANDARD',
+  },
+  {
+    value: 'hero_slide',
+    label: 'hero_slide — ไฮไลต์บนสุด (สไลด์สูงสุด 3 เรื่อง)',
+    shortLabel: 'HERO SLIDE',
+  },
+  {
+    value: 'latest',
+    label: 'latest — รายการข่าวล่าสุดด้านขวา (Compact List)',
+    shortLabel: 'LATEST',
+  },
+  {
+    value: 'dark_band',
+    label: 'dark_band — โซนพื้นสีดำเต็มความกว้าง (4 คอลัมน์)',
+    shortLabel: 'DARK BAND',
+  },
+];
+
+export function normalizeArticlePlacement(placement?: string | null): ArticlePlacement {
+  const cleaned = (placement || '').trim().toLowerCase();
+  if (cleaned === 'hero_slide' || cleaned === 'dark_band' || cleaned === 'latest') {
+    return cleaned;
+  }
+  return 'standard';
+}
+
+export function normalizeSortOrder(value: unknown): number {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.floor(num);
+}
+
+/**
+ * Sorts articles by explicit positive sort_order ascending (1, 2, 3...),
+ * followed by default/unranked items (0) ordered by newest created_at descending.
+ */
+export function sortArticlesByPlacementOrder<
+  T extends { sort_order?: number | null; created_at?: string | null }
+>(items: T[]): T[] {
+  return [...items].sort((a, b) => {
+    const orderA = normalizeSortOrder(a.sort_order);
+    const orderB = normalizeSortOrder(b.sort_order);
+    const hasExplicitA = orderA > 0;
+    const hasExplicitB = orderB > 0;
+
+    if (hasExplicitA && hasExplicitB && orderA !== orderB) {
+      return orderA - orderB;
+    }
+    if (hasExplicitA && !hasExplicitB) return -1;
+    if (!hasExplicitA && hasExplicitB) return 1;
+
+    const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
+    const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
+    return timeB - timeA;
+  });
+}

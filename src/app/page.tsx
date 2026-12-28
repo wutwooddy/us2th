@@ -37,7 +37,7 @@ export default async function Home() {
         .from('articles')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(20),
+        .limit(30),
       supabase
         .from('reviews')
         .select('*')
@@ -63,7 +63,7 @@ export default async function Home() {
     if (!articlesRes.error && articlesRes.data && articlesRes.data.length > 0) {
       initialArticles = (articlesRes.data as Article[])
         .filter((article) => isArticlePublished(article))
-        .slice(0, 11);
+        .slice(0, 17);
     }
 
     // Gracefully fallback if landing.reviews / landing.deliveries tables are empty or not yet created
