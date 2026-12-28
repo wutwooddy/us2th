@@ -17,10 +17,14 @@ import {
 import SafeImage from '@/components/SafeImage';
 import { compressImageToWebP, formatFileSize } from '@/lib/imageCompressor';
 
+export type InlineImageLayout = 'full' | 'left' | 'right';
+
 interface MultiImageUploaderProps {
   label: string;
   values: string[];
   onChange: (urls: string[]) => void;
+  /** Optional 1-click insert callback to drop ![image|full/left/right](url) into article content */
+  onInsertImage?: (url: string, layout: InlineImageLayout) => void;
   folder?: 'articles' | 'deals' | 'inline' | 'reviews' | 'deliveries';
   adminPassword: string;
   helperText?: string;
@@ -30,6 +34,7 @@ export default function MultiImageUploader({
   label,
   values,
   onChange,
+  onInsertImage,
   folder = 'articles',
   adminPassword,
   helperText,
@@ -394,6 +399,34 @@ export default function MultiImageUploader({
                     </span>
                   )}
                 </div>
+
+                {/* 1-Click Insert into Article Content (Full / Left / Right) */}
+                {onInsertImage && (
+                  <div className="px-2 pb-2 pt-1.5 bg-white border-t border-slate-100 space-y-1">
+                    <span className="block text-[10px] font-bold text-slate-500 font-heading">
+                      + แทรกลงเนื้อหา:
+                    </span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { layout: 'full', label: 'เต็ม' },
+                          { layout: 'left', label: 'ซ้าย' },
+                          { layout: 'right', label: 'ขวา' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.layout}
+                          type="button"
+                          onClick={() => onInsertImage(url, opt.layout)}
+                          title={`แทรกรูปนี้แบบ${opt.label}ลงตำแหน่งเคอร์เซอร์ในเนื้อหา`}
+                          className="min-h-[30px] px-1 rounded-lg bg-slate-100 hover:bg-emerald-600 text-slate-700 hover:text-white border border-slate-200 hover:border-emerald-600 text-[10px] font-bold transition-colors cursor-pointer font-heading"
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}

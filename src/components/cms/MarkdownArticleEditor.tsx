@@ -1,23 +1,29 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import {
   Heading2,
   Heading3,
   Bold,
   List,
   Link2,
-  ImagePlus,
   UploadCloud,
   Eye,
   PenLine,
   Loader2,
   Clock,
+  Quote,
+  StickyNote,
+  ShoppingBag,
 } from 'lucide-react';
 import { renderMarkdownBlocks } from '@/lib/markdownRenderer';
 import { normalizeCategoryTag } from '@/lib/articleUtils';
 import { compressImageToWebP } from '@/lib/imageCompressor';
 import SafeImage from '@/components/SafeImage';
+
+export interface MarkdownArticleEditorHandle {
+  insertBlockAtCursor: (blockText: string) => void;
+}
 
 interface MarkdownArticleEditorProps {
   title: string;
@@ -30,21 +36,68 @@ interface MarkdownArticleEditorProps {
   adminPassword: string;
 }
 
-export default function MarkdownArticleEditor({
-  title,
-  excerpt,
-  category,
-  readTime,
-  coverImgUrl,
-  value,
-  onChange,
-  adminPassword,
-}: MarkdownArticleEditorProps) {
+type ToolbarActionId = 'h2' | 'h3' | 'quote' | 'note' | 'cta' | 'bold' | 'list' | 'link';
+
+const TOOLBAR_ITEMS: Array<{
+  id: ToolbarActionId;
+  label: string;
+  title: string;
+  accent?: 'emerald' | 'amber' | 'dark';
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'h2', label: 'H2', title: 'หัวข้อย่อย H2 (## หัวข้อ)', icon: Heading2 },
+  { id: 'quote', label: 'Quote', title: 'คำคม / Pull Quote (> ข้อความเด่น)', icon: Quote },
+  {
+    id: 'note',
+    label: 'Note',
+    title: 'กล่องโน้ต / สเปกสไตล์กระดาษโน้ต (:::note)',
+    accent: 'amber',
+    icon: StickyNote,
+  },
+  {
+    id: 'cta',
+    label: 'CTA ขายของ',
+    title: 'กล่องชวนทัก ฝากกด / เช็คราคาคู่นี้ (:::cta)',
+    accent: 'dark',
+    icon: ShoppingBag,
+  },
+  { id: 'h3', label: 'H3', title: 'หัวข้อย่อยรอง H3', icon: Heading3 },
+  { id: 'bold', label: 'ตัวหนา', title: 'ทำตัวหนา', icon: Bold },
+  { id: 'list', label: 'ลิสต์', title: 'สร้างรายการ Bullet', icon: List },
+  { id: 'link', label: 'ลิงก์', title: 'แทรกลิงก์', icon: Link2 },
+];
+
+const MarkdownArticleEditor = forwardRef<
+  MarkdownArticleEditorHandle,
+  MarkdownArticleEditorProps
+>(function MarkdownArticleEditor(
+  {
+    title,
+    excerpt,
+    category,
+    readTime,
+    coverImgUrl,
+    value,
+    onChange,
+    adminPassword,
+  },
+  ref
+) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inlineFileRef = useRef<HTMLInputElement>(null);
+  const lastSelectionRef = useRef<{ start: number; end: number } | null>(null);
   const [mobileMode, setMobileMode] = useState<'write' | 'preview'>('write');
   const [uploadingInline, setUploadingInline] = useState(false);
   const [inlineError, setInlineError] = useState('');
+
+  const syncSelection = () => {
+    const el = textareaRef.current;
+    if (!el) return;
+    lastSelectionRef.current = {
+      start: el.selectionStart ?? value.length,
+      end: el.selectionEnd ?? value.length,
+    };
+  };
 
   const insertSnippet = (
     prefix: string,
@@ -53,16 +106,22 @@ export default function MarkdownArticleEditor({
     blockLevel = false
   ) => {
     const el = textareaRef.current;
-    if (!el) {
-      onChange(`${value}${blockLevel && value ? '\n\n' : ''}${prefix}${placeholder}${suffix}`);
-      return;
-    }
+    const savedSel = lastSelectionRef.current;
+    const start =
+      el && document.activeElement === el
+        ? (el.selectionStart ?? value.length)
+        : (savedSel?.start ?? value.length);
+    const end =
+      el && document.activeElement === el
+        ? (el.selectionEnd ?? value.length)
+        : (savedSel?.end ?? value.length);
 
-    const start = el.selectionStart ?? value.length;
-    const end = el.selectionEnd ?? value.length;
-    const selected = value.slice(start, end) || placeholder;
-    const before = value.slice(0, start);
-    const after = value.slice(end);
+    const safeStart = Math.max(0, Math.min(start, value.length));
+    const safeEnd = Math.max(safeStart, Math.min(end, value.length));
+
+    const selected = value.slice(safeStart, safeEnd) || placeholder;
+    const before = value.slice(0, safeStart);
+    const after = value.slice(safeEnd);
 
     const needsLeadingBreak =
       blockLevel && before.length > 0 && !before.endsWith('\n\n')
@@ -83,10 +142,94 @@ export default function MarkdownArticleEditor({
 
     const cursorStart = before.length + needsLeadingBreak.length + prefix.length;
     const cursorEnd = cursorStart + selected.length;
+    lastSelectionRef.current = { start: cursorEnd, end: cursorEnd };
+
     requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(cursorStart, cursorEnd);
+      if (el) {
+        el.focus();
+        el.setSelectionRange(cursorStart, cursorEnd);
+      }
     });
+  };
+
+  useImperativeHandle(ref, () => ({
+    insertBlockAtCursor: (blockText: string) => {
+      setMobileMode('write');
+      const el = textareaRef.current;
+      const savedSel = lastSelectionRef.current;
+      const pos =
+        el && document.activeElement === el
+          ? (el.selectionStart ?? value.length)
+          : (savedSel?.end ?? value.length);
+      const safePos = Math.max(0, Math.min(pos, value.length));
+      const before = value.slice(0, safePos);
+      const after = value.slice(safePos);
+
+      const leading =
+        before.length > 0 && !before.endsWith('\n\n')
+          ? before.endsWith('\n')
+            ? '\n'
+            : '\n\n'
+          : '';
+      const trailing =
+        after.length > 0 && !after.startsWith('\n\n')
+          ? after.startsWith('\n')
+            ? '\n'
+            : '\n\n'
+          : '\n\n';
+
+      const nextText = `${before}${leading}${blockText}${trailing}${after}`;
+      onChange(nextText);
+
+      const nextCursor = before.length + leading.length + blockText.length + trailing.length;
+      lastSelectionRef.current = { start: nextCursor, end: nextCursor };
+
+      requestAnimationFrame(() => {
+        if (el) {
+          el.focus();
+          el.setSelectionRange(nextCursor, nextCursor);
+        }
+      });
+    },
+  }));
+
+  const handleToolbarClick = (actionId: ToolbarActionId) => {
+    switch (actionId) {
+      case 'h2':
+        insertSnippet('## ', '', 'หัวข้อย่อยหลัก', true);
+        break;
+      case 'h3':
+        insertSnippet('### ', '', 'หัวข้อย่อยรอง', true);
+        break;
+      case 'quote':
+        insertSnippet('> ', '', 'ประโยคเด่นหรือคำคมจากรุ่นนี้', true);
+        break;
+      case 'note':
+        insertSnippet(
+          ':::note ข้อมูลรุ่น / สเปก\n',
+          '\n:::',
+          '- วันวางจำหน่าย: ...\n- ไซส์ที่เปิดรับ: US 7 - 15\n- ราคาเหมาจ่าย: ทักเช็คกับแอดมิน',
+          true
+        );
+        break;
+      case 'cta':
+        insertSnippet(
+          ':::cta ฝากกด / เช็คราคาคู่นี้\n',
+          '\n:::',
+          'สนใจคู่นี้หรือหาไซส์ใหญ่ไม่เจอ? ส่งชื่อรุ่นให้ US2TH ช่วยเช็คราคาเหมาจ่ายจบหน้าบ้านได้ฟรี',
+          true
+        );
+        break;
+      case 'bold':
+        insertSnippet('**', '**', 'ข้อความเน้น');
+        break;
+      case 'list':
+        insertSnippet('- ', '', 'รายการจุดเด่น', true);
+        break;
+      case 'link':
+        insertSnippet('[', '](https://www.us2th.com)', 'คลิกดูรายละเอียด');
+        break;
+    }
   };
 
   const handleInlineImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,7 +263,7 @@ export default function MarkdownArticleEditor({
         throw new Error(data.error || 'อัปโหลดรูปแทรกไม่สำเร็จ');
       }
 
-      insertSnippet('![คำอธิบายรูป](', ')', data.url, true);
+      insertSnippet('![image|full](', ')', data.url, true);
     } catch (err) {
       setInlineError(err instanceof Error ? err.message : 'อัปโหลดรูปแทรกไม่สำเร็จ');
     } finally {
@@ -131,50 +274,11 @@ export default function MarkdownArticleEditor({
     }
   };
 
-  const toolbarButtons = [
-    {
-      label: 'H2',
-      title: 'หัวข้อย่อย H2',
-      icon: Heading2,
-      onClick: () => insertSnippet('## ', '', 'หัวข้อย่อยหลัก', true),
-    },
-    {
-      label: 'H3',
-      title: 'หัวข้อย่อย H3',
-      icon: Heading3,
-      onClick: () => insertSnippet('### ', '', 'หัวข้อย่อยรอง', true),
-    },
-    {
-      label: 'ตัวหนา',
-      title: 'ทำตัวหนา',
-      icon: Bold,
-      onClick: () => insertSnippet('**', '**', 'ข้อความเน้น'),
-    },
-    {
-      label: 'ลิสต์',
-      title: 'สร้างรายการ Bullet',
-      icon: List,
-      onClick: () => insertSnippet('- ', '', 'รายการจุดเด่น', true),
-    },
-    {
-      label: 'ลิงก์',
-      title: 'แทรกลิงก์',
-      icon: Link2,
-      onClick: () => insertSnippet('[', '](https://www.us2th.com)', 'คลิกดูรายละเอียด'),
-    },
-    {
-      label: 'รูปแทรก',
-      title: 'แทรกโค้ดรูปภาพด้วย URL',
-      icon: ImagePlus,
-      onClick: () => insertSnippet('![คำอธิบายรูป](', ')', 'https://example.com/image.jpg', true),
-    },
-  ];
-
   return (
     <div className="space-y-3 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider font-heading">
-          เนื้อหาบทความฉบับเต็ม (Markdown + Live Preview)
+          เนื้อหาบทความฉบับเต็ม (Magazine Markdown + Live Preview)
         </label>
 
         {/* Mobile Switcher (< lg) */}
@@ -206,17 +310,24 @@ export default function MarkdownArticleEditor({
         </div>
       </div>
 
-      {/* Markdown Toolbar */}
+      {/* 1-Click Magazine Formatting Toolbar */}
       <div className="flex flex-wrap items-center gap-1.5 p-2 bg-slate-50 border border-slate-200 rounded-2xl">
-        {toolbarButtons.map((btn) => {
+        {TOOLBAR_ITEMS.map((btn) => {
           const Icon = btn.icon;
+          const colorClasses =
+            btn.accent === 'amber'
+              ? 'bg-[#FFFDF5] hover:bg-amber-500 text-amber-900 hover:text-white border-[#E5DAB5] hover:border-amber-500'
+              : btn.accent === 'dark'
+              ? 'bg-zinc-900 hover:bg-emerald-600 text-white border-zinc-900 hover:border-emerald-600'
+              : 'bg-white hover:bg-slate-900 text-slate-700 hover:text-white border-slate-200 hover:border-slate-900';
+
           return (
             <button
-              key={btn.label}
+              key={btn.id}
               type="button"
-              onClick={btn.onClick}
+              onClick={() => handleToolbarClick(btn.id)}
               title={btn.title}
-              className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-200 hover:border-slate-900 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading"
+              className={`min-h-[42px] px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading ${colorClasses}`}
             >
               <Icon className="w-3.5 h-3.5" />
               <span>{btn.label}</span>
@@ -235,8 +346,8 @@ export default function MarkdownArticleEditor({
           type="button"
           disabled={uploadingInline}
           onClick={() => inlineFileRef.current?.click()}
-          title="อัปโหลดรูปภาพแล้วแทรกลงในเนื้อหาอัตโนมัติ"
-          className="min-h-[44px] px-3 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading"
+          title="อัปโหลดรูปภาพขึ้น R2 แล้วแทรกลงในเนื้อหาอัตโนมัติ"
+          className="min-h-[42px] px-3 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading"
         >
           {uploadingInline ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -270,15 +381,22 @@ export default function MarkdownArticleEditor({
             rows={16}
             required
             placeholder={
-              '## จุดเด่นของรุ่นนี้\n\nพิมพ์เนื้อหาบทความภาษาไทยที่นี่... ใช้ **ตัวหนา**, ลิสต์ (- รายการ), ลิงก์ [US2TH](https://www.us2th.com) หรือแทรกรูปได้ทันที'
+              'ย่อหน้าแรกจะแสดงใหญ่ขึ้นแบบ Lead นิตยสารอัตโนมัติ...\n\nกดปุ่ม "เต็ม / ซ้าย / ขวา" ใต้รูปด้านบนเพื่อแทรกรูปได้ทันที หรือใช้แถบปุ่มลัด Quote, Note, H2, CTA ขายของ ด้านบน'
             }
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              onChange(e.target.value);
+              syncSelection();
+            }}
+            onSelect={syncSelection}
+            onKeyUp={syncSelection}
+            onClick={syncSelection}
+            onBlur={syncSelection}
             className="w-full flex-1 min-h-[380px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-2xl p-4 text-sm sm:text-[15px] leading-relaxed text-slate-800 outline-none transition-all placeholder:text-slate-400 font-sans resize-y"
           />
         </div>
 
-        {/* Right: Live Preview matching /journal/[slug] */}
+        {/* Right: Live Preview matching /journal/[slug] 100% */}
         <div
           className={`flex flex-col min-w-0 ${
             mobileMode === 'write' ? 'hidden lg:flex' : 'flex'
@@ -286,9 +404,9 @@ export default function MarkdownArticleEditor({
         >
           <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5 font-heading">
             <Eye className="w-3.5 h-3.5" />
-            <span>Live Preview (ตัวอย่างหน้าบทความจริง)</span>
+            <span>Live Preview (ตรงกับหน้าบทความจริง 100%)</span>
           </div>
-          <div className="flex-1 min-h-[380px] max-h-[620px] overflow-y-auto bg-[#FBFBFA] border border-[#E5E5E0] rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex-1 min-h-[380px] max-h-[680px] overflow-y-auto bg-[#FBFBFA] border border-[#E5E5E0] rounded-2xl p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="bg-[#111111] text-white px-2.5 py-1 rounded text-[10px] font-mono font-semibold uppercase tracking-widest">
                 {normalizeCategoryTag(category)}
@@ -319,12 +437,12 @@ export default function MarkdownArticleEditor({
               </div>
             )}
 
-            <div className="space-y-4 pt-1">
+            <div className="flow-root space-y-4 pt-1">
               {value.trim() ? (
                 renderMarkdownBlocks(value)
               ) : (
                 <p className="text-sm text-slate-400 italic">
-                  เริ่มพิมพ์เนื้อหา Markdown ด้านซ้าย เพื่อดูตัวอย่างการจัดหน้าแบบเรียลไทม์...
+                  เริ่มพิมพ์เนื้อหาหรือกดปุ่มลัดด้านบน เพื่อดูตัวอย่างการจัดหน้าแบบนิตยสารเรียลไทม์...
                 </p>
               )}
             </div>
@@ -333,4 +451,6 @@ export default function MarkdownArticleEditor({
       </div>
     </div>
   );
-}
+});
+
+export default MarkdownArticleEditor;

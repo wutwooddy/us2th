@@ -249,8 +249,8 @@ export default async function ArticlePage({ params }: PageProps) {
             </div>
           )}
 
-          {/* Content Body */}
-          <div className="space-y-5">
+          {/* Content Body (flow-root ensures floated left/right images clear cleanly) */}
+          <div className="flow-root space-y-5">
             {renderMarkdownBlocks(article.content || '')}
           </div>
 

@@ -27,8 +27,10 @@ import type { NormalizedInquiry } from '@/app/api/cms/inquiries/route';
 import type { ReviewRecord } from '@/app/api/cms/reviews/route';
 import type { DeliveryRecord } from '@/app/api/cms/deliveries/route';
 import ImageUploader from '@/components/cms/ImageUploader';
-import MultiImageUploader from '@/components/cms/MultiImageUploader';
-import MarkdownArticleEditor from '@/components/cms/MarkdownArticleEditor';
+import MultiImageUploader, { type InlineImageLayout } from '@/components/cms/MultiImageUploader';
+import MarkdownArticleEditor, {
+  type MarkdownArticleEditorHandle,
+} from '@/components/cms/MarkdownArticleEditor';
 import InquiriesTab from '@/components/cms/InquiriesTab';
 import ReviewsTab from '@/components/cms/ReviewsTab';
 import SafeImage from '@/components/SafeImage';
@@ -279,6 +281,7 @@ export default function Us2thCmsPage() {
 
   const dealFormRef = useRef<HTMLFormElement>(null);
   const articleFormRef = useRef<HTMLFormElement>(null);
+  const markdownEditorRef = useRef<MarkdownArticleEditorHandle>(null);
 
   const activeAdminPassword = storedAdminKey || password;
 
@@ -443,6 +446,21 @@ export default function Us2thCmsPage() {
     );
     setArtGalleryImages(cleaned);
     setArtImgUrl(cleaned[0] || '');
+  };
+
+  const handleInsertGalleryImage = (url: string, layout: InlineImageLayout) => {
+    const snippet = `![image|${layout}](${url})`;
+    if (markdownEditorRef.current) {
+      markdownEditorRef.current.insertBlockAtCursor(snippet);
+    } else {
+      setArtContent((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${snippet}\n\n` : `${snippet}\n\n`));
+    }
+    const labelMap: Record<InlineImageLayout, string> = {
+      full: 'เต็มความกว้าง',
+      left: 'ลอยชิดซ้าย',
+      right: 'ลอยชิดขวา',
+    };
+    showToast(`แทรกรูปแบบ${labelMap[layout]}ลงในเนื้อหาแล้ว!`);
   };
 
   const handleConvertFacebookPost = () => {
@@ -2129,15 +2147,16 @@ export default function Us2thCmsPage() {
                     </p>
                   </div>
 
-                  {/* Multi-Image Uploader (Cover + Gallery -> Cloudflare R2) */}
+                  {/* Multi-Image Uploader (Cover + Gallery -> Cloudflare R2 + 1-click insert into content) */}
                   <div className="md:col-span-12">
                     <MultiImageUploader
                       label="รูปปกและแกลเลอรีบทความ (Cover & Gallery Images)"
                       values={artGalleryImages}
                       onChange={handleGalleryImagesChange}
+                      onInsertImage={handleInsertGalleryImage}
                       folder="articles"
                       adminPassword={activeAdminPassword}
-                      helperText="รองรับอัปโหลดหลายรูปพร้อมกัน รูปแรกจะเป็นภาพปกอัตโนมัติ และหน้าบทความจะจัดแกลเลอรีสไตล์ Facebook + Lightbox ให้ทันที"
+                      helperText="รองรับอัปโหลดหลายรูปพร้อมกัน รูปแรกจะเป็นภาพปกอัตโนมัติ และกดปุ่ม 'เต็ม / ซ้าย / ขวา' ใต้แต่ละรูปเพื่อแทรกลงเนื้อหาได้ทันที"
                     />
                   </div>
 
@@ -2334,8 +2353,9 @@ export default function Us2thCmsPage() {
                   </div>
                 </div>
 
-                {/* Wide Split Markdown Editor + Live Preview */}
+                {/* Wide Split Magazine Markdown Editor + Live Preview */}
                 <MarkdownArticleEditor
+                  ref={markdownEditorRef}
                   title={artTitle}
                   excerpt={artExcerpt}
                   category={artCategory}
