@@ -32,17 +32,6 @@ interface EditorialNewsFeedProps {
 
 const HERO_AUTOPLAY_MS = 5000;
 
-function CoverWatermark() {
-  return (
-    <span
-      aria-hidden="true"
-      className="absolute bottom-2 right-2.5 z-[5] opacity-35 pointer-events-none select-none font-mono font-bold text-[10px] tracking-[0.14em] uppercase text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
-    >
-      us2th
-    </span>
-  );
-}
-
 function getHeroBadgeLabel(article: Article): string {
   const cat = normalizeCategoryTag(article.category);
   if (cat === 'DROP') return 'HOT DROP';
@@ -58,10 +47,6 @@ export default function EditorialNewsFeed({
   const [rawSlideIndex, setRawSlideIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
-
-  const preventContextMenu = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-  }, []);
 
   // Allocate articles cleanly across the 3 zones without duplicates, respecting placement & sort_order
   const { heroSlides, latestArticles, darkBandArticles, magazineArticles } = useMemo(() => {
@@ -252,8 +237,6 @@ export default function EditorialNewsFeed({
                 alt={currentHero.title}
                 fetchPriority={heroPriority && activeSlide === 0 ? 'high' : undefined}
                 loading={heroPriority && activeSlide === 0 ? undefined : 'eager'}
-                draggable={false}
-                onContextMenu={preventContextMenu}
                 className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
               />
 
@@ -262,8 +245,6 @@ export default function EditorialNewsFeed({
                 aria-hidden="true"
                 className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/45 to-black/10"
               />
-
-              <CoverWatermark />
 
               {/* Top-Left Category & Highlight Badge */}
               <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-1.5 z-10 pr-24">
@@ -406,8 +387,6 @@ export default function EditorialNewsFeed({
                         src={article.img_url}
                         alt={article.title}
                         loading="lazy"
-                        draggable={false}
-                        onContextMenu={preventContextMenu}
                         className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                       />
                     </div>
@@ -497,15 +476,12 @@ export default function EditorialNewsFeed({
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          draggable={false}
-                          onContextMenu={preventContextMenu}
                           className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                         />
                         <div
                           aria-hidden="true"
                           className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"
                         />
-                        <CoverWatermark />
                         <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-black/75 backdrop-blur-xs border border-white/10 text-emerald-400 text-[10px] font-mono font-bold uppercase tracking-wider">
                           {category}
                         </span>
@@ -573,11 +549,8 @@ export default function EditorialNewsFeed({
                     src={asymLeadFeature.img_url}
                     alt={asymLeadFeature.title}
                     loading="lazy"
-                    draggable={false}
-                    onContextMenu={preventContextMenu}
                     className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                   />
-                  <CoverWatermark />
                   <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-[#111111] text-white text-[10px] font-mono font-bold uppercase tracking-wider">
                     {normalizeCategoryTag(asymLeadFeature.category)}
                   </span>
@@ -631,11 +604,8 @@ export default function EditorialNewsFeed({
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          draggable={false}
-                          onContextMenu={preventContextMenu}
                           className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                         />
-                        <CoverWatermark />
                       </div>
 
                       <div className="min-w-0 flex-1 flex flex-col justify-between h-full gap-2">
@@ -687,8 +657,6 @@ export default function EditorialNewsFeed({
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          draggable={false}
-                          onContextMenu={preventContextMenu}
                           className="w-full h-full object-cover"
                         />
                       </div>
@@ -713,11 +681,8 @@ export default function EditorialNewsFeed({
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          draggable={false}
-                          onContextMenu={preventContextMenu}
                           className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                         />
-                        <CoverWatermark />
                       </div>
 
                       <div className="p-3.5 sm:p-4 flex flex-col justify-between flex-1 gap-2.5 min-w-0">
