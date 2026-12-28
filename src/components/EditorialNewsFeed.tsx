@@ -40,6 +40,19 @@ interface EditorialNewsFeedProps {
 
 const HERO_AUTOPLAY_MS = 5000;
 
+function HoverTintOverlay({ variant = 'emerald' }: { variant?: 'emerald' | 'dark' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-300 ${
+        variant === 'dark'
+          ? 'bg-emerald-500/30 mix-blend-multiply'
+          : 'bg-emerald-600/35 mix-blend-multiply'
+      }`}
+    />
+  );
+}
+
 function getHeroBadgeLabel(article: Article): string {
   const cat = normalizeCategoryTag(article.category);
   if (cat === 'DROP') return 'HOT DROP';
@@ -60,11 +73,12 @@ export default function EditorialNewsFeed({
   const touchStartXRef = useRef<number | null>(null);
 
   // Allocate articles cleanly across the 3 zones without duplicates, respecting placement & sort_order
-  const { heroSlides, latestArticles, darkBandArticles, magazineArticles } = useMemo(() => {
+  const { heroSlides, latestArticles, circleHighlights, darkBandArticles, magazineArticles } = useMemo(() => {
     if (!articles || articles.length === 0) {
       return {
         heroSlides: [] as Article[],
         latestArticles: [] as Article[],
+        circleHighlights: [] as Article[],
         darkBandArticles: [] as Article[],
         magazineArticles: [] as Article[],
       };
@@ -149,9 +163,28 @@ export default function EditorialNewsFeed({
       articles.filter((a) => !usedIds.has(a.id))
     );
 
+    // 6. VOGUE-STYLE CIRCLE HIGHLIGHTS (4–5 curated quick-jump stories: HOT DROP / dark_band / featured / newest)
+    const circleSeen = new Set<number>();
+    const circles: Article[] = [];
+    const circlePriorityPool = [
+      ...sortArticlesByPlacementOrder(
+        articles.filter((a) => normalizeCategoryTag(a.category) === 'DROP')
+      ),
+      ...byPlacement.dark_band,
+      ...sortArticlesByPlacementOrder(articles.filter((a) => a.featured)),
+      ...sortArticlesByPlacementOrder(articles),
+    ];
+    for (const item of circlePriorityPool) {
+      if (circles.length >= 5) break;
+      if (circleSeen.has(item.id)) continue;
+      circleSeen.add(item.id);
+      circles.push(item);
+    }
+
     return {
       heroSlides: hero,
       latestArticles: latest,
+      circleHighlights: circles,
       darkBandArticles: darkBand,
       magazineArticles: magazine,
     };
@@ -252,8 +285,11 @@ export default function EditorialNewsFeed({
                 alt={currentHero.title}
                 fetchPriority={heroPriority && activeSlide === 0 ? 'high' : undefined}
                 loading={heroPriority && activeSlide === 0 ? undefined : 'eager'}
-                className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 group-active:scale-105"
               />
+
+              {/* Hover / Active Editorial Color Tint */}
+              <HoverTintOverlay variant="emerald" />
 
               {/* Dark Bottom Gradient Overlay */}
               <div
@@ -396,13 +432,14 @@ export default function EditorialNewsFeed({
                   href={`/journal/${sideLeadStory.slug}`}
                   className="group flex items-center gap-3 pb-2 border-b border-[#EDEDE8] transition-colors min-w-0 text-left"
                 >
-                  <div className="w-[100px] h-[68px] rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                  <div className="relative w-[100px] h-[68px] rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
                     <SafeImage
                       src={sideLeadStory.img_url}
                       alt={sideLeadStory.title}
                       loading="lazy"
-                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                      className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
                     />
+                    <HoverTintOverlay variant="emerald" />
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-1">
@@ -434,13 +471,14 @@ export default function EditorialNewsFeed({
                       href={`/journal/${article.slug}`}
                       className="group flex flex-col gap-1.5 min-w-0 text-left"
                     >
-                      <div className="aspect-[16/10] lg:aspect-auto lg:h-[92px] w-full rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0]">
+                      <div className="relative aspect-[16/10] lg:aspect-auto lg:h-[92px] w-full rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0]">
                         <SafeImage
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
                         />
+                        <HoverTintOverlay variant="emerald" />
                       </div>
 
                       <div className="space-y-0.5 min-w-0">
@@ -481,6 +519,67 @@ export default function EditorialNewsFeed({
           </aside>
         )}
       </div>
+
+      {/* ================================================================= */}
+      {/* CIRCLE HIGHLIGHT ROW (VOGUE SHOPPING HIGHLIGHT / IG STORIES FEEL) */}
+      {/* ================================================================= */}
+      {circleHighlights.length >= 3 && (
+        <section aria-label="ไฮไลต์เด่นทรงวงกลม" className="space-y-4">
+          <div className="flex items-center justify-between gap-3 border-b border-[#E5E5E0] pb-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#059669]">
+                HIGHLIGHT PICKS
+              </span>
+              <span className="text-[#CCCCCC]" aria-hidden="true">
+                /
+              </span>
+              <h3 className="text-sm sm:text-base font-bold text-[#111111] font-heading truncate">
+                รุ่นฮิตและข่าวเด่นน่าสนใจ
+              </h3>
+            </div>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#777777] shrink-0">
+              QUICK BROWSE
+            </span>
+          </div>
+
+          <div
+            className={`flex overflow-x-auto snap-x snap-mandatory gap-4 py-1.5 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid ${
+              circleHighlights.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-3 lg:grid-cols-5'
+            } sm:gap-5`}
+          >
+            {circleHighlights.map((item) => {
+              const badge = getHeroBadgeLabel(item);
+              return (
+                <Link
+                  key={`circle-${item.id}`}
+                  href={`/journal/${item.slug}`}
+                  className="group snap-start shrink-0 w-[118px] sm:w-auto flex flex-col items-center text-center gap-2.5 min-w-0"
+                >
+                  {/* Circular Editorial Frame with Ring + Color Tint on Hover/Active */}
+                  <div className="relative w-[104px] h-[104px] sm:w-[122px] sm:h-[122px] lg:w-[136px] lg:h-[136px] aspect-square rounded-full overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] ring-0 ring-offset-2 ring-offset-[#FBFBFA] group-hover:ring-2 group-hover:ring-emerald-500 group-active:ring-2 group-active:ring-emerald-500 transition-all duration-300 shadow-2xs">
+                    <SafeImage
+                      src={item.img_url}
+                      alt={item.title}
+                      loading="lazy"
+                      className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                    />
+                    <HoverTintOverlay variant="emerald" />
+                  </div>
+
+                  <div className="space-y-0.5 w-full px-0.5">
+                    <span className="block text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-widest text-[#059669] truncate">
+                      {badge}
+                    </span>
+                    <h4 className="text-xs sm:text-[13px] font-bold text-[#111111] group-hover:text-[#059669] group-active:text-[#059669] transition-colors leading-[1.35] line-clamp-2 font-heading break-words">
+                      {item.title}
+                    </h4>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* ================================================================= */}
       {/* ZONE 2: FULL-WIDTH DARK EDITORIAL BAND (bg-zinc-950, 4 COLUMNS)   */}
@@ -529,8 +628,9 @@ export default function EditorialNewsFeed({
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
                         />
+                        <HoverTintOverlay variant="dark" />
                         <div
                           aria-hidden="true"
                           className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"
@@ -602,9 +702,10 @@ export default function EditorialNewsFeed({
                     src={asymLeadFeature.img_url}
                     alt={asymLeadFeature.title}
                     loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                    className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
                   />
-                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-[#111111] text-white text-[10px] font-mono font-bold uppercase tracking-wider">
+                  <HoverTintOverlay variant="emerald" />
+                  <span className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-md bg-[#111111] text-white text-[10px] font-mono font-bold uppercase tracking-wider">
                     {normalizeCategoryTag(asymLeadFeature.category)}
                   </span>
                 </div>
@@ -657,8 +758,9 @@ export default function EditorialNewsFeed({
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
                         />
+                        <HoverTintOverlay variant="emerald" />
                       </div>
 
                       <div className="min-w-0 flex-1 flex flex-col justify-between h-full gap-2">
@@ -705,13 +807,14 @@ export default function EditorialNewsFeed({
                   >
                     {/* Mobile (< sm): Compact Horizontal Row */}
                     <div className="flex sm:hidden items-center gap-3 min-w-0">
-                      <div className="w-[88px] h-[66px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                      <div className="relative w-[88px] h-[66px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
                         <SafeImage
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-active:scale-105"
                         />
+                        <HoverTintOverlay variant="emerald" />
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-1.5 text-[10px]">
@@ -734,8 +837,9 @@ export default function EditorialNewsFeed({
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
                         />
+                        <HoverTintOverlay variant="emerald" />
                       </div>
 
                       <div className="p-3.5 sm:p-4 flex flex-col justify-between flex-1 gap-2.5 min-w-0">

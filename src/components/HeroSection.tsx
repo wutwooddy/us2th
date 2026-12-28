@@ -245,7 +245,13 @@ export default function HeroSection({
                   src={featuredStory.img_url}
                   alt={featuredStory.title}
                   fetchPriority="high"
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700 ease-out"
+                  className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                />
+
+                {/* Hover / Active Editorial Color Tint */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-emerald-600/35 mix-blend-multiply opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-300"
                 />
 
                 {/* Dark Bottom Gradient Overlay for High-Contrast White Typography */}
@@ -441,12 +447,16 @@ export default function HeroSection({
                         href={`/journal/${story.slug}`}
                         className="group flex items-center gap-3 py-2 first:pt-2 last:pb-1 transition-colors min-w-0 text-left"
                       >
-                        <div className="w-[76px] h-[56px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                        <div className="relative w-[76px] h-[56px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
                           <SafeImage
                             src={story.img_url}
                             alt={story.title}
                             loading="lazy"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 bg-emerald-600/35 mix-blend-multiply opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-300"
                           />
                         </div>
                         <div className="min-w-0 flex-1 space-y-0.5">
