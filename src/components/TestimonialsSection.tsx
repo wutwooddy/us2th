@@ -1,8 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Star, ShieldCheck, Pin } from 'lucide-react';
-import SafeImage from '@/components/SafeImage';
+import { Star } from 'lucide-react';
 
 export interface ReviewItem {
   id: number;
@@ -20,63 +19,92 @@ export interface ReviewItem {
 export const defaultReviews: ReviewItem[] = [
   {
     id: 1,
-    customer_name: 'คุณธีรวัฒน์ S.',
-    customer_role: 'สัตวแพทย์ (นักสะสมสนีกเกอร์)',
-    badge_text: 'ลูกค้าสั่งซื้อจริง',
+    customer_name: 'คุณเอ',
+    customer_role: null,
+    badge_text: null,
     product_name: null,
     image_url: null,
-    quote:
-      'ฝากหาสนีกเกอร์ eBay แอดมินตอบเร็วมาก เช็คเครดิตคนขายให้ละเอียด นำเข้าและส่งมอบเคลียร์ราคาเบ็ดเสร็จ ส่งถึงคลินิกงวดเดียวจบเลยครับ',
+    quote: 'กดทันช่วงลดราคาพอดี แอดมินตอบไว คิดราคาเคลียร์ดีครับ',
     is_visible: true,
     is_pinned: false,
   },
   {
     id: 2,
-    customer_name: 'คุณเก็จมณี P.',
-    customer_role: 'ดีไซเนอร์แฟชั่นอิสระ',
-    badge_text: 'ลูกค้าสั่งซื้อจริง',
+    customer_name: 'คุณมิ้น',
+    customer_role: null,
+    badge_text: null,
     product_name: null,
     image_url: null,
-    quote:
-      'พรีออร์เดอร์เสื้อผ้าสตรีทแวร์จากโตเกียวกับ US2TH ตลอดค่ะ ได้ราคาดีและเคลียร์ยอดจบทีเดียวตั้งแต่แรก ไม่มีค่าธรรมเนียมอื่นบวกเพิ่มแน่นอน',
+    quote: 'สั่งรอบสองแล้ว ของแท้ กล่องไม่บุบ รอของตามรอบที่แจ้งเลยค่ะ',
     is_visible: true,
     is_pinned: false,
   },
   {
     id: 3,
-    customer_name: 'คุณณพัต P.',
-    customer_role: 'นักสะสมของเล่นระดับพรีเมียม',
-    badge_text: 'ลูกค้าสั่งซื้อจริง',
+    customer_name: 'คุณบีม',
+    customer_role: null,
+    badge_text: null,
     product_name: null,
     image_url: null,
-    quote:
-      'ฝากหา Bearbrick Karimoku ไม้แท้หลักแสน แอดมินแพ็คของและห่อกันกระแทกส่งตรงเนี๊ยบมาก ปลอดภัย ไว้ใจได้ล้านเปอร์เซ็นต์ครับ',
+    quote: 'ฝากเช็กของจาก eBay ให้ละเอียดดี ไม่ต้องมานั่งลุ้นเอง รอรับหน้าบ้านอย่างเดียว',
     is_visible: true,
     is_pinned: false,
   },
   {
     id: 4,
-    customer_name: 'คุณศรัณย์ K.',
-    customer_role: 'วิศวกรระบบ',
-    badge_text: 'ลูกค้าสั่งซื้อจริง',
+    customer_name: 'คุณนัท',
+    customer_role: null,
+    badge_text: null,
     product_name: null,
     image_url: null,
-    quote:
-      'สั่งของแบรนด์เนมลดราคาจากห้าง Nordstrom ไปสองรอบ บริการดีช่วยกดจองไซส์ทันเวลาโปร มีระบบแจ้งสถานะพรีที่ดี คุ้มค่าและสบายใจมากครับ',
+    quote: 'ได้ไซส์ที่หาอยู่พอดี ราคาโอเค ไม่มีบวกเพิ่มทีหลังครับ',
     is_visible: true,
     is_pinned: false,
   },
   {
     id: 5,
-    customer_name: 'คุณวรัญญา A.',
-    customer_role: 'นักศึกษาการออกแบบดีไซน์',
-    badge_text: 'ลูกค้าสั่งซื้อจริง',
+    customer_name: 'คุณต้น',
+    customer_role: null,
+    badge_text: null,
     product_name: null,
     image_url: null,
-    quote:
-      'ฝากสั่งรองเท้ารุ่นพิเศษจากเว็บยุโรปหลายครั้ง แอดมินประเมินราคาเหมานำส่งรวดเร็ว ราคาเน็ตจบที่หน้าบ้านจริง ไม่ต้องกังวลค่าใช้จ่ายเพิ่มเติมเลยค่ะ',
+    quote: 'แพ็กมาแน่นหนาดีครับ รอบหน้าถ้ามีคู่ที่เล็งไว้จะทักไปฝากกดอีก',
     is_visible: true,
     is_pinned: false,
+  },
+  {
+    id: 6,
+    customer_name: 'คุณแพรว',
+    customer_role: null,
+    badge_text: null,
+    product_name: null,
+    image_url: null,
+    quote: 'ส่งลิงก์ไปให้ช่วยคิดราคา ตอบเร็วเข้าใจง่าย รอบส่งตรงเวลาค่ะ',
+    is_visible: true,
+    is_pinned: false,
+  },
+];
+
+const NOTE_PALETTES = [
+  {
+    card: 'bg-[#FFFDF5] border-[#EAE3C8]',
+    tape: 'bg-[#F3E8C8]/75 border-[#E2D4AA]/60 -rotate-2',
+    tilt: 'sm:rotate-[-1deg]',
+  },
+  {
+    card: 'bg-[#F8FAFC] border-[#E2E8F0]',
+    tape: 'bg-[#E2E8F0]/75 border-[#CBD5E1]/60 rotate-2',
+    tilt: 'sm:rotate-[1deg]',
+  },
+  {
+    card: 'bg-[#FFF7ED] border-[#F2DFC8]',
+    tape: 'bg-[#FDE6CE]/75 border-[#ECCBAE]/60 -rotate-1',
+    tilt: 'sm:rotate-[-0.8deg]',
+  },
+  {
+    card: 'bg-[#F7FBF8] border-[#DFECE3]',
+    tape: 'bg-[#DCEEE2]/75 border-[#C4DFCD]/60 rotate-1',
+    tilt: 'sm:rotate-[0.8deg]',
   },
 ];
 
@@ -85,117 +113,76 @@ export default function TestimonialsSection({
 }: {
   initialReviews?: ReviewItem[];
 }) {
-  const liveReviews = (initialReviews || []).filter((r) => r.is_visible !== false);
+  const liveReviews = (initialReviews || []).filter(
+    (r) => r.is_visible !== false && Boolean(r.quote?.trim())
+  );
   const listToRender = liveReviews.length > 0 ? liveReviews : defaultReviews;
+  const useFourColumns = listToRender.length === 4 || listToRender.length >= 8;
 
   return (
     <section
       id="testimonials"
-      className="w-full bg-[#FBFBFA] py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-b border-[#E5E5E0] text-[#111111] relative overflow-x-hidden"
+      className="w-full bg-[#FBFBFA] py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#E5E5E0] text-[#111111] relative overflow-x-hidden"
     >
       <div className="max-w-[1400px] mx-auto">
-        {/* Section Header */}
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-2 mb-2">
-            <span className="text-xs font-semibold text-[#059669] uppercase tracking-wider font-heading">
-              เสียงตอบรับจากลูกค้าจริง
+        {/* Casual, Minimal Header */}
+        <div className="flex items-baseline justify-between border-b border-[#E5E5E0] pb-3.5 mb-7 sm:mb-8 gap-3 text-left">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-[#111111] font-heading">
+              REVIEWS
+            </h2>
+            <span className="text-xs sm:text-sm font-medium text-[#666666] font-sans">
+              รีวิวจากลูกค้า
             </span>
           </div>
-          <h2 className="text-2xl md:text-4xl font-bold tracking-tight text-[#111111] font-heading">
-            ความพึงพอใจจากผู้ใช้บริการ
-          </h2>
-          <p className="text-base text-[#555555] mt-2 leading-relaxed font-sans">
-            รีวิวและเสียงตอบรับจากนักสะสมและลูกค้าที่ไว้วางใจสั่งซื้อสินค้านำเข้ากับเราอย่างต่อเนื่อง
-          </p>
+          <span className="text-[11px] font-mono font-semibold text-[#777777] uppercase tracking-wider">
+            {listToRender.length} NOTES
+          </span>
         </div>
 
-        {/* Testimonials Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {listToRender.map((review) => {
-            const initial =
-              review.customer_name.replace('คุณ', '').trim().charAt(0) || 'U';
-            const subtitle =
-              review.customer_role ||
-              review.product_name ||
-              'ยืนยันการสั่งซื้อจริงกับ US2TH';
-            const showProductTag =
-              Boolean(review.product_name) &&
-              review.product_name !== review.customer_role &&
-              review.product_name !== 'ลูกค้า US2TH';
+        {/* Sticky Note / Notepad Grid (Mobile: horizontal snap carousel | Desktop: 3–4 compact columns) */}
+        <div
+          className={`flex overflow-x-auto snap-x snap-mandatory gap-3.5 pt-3 pb-3 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-1 sm:pt-2 sm:grid sm:grid-cols-2 ${
+            useFourColumns ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+          } sm:gap-5`}
+        >
+          {listToRender.map((review, idx) => {
+            const palette = NOTE_PALETTES[idx % NOTE_PALETTES.length];
+            const displayName = review.customer_name.trim().replace(/^—\s*/, '');
 
             return (
               <article
                 key={review.id}
-                className="bg-white border border-[#E5E5E0] hover:border-[#D4D4CE] rounded-2xl overflow-hidden flex flex-col justify-between transition-all shadow-2xs text-left font-sans min-w-0"
+                className={`relative snap-start shrink-0 w-[74vw] max-w-[265px] sm:w-auto sm:max-w-none rounded-xl border p-5 pt-6 flex flex-col justify-between gap-4 text-left shadow-[0_3px_10px_rgba(17,17,17,0.05)] hover:shadow-[0_8px_22px_rgba(17,17,17,0.09)] transition-all duration-300 hover:rotate-0 hover:-translate-y-1 min-w-0 ${palette.card} ${palette.tilt}`}
               >
-                <div>
-                  {/* Optional attached review / delivery image */}
-                  {review.image_url && (
-                    <div className="aspect-[16/10] w-full overflow-hidden bg-[#F4F4F0] border-b border-[#E5E5E0]">
-                      <SafeImage
-                        src={review.image_url}
-                        alt={review.product_name || review.customer_name}
-                        loading="lazy"
-                        className="w-full h-full object-cover"
+                {/* Translucent Washi Tape Strip */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute -top-2.5 left-1/2 -translate-x-1/2 w-12 h-4 rounded-[2px] border backdrop-blur-[1px] pointer-events-none ${palette.tape}`}
+                />
+
+                <div className="space-y-2.5 min-w-0">
+                  {/* Small 5 Stars */}
+                  <div className="flex items-center gap-0.5" aria-label="คะแนน 5 จาก 5 ดาว">
+                    {[...Array(5)].map((_, i) => (
+                      <Star
+                        key={i}
+                        className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]"
                       />
-                    </div>
-                  )}
-
-                  <div className="p-6 sm:p-7 pb-0">
-                    {/* Stars & Verified Badge Header */}
-                    <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
-                      <div className="flex gap-1">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className="w-4 h-4 fill-[#F59E0B] text-[#F59E0B]"
-                          />
-                        ))}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {review.is_pinned && (
-                          <span className="inline-flex items-center gap-1 bg-[#111111] text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full font-heading">
-                            <Pin className="w-3 h-3 text-amber-400" />
-                            แนะนำ
-                          </span>
-                        )}
-                        <span className="inline-flex items-center gap-1.5 bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] text-xs font-semibold px-2.5 py-0.5 rounded-full font-sans">
-                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                          <span>{review.badge_text || 'ลูกค้าสั่งซื้อจริง'}</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    {showProductTag && (
-                      <p className="text-xs font-bold text-[#059669] font-heading mb-2 break-words">
-                        {review.product_name}
-                      </p>
-                    )}
-
-                    {/* Review Quote */}
-                    {review.quote && (
-                      <p className="text-[#333333] text-sm sm:text-base leading-relaxed mb-6 font-normal font-sans break-words">
-                        &ldquo;{review.quote}&rdquo;
-                      </p>
-                    )}
+                    ))}
                   </div>
+
+                  {/* Short Authentic Review Quote */}
+                  <p className="text-[13px] sm:text-sm text-[#262626] leading-[1.65] font-sans break-words">
+                    &ldquo;{review.quote?.trim()}&rdquo;
+                  </p>
                 </div>
 
-                {/* Customer Profile Footer */}
-                <div className="px-6 sm:px-7 pb-6 sm:pb-7">
-                  <div className="border-t border-[#E5E5E0] pt-4 flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-[#111111] text-white font-bold flex items-center justify-center text-sm font-heading shrink-0">
-                      {initial}
-                    </div>
-                    <div className="text-left overflow-hidden min-w-0">
-                      <span className="block text-sm font-bold text-[#111111] font-heading truncate">
-                        {review.customer_name}
-                      </span>
-                      <span className="block text-xs text-[#666666] font-sans truncate">
-                        {subtitle}
-                      </span>
-                    </div>
-                  </div>
+                {/* Short Customer Signature */}
+                <div className="pt-2 border-t border-black/[0.06] flex items-center justify-end">
+                  <span className="text-xs font-bold text-[#444444] font-heading">
+                    — {displayName}
+                  </span>
                 </div>
               </article>
             );
