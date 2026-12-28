@@ -7,12 +7,20 @@ import Link from 'next/link';
 import { mockArticles, Article } from '@/lib/mockArticles';
 import { isArticlePublished } from '@/lib/articleUtils';
 import EditorialNewsFeed from '@/components/EditorialNewsFeed';
+import type { ReviewItem } from '@/components/TestimonialsSection';
+import type { DeliveryItem } from '@/components/DeliveredGallery';
 
 interface MagazineSectionProps {
   initialArticles?: Article[];
+  initialReviews?: ReviewItem[];
+  initialDeliveries?: DeliveryItem[];
 }
 
-export default function MagazineSection({ initialArticles }: MagazineSectionProps) {
+export default function MagazineSection({
+  initialArticles,
+  initialReviews,
+  initialDeliveries,
+}: MagazineSectionProps) {
   const hasInitial = Boolean(initialArticles && initialArticles.length > 0);
   const [articles, setArticles] = useState<Article[]>(
     hasInitial ? initialArticles! : mockArticles
@@ -80,6 +88,9 @@ export default function MagazineSection({ initialArticles }: MagazineSectionProp
         {/* Hero Carousel + Compact LATEST + Full-Width Dark Band + Asymmetric Magazine Grid */}
         <EditorialNewsFeed
           articles={articles.slice(0, 17)}
+          reviews={initialReviews}
+          deliveries={initialDeliveries}
+          tieInSeed={1}
           showViewAllInLatest
           moreHeading="ข่าวสนีกเกอร์และสตรีทแวร์ที่น่าสนใจ"
         />

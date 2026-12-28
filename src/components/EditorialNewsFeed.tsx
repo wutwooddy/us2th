@@ -19,9 +19,17 @@ import {
   sortArticlesByPlacementOrder,
 } from '@/lib/articleUtils';
 import SafeImage from '@/components/SafeImage';
+import SidebarTieIn from '@/components/SidebarTieIn';
+import type { ReviewItem } from '@/components/TestimonialsSection';
+import type { DeliveryItem } from '@/components/DeliveredGallery';
 
 interface EditorialNewsFeedProps {
   articles: Article[];
+  /** Optional reviews & deliveries for desktop SidebarTieIn filler */
+  reviews?: ReviewItem[];
+  deliveries?: DeliveryItem[];
+  /** Distinct slot seed so multiple sections on the same page don't duplicate Tie-in mode */
+  tieInSeed?: number;
   /** Show "ทั้งหมด" link in the LATEST header (used on homepage, hidden on /journal) */
   showViewAllInLatest?: boolean;
   /** Prioritize hero image loading on /journal where it is above the fold */
@@ -40,6 +48,9 @@ function getHeroBadgeLabel(article: Article): string {
 
 export default function EditorialNewsFeed({
   articles,
+  reviews,
+  deliveries,
+  tieInSeed = 1,
   showViewAllInLatest = false,
   heroPriority = false,
   moreHeading = 'ข่าวและบทความทั้งหมด',
@@ -111,11 +122,11 @@ export default function EditorialNewsFeed({
     const darkBand: Article[] = [];
     claim(byPlacement.dark_band, 4, darkBand);
 
-    // 3. LATEST SIDEBAR (4–5 compact items)
+    // 3. LATEST SIDEBAR (3–4 compact items so SidebarTieIn balances Hero height cleanly on Desktop)
     const latest: Article[] = [];
-    claim(byPlacement.latest, 5, latest);
+    claim(byPlacement.latest, 4, latest);
     const unusedAfterExplicit = articles.filter((a) => !usedIds.has(a.id));
-    const latestTargetCount = unusedAfterExplicit.length <= 5 ? Math.min(5, latest.length + unusedAfterExplicit.length) : 4;
+    const latestTargetCount = unusedAfterExplicit.length <= 4 ? Math.min(4, latest.length + unusedAfterExplicit.length) : 3;
     if (latest.length < latestTargetCount) {
       claim(byPlacement.standard, latestTargetCount, latest);
     }
@@ -339,14 +350,14 @@ export default function EditorialNewsFeed({
           </div>
         </div>
 
-        {/* 1B. COMPACT LATEST SIDEBAR (THE STANDARD Style — Right 4–5 cols) */}
+        {/* 1B. COMPACT LATEST SIDEBAR (THE STANDARD Style — Right 4–5 cols + Desktop Smart Tie-in) */}
         {latestArticles.length > 0 && (
           <aside
             aria-label="ข่าวล่าสุด"
-            className="lg:col-span-5 xl:col-span-4 bg-white border border-[#E5E5E0] rounded-2xl p-4 sm:p-5 flex flex-col justify-between min-w-0"
+            className="lg:col-span-5 xl:col-span-4 bg-white border border-[#E5E5E0] rounded-2xl p-4 sm:p-5 flex flex-col h-full justify-between min-w-0"
           >
             <div>
-              <div className="flex items-center justify-between gap-2 pb-3 mb-1 border-b border-[#111111]/15">
+              <div className="flex items-center justify-between gap-2 pb-2.5 mb-1 border-b border-[#111111]/15">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
                     className="w-2 h-2 rounded-full bg-[#059669] shrink-0"
@@ -380,9 +391,9 @@ export default function EditorialNewsFeed({
                   <Link
                     key={article.id}
                     href={`/journal/${article.slug}`}
-                    className="group flex items-center gap-3 py-2.5 sm:py-3 first:pt-2.5 last:pb-1 transition-colors min-w-0 text-left"
+                    className="group flex items-center gap-3 py-2.5 first:pt-2 last:pb-1 transition-colors min-w-0 text-left"
                   >
-                    <div className="w-[82px] h-[62px] sm:w-[88px] sm:h-[66px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                    <div className="w-[80px] h-[60px] sm:w-[84px] sm:h-[62px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
                       <SafeImage
                         src={article.img_url}
                         alt={article.title}
@@ -404,7 +415,7 @@ export default function EditorialNewsFeed({
                         </span>
                       </div>
 
-                      <h4 className="text-[13px] sm:text-sm font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.38] line-clamp-2 font-heading break-words">
+                      <h4 className="text-[13px] sm:text-sm font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.35] line-clamp-2 font-heading break-words">
                         {article.title}
                       </h4>
                     </div>
@@ -413,7 +424,15 @@ export default function EditorialNewsFeed({
               </div>
             </div>
 
-            <div className="mt-3 pt-3 border-t border-[#EDEDE8] flex items-center justify-between gap-2 text-xs">
+            {/* Desktop-only Smart Tie-in Filler (balances vertical height with Hero Carousel) */}
+            <SidebarTieIn
+              reviews={reviews}
+              deliveries={deliveries}
+              slotSeed={tieInSeed}
+            />
+
+            {/* Mobile-only compact preorder footer */}
+            <div className="flex lg:hidden mt-3 pt-3 border-t border-[#EDEDE8] items-center justify-between gap-2 text-xs">
               <span className="text-[#666666] font-sans truncate">
                 เจอคู่ที่ใช่? ส่งลิงก์เช็คราคาเหมาจ่ายฟรี
               </span>

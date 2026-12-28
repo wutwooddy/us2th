@@ -4,12 +4,20 @@ import React, { useMemo, useState } from 'react';
 import type { Article } from '@/lib/mockArticles';
 import { JOURNAL_CATEGORIES, normalizeCategoryTag } from '@/lib/articleUtils';
 import EditorialNewsFeed from '@/components/EditorialNewsFeed';
+import type { ReviewItem } from '@/components/TestimonialsSection';
+import type { DeliveryItem } from '@/components/DeliveredGallery';
 
 interface JournalArchiveClientProps {
   articles: Article[];
+  reviews?: ReviewItem[];
+  deliveries?: DeliveryItem[];
 }
 
-export default function JournalArchiveClient({ articles }: JournalArchiveClientProps) {
+export default function JournalArchiveClient({
+  articles,
+  reviews,
+  deliveries,
+}: JournalArchiveClientProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
 
   const availableCategories = useMemo(() => {
@@ -64,6 +72,9 @@ export default function JournalArchiveClient({ articles }: JournalArchiveClientP
       ) : (
         <EditorialNewsFeed
           articles={filteredArticles}
+          reviews={reviews}
+          deliveries={deliveries}
+          tieInSeed={2}
           heroPriority
           moreHeading={
             selectedCategory === 'ALL'

@@ -11,6 +11,8 @@ import Footer from '@/components/Footer';
 import StickyMobileBottomBar from '@/components/StickyMobileBottomBar';
 import JournalArchiveClient from '@/components/JournalArchiveClient';
 import ArticleCtaBlock from '@/components/ArticleCtaBlock';
+import type { ReviewItem } from '@/components/TestimonialsSection';
+import type { DeliveryItem } from '@/components/DeliveredGallery';
 
 export const revalidate = 60;
 
@@ -34,15 +36,41 @@ export const metadata: Metadata = {
 
 export default async function JournalArchivePage() {
   let articles: Article[] = [];
+  let reviews: ReviewItem[] = [];
+  let deliveries: DeliveryItem[] = [];
 
   try {
-    const { data, error } = await supabase
-      .from('articles')
-      .select('*')
-      .order('created_at', { ascending: false });
+    const [articlesRes, reviewsRes, deliveriesRes] = await Promise.all([
+      supabase
+        .from('articles')
+        .select('*')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('reviews')
+        .select('*')
+        .eq('is_visible', true)
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(8),
+      supabase
+        .from('deliveries')
+        .select('*')
+        .eq('is_visible', true)
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(8),
+    ]);
 
-    if (!error && data && data.length > 0) {
-      articles = (data as Article[]).filter((article) => isArticlePublished(article));
+    if (!articlesRes.error && articlesRes.data && articlesRes.data.length > 0) {
+      articles = (articlesRes.data as Article[]).filter((article) =>
+        isArticlePublished(article)
+      );
+    }
+    if (!reviewsRes.error && reviewsRes.data && reviewsRes.data.length > 0) {
+      reviews = reviewsRes.data as ReviewItem[];
+    }
+    if (!deliveriesRes.error && deliveriesRes.data && deliveriesRes.data.length > 0) {
+      deliveries = deliveriesRes.data as DeliveryItem[];
     }
   } catch (err) {
     console.error('Error loading articles for /journal:', err);
@@ -87,7 +115,11 @@ export default async function JournalArchivePage() {
           </p>
         </header>
 
-        <JournalArchiveClient articles={articles} />
+        <JournalArchiveClient
+          articles={articles}
+          reviews={reviews}
+          deliveries={deliveries}
+        />
 
         <div className="max-w-3xl mx-auto">
           <ArticleCtaBlock />

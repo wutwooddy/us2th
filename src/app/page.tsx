@@ -102,13 +102,19 @@ export default async function Home() {
         <HeroSection
           initialPromotions={initialPromotions}
           initialArticles={initialArticles}
+          initialReviews={initialReviews}
+          initialDeliveries={initialDeliveries}
         />
 
         {/* 3. Flash Sale / ดีลพิเศษวันนี้ (Auto-hides when 0 active deals) */}
         <FlashSaleSection initialPromotions={initialPromotions} />
 
         {/* 4. US2TH Journal (Latest Sneaker & Streetwear News) */}
-        <MagazineSection initialArticles={initialArticles} />
+        <MagazineSection
+          initialArticles={initialArticles}
+          initialReviews={initialReviews}
+          initialDeliveries={initialDeliveries}
+        />
 
         {/* 5. ประวัติการส่งมอบจริง / ผลงานจัดส่งล่าสุด (from landing.deliveries) */}
         <DeliveredGallery initialDeliveries={initialDeliveries} />

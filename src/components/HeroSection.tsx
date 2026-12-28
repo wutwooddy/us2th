@@ -19,7 +19,10 @@ import { isPromotionExpired } from '@/lib/promotionUtils';
 import { formatThaiArticleDate, normalizeCategoryTag } from '@/lib/articleUtils';
 import { trackEvent } from '@/lib/analytics';
 import type { Article } from '@/lib/mockArticles';
+import type { ReviewItem } from '@/components/TestimonialsSection';
+import type { DeliveryItem } from '@/components/DeliveredGallery';
 import SafeImage from '@/components/SafeImage';
+import SidebarTieIn from '@/components/SidebarTieIn';
 
 interface Promotion {
   id: number;
@@ -86,9 +89,13 @@ function getCountdownLabel(endTimeStr: string | null, nowMs: number): string | n
 export default function HeroSection({
   initialPromotions,
   initialArticles,
+  initialReviews,
+  initialDeliveries,
 }: {
   initialPromotions?: Promotion[];
   initialArticles?: Article[];
+  initialReviews?: ReviewItem[];
+  initialDeliveries?: DeliveryItem[];
 }) {
   const [deals, setDeals] = useState<Promotion[]>(initialPromotions || []);
   const [now, setNow] = useState<number>(() => Date.now());
@@ -133,7 +140,7 @@ export default function HeroSection({
 
   const articles = initialArticles || [];
   const featuredStory = articles[0] || null;
-  const fallbackStories = articles.slice(1, 5);
+  const fallbackStories = articles.slice(1, 4);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -402,10 +409,10 @@ export default function HeroSection({
                 </div>
               </>
             ) : (
-              /* Fallback when no active Flash Sale deals today: Compact LATEST list (4 stories) */
-              <div className="bg-white border border-[#E5E5E0] rounded-2xl p-4 sm:p-5 flex flex-col justify-between flex-1 min-w-0">
+              /* Fallback when no active Flash Sale deals today: Compact LATEST list + Desktop Smart Tie-in */
+              <div className="bg-white border border-[#E5E5E0] rounded-2xl p-4 sm:p-5 flex flex-col h-full justify-between flex-1 min-w-0">
                 <div>
-                  <div className="flex items-center justify-between gap-2 pb-3 mb-1 border-b border-[#111111]/15">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 mb-1 border-b border-[#111111]/15">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className="w-2 h-2 rounded-full bg-[#059669] shrink-0"
@@ -432,9 +439,9 @@ export default function HeroSection({
                       <Link
                         key={story.id}
                         href={`/journal/${story.slug}`}
-                        className="group flex items-center gap-3 py-2.5 sm:py-3 first:pt-2.5 last:pb-1 transition-colors min-w-0 text-left"
+                        className="group flex items-center gap-3 py-2.5 first:pt-2 last:pb-1 transition-colors min-w-0 text-left"
                       >
-                        <div className="w-[84px] h-[64px] sm:w-[92px] sm:h-[68px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                        <div className="w-[80px] h-[60px] sm:w-[84px] sm:h-[62px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
                           <SafeImage
                             src={story.img_url}
                             alt={story.title}
@@ -452,7 +459,7 @@ export default function HeroSection({
                               {formatThaiArticleDate(story.created_at, story.date)}
                             </span>
                           </div>
-                          <h3 className="text-[13px] sm:text-sm font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.38] line-clamp-2 font-heading break-words">
+                          <h3 className="text-[13px] sm:text-sm font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.35] line-clamp-2 font-heading break-words">
                             {story.title}
                           </h3>
                         </div>
@@ -461,7 +468,15 @@ export default function HeroSection({
                   </div>
                 </div>
 
-                <div className="mt-3 pt-3 border-t border-[#EDEDE8] flex items-center justify-between gap-2 text-xs">
+                {/* Desktop-only Smart Tie-in Filler */}
+                <SidebarTieIn
+                  reviews={initialReviews}
+                  deliveries={initialDeliveries}
+                  slotSeed={0}
+                />
+
+                {/* Mobile-only compact journal footer */}
+                <div className="flex lg:hidden mt-3 pt-3 border-t border-[#EDEDE8] items-center justify-between gap-2 text-xs">
                   <span className="text-[#666666] font-sans truncate">
                     อัปเดตข่าวสนีกเกอร์และสตรีทแวร์ทุกเช้า
                   </span>
