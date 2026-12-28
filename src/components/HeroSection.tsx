@@ -133,7 +133,7 @@ export default function HeroSection({
 
   const articles = initialArticles || [];
   const featuredStory = articles[0] || null;
-  const fallbackStories = articles.slice(1, 3);
+  const fallbackStories = articles.slice(1, 5);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -227,63 +227,64 @@ export default function HeroSection({
 
         {/* Dynamic Asymmetric Magazine Hero Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
-          {/* LEFT (7 cols): Featured Story Today */}
+          {/* LEFT (7 cols): Featured Story Today (Compact Editorial Hero Overlay) */}
           {featuredStory && (
             <Link
               href={`/journal/${featuredStory.slug}`}
-              className="lg:col-span-7 group flex flex-col bg-white border border-[#E5E5E0] hover:border-[#111111]/40 rounded-2xl overflow-hidden shadow-2xs hover:shadow-md transition-all min-w-0 text-left"
+              className="lg:col-span-7 group relative block overflow-hidden rounded-2xl bg-[#111111] border border-[#E5E5E0] hover:border-[#111111]/40 shadow-2xs hover:shadow-md transition-all min-w-0 text-left"
             >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F4F4F0]">
+              <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-full lg:min-h-[420px] overflow-hidden bg-[#1A1A1A]">
                 <SafeImage
                   src={featuredStory.img_url}
                   alt={featuredStory.title}
                   fetchPriority="high"
                   className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700 ease-out"
                 />
+
+                {/* Dark Bottom Gradient Overlay for High-Contrast White Typography */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/10"
+                />
+
                 {/* Top Left Badges */}
-                <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-1.5 z-10">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#059669] text-white text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider shadow-xs">
                     <Flame className="w-3 h-3" />
                     UPDATED TODAY
                   </span>
-                  <span className="px-2.5 py-1 rounded-md bg-[#111111]/90 text-white text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider">
+                  <span className="px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-xs border border-white/15 text-white text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider">
                     {normalizeCategoryTag(featuredStory.category)}
                   </span>
                 </div>
-              </div>
 
-              <div className="p-5 sm:p-6 lg:p-7 flex flex-col justify-between flex-grow gap-4 min-w-0">
-                <div className="space-y-2.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#666666] font-sans">
+                {/* Bottom Overlay Title + Meta + Read CTA */}
+                <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 lg:p-7 z-10 flex flex-col gap-2.5">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-white/85 font-sans">
                     <span>{formatThaiArticleDate(featuredStory.created_at, featuredStory.date)}</span>
-                    <span className="text-[#CCCCCC]" aria-hidden="true">
+                    <span className="text-white/40" aria-hidden="true">
                       •
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />
+                      <Clock className="w-3.5 h-3.5 text-emerald-400" />
                       {featuredStory.read_time || '4 min read'}
                     </span>
                   </div>
 
-                  <h2 className="text-xl sm:text-2xl lg:text-[28px] font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.3] font-heading break-words">
+                  <h2 className="text-lg sm:text-2xl lg:text-[28px] font-bold !text-white leading-[1.3] font-heading line-clamp-3 break-words">
                     {featuredStory.title}
                   </h2>
 
-                  {featuredStory.excerpt && (
-                    <p className="text-sm sm:text-[15px] text-[#555555] leading-[1.7] line-clamp-2 font-sans break-words">
-                      {featuredStory.excerpt}
-                    </p>
-                  )}
-                </div>
+                  <div className="pt-1 flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 group-hover:bg-[#059669] backdrop-blur-xs border border-white/20 group-hover:border-[#059669] text-white text-xs sm:text-sm font-bold font-heading transition-colors">
+                      <span>อ่านต่อ</span>
+                      <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                    </span>
 
-                <div className="pt-3 border-t border-[#E5E5E0] flex items-center justify-between gap-2">
-                  <span className="text-xs font-mono font-semibold text-[#666666] uppercase tracking-wider">
-                    FEATURED STORY TODAY
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-sm font-bold text-[#111111] group-hover:text-[#059669] font-heading transition-colors">
-                    <span>อ่านบทความเต็ม</span>
-                    <ArrowUpRight className="w-4 h-4 text-[#059669] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                  </span>
+                    <span className="hidden sm:inline text-[11px] font-mono font-semibold text-white/75 uppercase tracking-wider">
+                      FEATURED STORY
+                    </span>
+                  </div>
                 </div>
               </div>
             </Link>
@@ -401,31 +402,39 @@ export default function HeroSection({
                 </div>
               </>
             ) : (
-              /* Fallback when no active Flash Sale deals today: show Stories #2 and #3 */
-              <>
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#111111] uppercase tracking-wider">
-                    <Flame className="w-4 h-4 text-[#059669]" />
-                    MORE STORIES TODAY
-                  </span>
-                  <Link
-                    href="/journal"
-                    className="text-xs font-bold text-[#059669] hover:text-[#047857] inline-flex items-center gap-1 font-heading"
-                  >
-                    <span>คลังบทความ</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-
-                <div className="flex flex-col gap-4 flex-1">
-                  {fallbackStories.map((story) => (
+              /* Fallback when no active Flash Sale deals today: Compact LATEST list (4 stories) */
+              <div className="bg-white border border-[#E5E5E0] rounded-2xl p-4 sm:p-5 flex flex-col justify-between flex-1 min-w-0">
+                <div>
+                  <div className="flex items-center justify-between gap-2 pb-3 mb-1 border-b border-[#111111]/15">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-full bg-[#059669] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="text-xs font-mono font-bold text-[#111111] uppercase tracking-[0.16em]">
+                        LATEST
+                      </span>
+                      <span className="text-xs text-[#666666] font-sans truncate">
+                        ข่าวอัปเดตล่าสุด
+                      </span>
+                    </div>
                     <Link
-                      key={story.id}
-                      href={`/journal/${story.slug}`}
-                      className="group bg-white border border-[#E5E5E0] hover:border-[#111111]/40 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3 flex-1 transition-all min-w-0 text-left"
+                      href="/journal"
+                      className="text-xs font-bold text-[#059669] hover:text-[#047857] inline-flex items-center gap-0.5 font-heading shrink-0"
                     >
-                      <div className="flex items-start gap-3.5 min-w-0">
-                        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                      <span>ทั้งหมด</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+
+                  <div className="divide-y divide-[#EDEDE8]">
+                    {fallbackStories.map((story) => (
+                      <Link
+                        key={story.id}
+                        href={`/journal/${story.slug}`}
+                        className="group flex items-center gap-3 py-2.5 sm:py-3 first:pt-2.5 last:pb-1 transition-colors min-w-0 text-left"
+                      >
+                        <div className="w-[84px] h-[64px] sm:w-[92px] sm:h-[68px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
                           <SafeImage
                             src={story.img_url}
                             alt={story.title}
@@ -433,37 +442,38 @@ export default function HeroSection({
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
                         </div>
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono font-bold uppercase tracking-wider text-[#059669]">
-                            <span>{normalizeCategoryTag(story.category)}</span>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] sm:text-[11px]">
+                            <span className="font-mono font-bold uppercase tracking-wider text-[#059669]">
+                              {normalizeCategoryTag(story.category)}
+                            </span>
                             <span className="text-[#CCCCCC]">•</span>
-                            <span className="text-[#666666] font-sans normal-case font-normal">
+                            <span className="text-[#666666] font-sans">
                               {formatThaiArticleDate(story.created_at, story.date)}
                             </span>
                           </div>
-                          <h3 className="text-sm sm:text-base font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-snug line-clamp-2 font-heading break-words">
+                          <h3 className="text-[13px] sm:text-sm font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.38] line-clamp-2 font-heading break-words">
                             {story.title}
                           </h3>
-                          {story.excerpt && (
-                            <p className="text-xs text-[#555555] line-clamp-2 leading-relaxed font-sans">
-                              {story.excerpt}
-                            </p>
-                          )}
                         </div>
-                      </div>
-
-                      <div className="pt-2 border-t border-[#E5E5E0] flex items-center justify-between text-xs">
-                        <span className="text-[#666666] font-sans">
-                          {story.read_time || '4 min read'}
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-bold text-[#111111] group-hover:text-[#059669] font-heading">
-                          อ่านต่อ <ArrowUpRight className="w-3.5 h-3.5 text-[#059669]" />
-                        </span>
-                      </div>
-                    </Link>
-                  ))}
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-              </>
+
+                <div className="mt-3 pt-3 border-t border-[#EDEDE8] flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[#666666] font-sans truncate">
+                    อัปเดตข่าวสนีกเกอร์และสตรีทแวร์ทุกเช้า
+                  </span>
+                  <Link
+                    href="/journal"
+                    className="font-bold text-[#111111] hover:text-[#059669] inline-flex items-center gap-1 shrink-0 font-heading"
+                  >
+                    <span>US2TH Journal</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 text-[#059669]" />
+                  </Link>
+                </div>
+              </div>
             )}
           </div>
         </div>

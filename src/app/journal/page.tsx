@@ -57,8 +57,8 @@ export default async function JournalArchivePage() {
       <SafetyBanner />
       <Header />
 
-      <main className="flex-grow max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-24 lg:pb-16 text-left">
-        <div className="mb-6">
+      <main className="flex-grow max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-24 lg:pb-14 text-left">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <Link
             href="/"
             className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-[#555555] hover:text-[#111111] transition-colors font-heading"
@@ -66,16 +66,23 @@ export default async function JournalArchivePage() {
             <ArrowLeft className="w-4 h-4 text-[#059669]" />
             <span>กลับหน้าหลักร้านค้า</span>
           </Link>
+
+          <Link
+            href="/#inquiry"
+            className="min-h-[44px] inline-flex items-center text-xs sm:text-sm font-bold text-[#059669] hover:text-[#047857] transition-colors font-heading"
+          >
+            ฝากหาของ / เช็คราคาฟรี →
+          </Link>
         </div>
 
-        <header className="mb-8 sm:mb-10">
-          <span className="block text-[11px] font-mono font-semibold text-[#059669] uppercase tracking-[0.18em] mb-2">
+        <header className="mb-5 sm:mb-7">
+          <span className="block text-[11px] font-mono font-bold text-[#059669] uppercase tracking-[0.18em] mb-1">
             US2TH EDITORIAL ARCHIVE
           </span>
-          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-[#111111] font-heading leading-[1.25] break-words">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#111111] font-heading leading-[1.2] break-words">
             US2TH Journal
           </h1>
-          <p className="text-sm sm:text-base text-[#555555] mt-2 max-w-2xl leading-[1.75] font-sans">
+          <p className="text-xs sm:text-sm text-[#555555] mt-1.5 max-w-2xl leading-relaxed font-sans">
             คลังข่าวสนีกเกอร์ รุ่นลิมิเต็ดเปิดตัวใหม่ เทรนด์สตรีทแวร์ และคู่มือการฝากสั่งซื้อของแท้จากทั่วโลก
           </p>
         </header>
