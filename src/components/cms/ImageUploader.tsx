@@ -52,10 +52,10 @@ export default function ImageUploader({
     setCompressionStats(null);
 
     try {
-      // Compress & resize client-side to WebP (max 1000px width, quality 0.75)
+      // Compress & resize client-side to WebP (max 1200px width, quality 0.8)
       const compressed = await compressImageToWebP(rawFile, {
-        maxWidth: 1000,
-        quality: 0.75,
+        maxWidth: 1200,
+        quality: 0.8,
       });
 
       if (compressed.wasCompressed) {
@@ -71,7 +71,7 @@ export default function ImageUploader({
       formData.append('file', compressed.file);
       formData.append('folder', folder);
 
-      const res = await fetch('/api/cms/upload', {
+      const res = await fetch('/api/upload', {
         method: 'POST',
         headers: {
           'x-admin-password': adminPassword,
@@ -134,7 +134,7 @@ export default function ImageUploader({
           {label}
         </label>
         <span className="text-[11px] font-semibold text-slate-500">
-          Optional • ย่อ WebP อัตโนมัติ (&le;1000px)
+          Optional • ย่อ WebP อัตโนมัติ (&le;1200px)
         </span>
       </div>
 
@@ -199,10 +199,10 @@ export default function ImageUploader({
             />
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-800 font-heading">
-                อัปโหลดรูปเข้า Supabase Storage (ย่อ WebP อัตโนมัติ)
+                อัปโหลดรูปขึ้น Cloudflare R2 (ย่อ WebP อัตโนมัติ)
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                ย่อขนาดสูงสุด 1000px แปลง WebP 75% (~40–100 KB) ลากวางหรือเลือกจากมือถือได้ทันที
+                ย่อขนาดสูงสุด 1200px แปลง WebP 80% อัตโนมัติ ลากวางหรือเลือกจากมือถือได้ทันที
               </p>
               {compressionStats && (
                 <p className="text-[11px] font-mono font-bold text-emerald-700 mt-1">

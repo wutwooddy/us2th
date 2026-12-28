@@ -8,7 +8,7 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import SafetyBanner from '@/components/SafetyBanner';
 import StickyMobileBottomBar from '@/components/StickyMobileBottomBar';
-import SafeImage from '@/components/SafeImage';
+import ArticleGalleryLightbox from '@/components/ArticleGalleryLightbox';
 import ArticleCtaBlock from '@/components/ArticleCtaBlock';
 import ArticleReadTracker from '@/components/ArticleReadTracker';
 import { mockArticles } from '@/lib/mockArticles';
@@ -120,6 +120,30 @@ export default async function ArticlePage({ params }: PageProps) {
   const normalizedCategory = normalizeCategoryTag(article.category);
   const pageUrl = `${SITE_URL}/journal/${slug}`;
 
+  const galleryImages: string[] = [];
+  if (Array.isArray(article.gallery_images)) {
+    for (const url of article.gallery_images) {
+      if (typeof url === 'string' && url.trim() && !galleryImages.includes(url.trim())) {
+        galleryImages.push(url.trim());
+      }
+    }
+  }
+  if (article.img_url?.trim() && !galleryImages.includes(article.img_url.trim())) {
+    galleryImages.unshift(article.img_url.trim());
+  }
+
+  const articleTags: string[] = Array.isArray(article.tags)
+    ? Array.from(
+        new Set(
+          article.tags
+            .map((t: unknown) =>
+              typeof t === 'string' ? t.trim().replace(/^#+/, '') : ''
+            )
+            .filter(Boolean)
+        )
+      )
+    : [];
+
   const specRows = [
     { label: 'ชื่อรุ่น (Model)', value: article.model_name?.trim() || '', mono: false },
     { label: 'รหัสสินค้า (Style Code)', value: article.style_code?.trim() || '', mono: true },
@@ -134,7 +158,7 @@ export default async function ArticlePage({ params }: PageProps) {
     '@type': 'BlogPosting',
     headline: article.title,
     description: article.excerpt || '',
-    image: article.img_url ? [article.img_url] : [],
+    image: galleryImages.length > 0 ? galleryImages : article.img_url ? [article.img_url] : [],
     datePublished: article.created_at,
     dateModified: article.created_at,
     author: {
@@ -210,15 +234,8 @@ export default async function ArticlePage({ params }: PageProps) {
             {article.title}
           </h1>
 
-          {/* Featured Image */}
-          <div className="w-full aspect-[16/10] relative rounded-xl overflow-hidden mb-7 bg-[#F4F4F0] border border-[#E5E5E0]">
-            <SafeImage
-              src={article.img_url}
-              alt={article.title}
-              fetchPriority="high"
-              className="w-full h-full object-cover"
-            />
-          </div>
+          {/* Featured Image / Facebook-Style Multi-Image Gallery + Lightbox */}
+          <ArticleGalleryLightbox images={galleryImages} title={article.title} />
 
           {/* Excerpt Lead */}
           {article.excerpt && (
@@ -231,6 +248,20 @@ export default async function ArticlePage({ params }: PageProps) {
           <div className="space-y-5">
             {renderMarkdownBlocks(article.content || '')}
           </div>
+
+          {/* Article Hashtags (if present) */}
+          {articleTags.length > 0 && (
+            <div className="mt-7 pt-5 border-t border-[#E5E5E0] flex flex-wrap gap-2">
+              {articleTags.map((tag) => (
+                <span
+                  key={tag}
+                  className="px-3 py-1 rounded-full bg-[#F4F4F0] border border-[#E5E5E0] text-xs font-semibold text-[#444444] font-sans"
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
 
           {/* Optional Toggleable Release Specs Table */}
           {shouldShowReleaseSpecs && (

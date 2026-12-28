@@ -7,6 +7,8 @@ export interface Article {
   category: string;
   read_time: string;
   img_url: string;
+  gallery_images?: string[] | null;
+  tags?: string[] | null;
   featured: boolean;
   status?: 'draft' | 'published' | string | null;
   model_name?: string | null;

@@ -1,0 +1,416 @@
+'use client';
+
+import React, { useRef, useState } from 'react';
+import {
+  UploadCloud,
+  Loader2,
+  CheckCircle,
+  AlertCircle,
+  X,
+  Star,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Images,
+  Info,
+} from 'lucide-react';
+import SafeImage from '@/components/SafeImage';
+import { compressImageToWebP, formatFileSize } from '@/lib/imageCompressor';
+
+interface MultiImageUploaderProps {
+  label: string;
+  values: string[];
+  onChange: (urls: string[]) => void;
+  folder?: 'articles' | 'deals' | 'inline' | 'reviews' | 'deliveries';
+  adminPassword: string;
+  helperText?: string;
+}
+
+export default function MultiImageUploader({
+  label,
+  values,
+  onChange,
+  folder = 'articles',
+  adminPassword,
+  helperText,
+}: MultiImageUploaderProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [progressText, setProgressText] = useState('');
+  const [dragActive, setDragActive] = useState(false);
+  const [manualUrl, setManualUrl] = useState('');
+  const [uploadStatus, setUploadStatus] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const handleUploadFiles = async (rawFiles: File[]) => {
+    const imageFiles = rawFiles.filter((f) => f.type.startsWith('image/'));
+    if (imageFiles.length === 0) {
+      setUploadStatus({
+        type: 'error',
+        text: 'กรุณาเลือกไฟล์รูปภาพ (JPG, PNG, WebP, GIF หรือ AVIF)',
+      });
+      return;
+    }
+
+    if (!adminPassword) {
+      setUploadStatus({
+        type: 'error',
+        text: 'กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อยืนยันสิทธิ์ก่อนอัปโหลดรูป',
+      });
+      return;
+    }
+
+    setUploading(true);
+    setUploadStatus(null);
+
+    let totalOriginalBytes = 0;
+    let totalCompressedBytes = 0;
+    const uploadedUrls: string[] = [];
+    const errors: string[] = [];
+
+    try {
+      for (let i = 0; i < imageFiles.length; i++) {
+        const rawFile = imageFiles[i];
+        setProgressText(`กำลังบีบอัดและอัปโหลดรูปที่ ${i + 1} / ${imageFiles.length}...`);
+
+        try {
+          const compressed = await compressImageToWebP(rawFile, {
+            maxWidth: 1200,
+            quality: 0.8,
+          });
+          totalOriginalBytes += compressed.originalBytes;
+          totalCompressedBytes += compressed.compressedBytes;
+
+          const formData = new FormData();
+          formData.append('file', compressed.file);
+          formData.append('folder', folder);
+
+          const res = await fetch('/api/upload', {
+            method: 'POST',
+            headers: {
+              'x-admin-password': adminPassword,
+            },
+            body: formData,
+          });
+
+          const data = await res.json();
+          if (!res.ok || !data.success || !data.url) {
+            throw new Error(data.error || `อัปโหลดไฟล์ ${rawFile.name} ไม่สำเร็จ`);
+          }
+
+          uploadedUrls.push(String(data.url));
+        } catch (err) {
+          errors.push(
+            `${rawFile.name}: ${err instanceof Error ? err.message : 'อัปโหลดไม่สำเร็จ'}`
+          );
+        }
+      }
+
+      if (uploadedUrls.length > 0) {
+        const merged = Array.from(new Set([...values, ...uploadedUrls]));
+        onChange(merged);
+
+        const savedPct =
+          totalOriginalBytes > 0
+            ? Math.max(0, Math.round((1 - totalCompressedBytes / totalOriginalBytes) * 100))
+            : 0;
+
+        setUploadStatus({
+          type: errors.length > 0 ? 'error' : 'success',
+          text:
+            errors.length > 0
+              ? `อัปโหลดสำเร็จ ${uploadedUrls.length} รูป แต่มี ${errors.length} รูปไม่สำเร็จ (${errors[0]})`
+              : `บีบอัด WebP และอัปโหลดขึ้น R2 สำเร็จ ${uploadedUrls.length} รูป (${formatFileSize(totalOriginalBytes)} → ${formatFileSize(totalCompressedBytes)}${savedPct > 0 ? ` ประหยัด ${savedPct}%` : ''})`,
+        });
+      } else if (errors.length > 0) {
+        setUploadStatus({
+          type: 'error',
+          text: errors[0],
+        });
+      }
+    } finally {
+      setUploading(false);
+      setProgressText('');
+      if (inputRef.current) {
+        inputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    if (files.length > 0) {
+      void handleUploadFiles(files);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    const files = e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+    if (files.length > 0) {
+      void handleUploadFiles(files);
+    }
+  };
+
+  const handleAddManualUrl = () => {
+    const trimmed = manualUrl.trim();
+    if (!trimmed) return;
+    if (!values.includes(trimmed)) {
+      onChange([...values, trimmed]);
+    }
+    setManualUrl('');
+  };
+
+  const handleRemove = (index: number) => {
+    onChange(values.filter((_, idx) => idx !== index));
+  };
+
+  const handleSetAsCover = (index: number) => {
+    if (index <= 0 || index >= values.length) return;
+    const next = [...values];
+    const [picked] = next.splice(index, 1);
+    next.unshift(picked);
+    onChange(next);
+  };
+
+  const handleMove = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= values.length) return;
+    const next = [...values];
+    const tmp = next[index];
+    next[index] = next[target];
+    next[target] = tmp;
+    onChange(next);
+  };
+
+  return (
+    <div className="space-y-3 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider font-heading flex items-center gap-1.5">
+          <Images className="w-4 h-4 text-emerald-600" />
+          <span>{label}</span>
+          {values.length > 0 && (
+            <span className="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-mono">
+              {values.length} รูป
+            </span>
+          )}
+        </label>
+        <span className="text-[11px] font-semibold text-slate-500">
+          รูปแรก = ภาพปก • ย่อ WebP (&le;1200px, q=80) ขึ้น Cloudflare R2
+        </span>
+      </div>
+
+      {/* Drag & Drop Multi-file Zone */}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setDragActive(true);
+        }}
+        onDragLeave={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setDragActive(false);
+        }}
+        onDrop={handleDrop}
+        className={`rounded-2xl border-2 border-dashed p-4 sm:p-5 transition-all ${
+          dragActive
+            ? 'border-emerald-500 bg-emerald-50/70'
+            : 'border-slate-200 bg-slate-50/80 hover:border-slate-300'
+        }`}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+          onChange={handleFileChange}
+          className="hidden"
+        />
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+              <UploadCloud className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900 font-heading">
+                ลากวางหรือเลือกอัปโหลดหลายรูปพร้อมกันขึ้น Cloudflare R2
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                ระบบจะบีบอัดและแปลงเป็น <code className="font-mono text-slate-700">.webp</code> (กว้างไม่เกิน 1,200px, quality 80%) บนเบราว์เซอร์ก่อนส่งขึ้น R2 โดยรูปแรกจะถูกใช้เป็นภาพปกอัตโนมัติ
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => inputRef.current?.click()}
+            className="min-h-[46px] px-4 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shrink-0 w-full sm:w-auto"
+          >
+            {uploading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>{progressText || 'กำลังบีบอัด & อัปโหลด...'}</span>
+              </>
+            ) : (
+              <>
+                <UploadCloud className="w-4 h-4" />
+                <span>เลือกหลายรูปภาพ</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Manual URL Adder */}
+        <div className="mt-4 pt-3.5 border-t border-slate-200/80 flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            placeholder="หรือวางลิงก์รูปภาพ (URL) แล้วกดเพิ่ม..."
+            value={manualUrl}
+            onChange={(e) => setManualUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleAddManualUrl();
+              }
+            }}
+            className="flex-1 min-w-0 min-h-[44px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
+          />
+          <button
+            type="button"
+            onClick={handleAddManualUrl}
+            disabled={!manualUrl.trim()}
+            className="min-h-[44px] px-4 rounded-xl bg-white hover:bg-slate-900 text-slate-800 hover:text-white disabled:opacity-40 border border-slate-200 hover:border-slate-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>เพิ่มลิงก์รูป</span>
+          </button>
+        </div>
+
+        {uploadStatus && (
+          <div
+            className={`mt-3 p-3 rounded-xl text-xs font-semibold flex items-start gap-2 ${
+              uploadStatus.type === 'success'
+                ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                : 'bg-red-50 border border-red-200 text-red-700'
+            }`}
+          >
+            {uploadStatus.type === 'success' ? (
+              <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+            )}
+            <span className="break-words">{uploadStatus.text}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Uploaded Gallery Grid */}
+      {values.length > 0 ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+          {values.map((url, idx) => {
+            const isCover = idx === 0;
+            return (
+              <div
+                key={`${url}-${idx}`}
+                className={`group relative rounded-2xl overflow-hidden border bg-white flex flex-col ${
+                  isCover
+                    ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+                    : 'border-slate-200'
+                }`}
+              >
+                <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                  <SafeImage
+                    src={url}
+                    alt={`รูปที่ ${idx + 1}`}
+                    loading="lazy"
+                    className="w-full h-full object-cover"
+                  />
+
+                  {/* Cover or index badge */}
+                  <span
+                    className={`absolute top-2 left-2 px-2 py-0.5 rounded-lg text-[10px] font-bold font-heading shadow-xs ${
+                      isCover
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-900/75 text-white'
+                    }`}
+                  >
+                    {isCover ? 'ภาพปก (Cover)' : `#${idx + 1}`}
+                  </span>
+
+                  {/* Remove button */}
+                  <button
+                    type="button"
+                    onClick={() => handleRemove(idx)}
+                    title="ลบรูปนี้"
+                    className="absolute top-2 right-2 w-7 h-7 rounded-lg bg-slate-900/80 hover:bg-red-600 text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Controls */}
+                <div className="p-2 flex items-center justify-between gap-1 bg-slate-50 border-t border-slate-100">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => handleMove(idx, -1)}
+                      title="เลื่อนไปทางซ้าย"
+                      className="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-900 hover:text-white disabled:opacity-30 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === values.length - 1}
+                      onClick={() => handleMove(idx, 1)}
+                      title="เลื่อนไปทางขวา"
+                      className="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-900 hover:text-white disabled:opacity-30 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {!isCover ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSetAsCover(idx)}
+                      title="ตั้งเป็นภาพปก"
+                      className="px-2 h-7 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white text-[10px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer font-heading"
+                    >
+                      <Star className="w-3 h-3" />
+                      <span>ตั้งปก</span>
+                    </button>
+                  ) : (
+                    <span className="text-[10px] font-bold text-emerald-700 font-heading pr-1">
+                      รูปหลัก
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="flex items-start gap-1.5 text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+          <Info className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+          <span>
+            ยังไม่ได้เลือกรูปภาพ — หากปล่อยว่างไว้ ระบบจะแสดงภาพ{' '}
+            <code className="font-mono text-slate-700">us2th-placeholder.svg</code> แทนให้อัตโนมัติ
+          </span>
+        </div>
+      )}
+
+      {helperText && (
+        <p className="text-[11px] text-slate-500 leading-relaxed">{helperText}</p>
+      )}
+    </div>
+  );
+}

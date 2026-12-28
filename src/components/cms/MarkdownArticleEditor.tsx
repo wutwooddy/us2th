@@ -102,15 +102,15 @@ export default function MarkdownArticleEditor({
     setUploadingInline(true);
     try {
       const compressed = await compressImageToWebP(file, {
-        maxWidth: 1000,
-        quality: 0.75,
+        maxWidth: 1200,
+        quality: 0.8,
       });
 
       const formData = new FormData();
       formData.append('file', compressed.file);
       formData.append('folder', 'inline');
 
-      const res = await fetch('/api/cms/upload', {
+      const res = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'x-admin-password': adminPassword },
         body: formData,

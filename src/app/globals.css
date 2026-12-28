@@ -83,6 +83,25 @@
   transform: scale(0.98);
 }
 
+/* Modal dialog scroll containment (prevents background page scroll without locking body) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.lightbox-dialog[open] {
+  display: flex;
+}
+
+.lightbox-dialog::backdrop {
+  background-color: rgba(10, 10, 12, 0.92);
+  backdrop-filter: blur(6px);
+}
+
 /* Accessible reduced motion override */
 @media (prefers-reduced-motion: reduce) {
   *,

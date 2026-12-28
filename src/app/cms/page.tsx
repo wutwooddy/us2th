@@ -12,11 +12,19 @@ import {
 import {
   buildDealFacebookCaption,
   buildArticleFacebookCaption,
+  buildQuickFacebookPostCaption,
+  buildLineOpenChatCaption,
 } from '@/lib/socialCaption';
+import {
+  parseFacebookPost,
+  generateEnglishSlug,
+  normalizeTagToken,
+} from '@/lib/facebookPostParser';
 import type { NormalizedInquiry } from '@/app/api/cms/inquiries/route';
 import type { ReviewRecord } from '@/app/api/cms/reviews/route';
 import type { DeliveryRecord } from '@/app/api/cms/deliveries/route';
 import ImageUploader from '@/components/cms/ImageUploader';
+import MultiImageUploader from '@/components/cms/MultiImageUploader';
 import MarkdownArticleEditor from '@/components/cms/MarkdownArticleEditor';
 import InquiriesTab from '@/components/cms/InquiriesTab';
 import ReviewsTab from '@/components/cms/ReviewsTab';
@@ -48,6 +56,10 @@ import {
   FileEdit,
   Globe,
   Star,
+  Wand2,
+  Hash,
+  MessageCircle,
+  Images,
 } from 'lucide-react';
 
 interface Promotion {
@@ -74,6 +86,8 @@ interface Article {
   category: string | null;
   read_time: string | null;
   img_url: string | null;
+  gallery_images?: string[] | null;
+  tags?: string[] | null;
   featured: boolean;
   status?: string | null;
   model_name?: string | null;
@@ -82,6 +96,16 @@ interface Article {
   retail_price?: string | null;
   show_release_specs?: boolean | null;
   created_at: string;
+}
+
+interface SavedArticleSnapshot {
+  title: string;
+  slug: string;
+  content: string;
+  excerpt: string;
+  tags: string[];
+  category: string;
+  status: ArticleStatus;
 }
 
 const DEFAULT_SHIPPING_OPTIONS = [
@@ -182,12 +206,16 @@ export default function Us2thCmsPage() {
   // Form states - Articles
   const [editingArticleId, setEditingArticleId] = useState<number | null>(null);
   const [editingArticleOriginalSlug, setEditingArticleOriginalSlug] = useState<string | null>(null);
+  const [fbRawPost, setFbRawPost] = useState('');
   const [artTitle, setArtTitle] = useState('');
   const [artSlug, setArtSlug] = useState('');
   const [artCategory, setArtCategory] = useState('FOOTWEAR');
   const [artStatus, setArtStatus] = useState<ArticleStatus>('published');
   const [artReadTime, setArtReadTime] = useState('5 min read');
   const [artImgUrl, setArtImgUrl] = useState('');
+  const [artGalleryImages, setArtGalleryImages] = useState<string[]>([]);
+  const [artTags, setArtTags] = useState<string[]>([]);
+  const [artTagInput, setArtTagInput] = useState('');
   const [artExcerpt, setArtExcerpt] = useState('');
   const [artContent, setArtContent] = useState('');
   const [artModelName, setArtModelName] = useState('');
@@ -197,6 +225,7 @@ export default function Us2thCmsPage() {
   const [artShowReleaseSpecs, setArtShowReleaseSpecs] = useState(false);
   const [artSaveLoading, setArtSaveLoading] = useState(false);
   const [artSuccessMsg, setArtSuccessMsg] = useState('');
+  const [lastSavedArticle, setLastSavedArticle] = useState<SavedArticleSnapshot | null>(null);
   const [statusColumnNotice, setStatusColumnNotice] = useState('');
 
   // AI News Agent state
@@ -336,12 +365,16 @@ export default function Us2thCmsPage() {
   const resetArticleForm = () => {
     setEditingArticleId(null);
     setEditingArticleOriginalSlug(null);
+    setFbRawPost('');
     setArtTitle('');
     setArtSlug('');
     setArtCategory('FOOTWEAR');
     setArtStatus('published');
     setArtReadTime('5 min read');
     setArtImgUrl('');
+    setArtGalleryImages([]);
+    setArtTags([]);
+    setArtTagInput('');
     setArtExcerpt('');
     setArtContent('');
     setArtModelName('');
@@ -349,6 +382,56 @@ export default function Us2thCmsPage() {
     setArtReleaseDate('');
     setArtRetailPrice('');
     setArtShowReleaseSpecs(false);
+  };
+
+  const handleGalleryImagesChange = (nextUrls: string[]) => {
+    const cleaned = Array.from(
+      new Set(nextUrls.map((u) => u.trim()).filter(Boolean))
+    );
+    setArtGalleryImages(cleaned);
+    setArtImgUrl(cleaned[0] || '');
+  };
+
+  const handleConvertFacebookPost = () => {
+    if (!fbRawPost.trim()) {
+      showToast('กรุณาวางข้อความจากโพสต์ Facebook ก่อนกดแปลง');
+      return;
+    }
+
+    const parsed = parseFacebookPost(fbRawPost);
+    if (!parsed.title) {
+      showToast('ไม่พบหัวข้อในข้อความที่วาง กรุณาตรวจสอบอีกครั้ง');
+      return;
+    }
+
+    setArtTitle(parsed.title);
+    setArtSlug(parsed.slug);
+    setArtTags(parsed.tags);
+    setArtContent(parsed.content || parsed.title);
+    setArtExcerpt(parsed.excerpt);
+    setArtStatus('published');
+
+    // Estimate read time based on Thai/English character count
+    const charCount = (parsed.content || parsed.title).length;
+    const estMinutes = Math.max(1, Math.min(10, Math.ceil(charCount / 750)));
+    setArtReadTime(`${estMinutes} min read`);
+
+    showToast(
+      `แปลงโพสต์ Facebook สำเร็จ! ดึงหัวข้อ, slug (${parsed.slug}) และ ${parsed.tags.length} แท็กเรียบร้อย`
+    );
+  };
+
+  const handleAddManualTag = () => {
+    const cleaned = normalizeTagToken(artTagInput);
+    if (!cleaned) return;
+    if (!artTags.some((t) => t.toLowerCase() === cleaned.toLowerCase())) {
+      setArtTags((prev) => [...prev, cleaned]);
+    }
+    setArtTagInput('');
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    setArtTags((prev) => prev.filter((t) => t !== tagToRemove));
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -543,15 +626,37 @@ export default function Us2thCmsPage() {
   const handleStartEditArticle = (art: Article) => {
     setActiveTab('articles');
     setArtSuccessMsg('');
+    setLastSavedArticle(null);
     setStatusColumnNotice('');
     setEditingArticleId(art.id);
     setEditingArticleOriginalSlug(art.slug);
+    setFbRawPost('');
     setArtTitle(art.title || '');
     setArtSlug(art.slug || '');
     setArtCategory(normalizeCategoryTag(art.category));
     setArtStatus(normalizeArticleStatus(art.status));
     setArtReadTime(art.read_time || '5 min read');
-    setArtImgUrl(art.img_url || '');
+
+    const combinedGallery: string[] = [];
+    if (Array.isArray(art.gallery_images)) {
+      for (const url of art.gallery_images) {
+        if (typeof url === 'string' && url.trim() && !combinedGallery.includes(url.trim())) {
+          combinedGallery.push(url.trim());
+        }
+      }
+    }
+    if (art.img_url?.trim() && !combinedGallery.includes(art.img_url.trim())) {
+      combinedGallery.unshift(art.img_url.trim());
+    }
+
+    setArtGalleryImages(combinedGallery);
+    setArtImgUrl(combinedGallery[0] || art.img_url || '');
+    setArtTags(
+      Array.isArray(art.tags)
+        ? art.tags.map((t) => normalizeTagToken(String(t))).filter(Boolean)
+        : []
+    );
+    setArtTagInput('');
     setArtExcerpt(art.excerpt || '');
     setArtContent(art.content || '');
     setArtModelName(art.model_name || '');
@@ -579,28 +684,35 @@ export default function Us2thCmsPage() {
       if (!finalSlug) {
         finalSlug =
           editingArticleOriginalSlug ||
-          artTitle
-            .trim()
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/(^-|-$)/g, '') +
-            '-' +
-            Date.now().toString().slice(-4);
+          `${generateEnglishSlug(artTitle, {
+            tags: artTags,
+            fallbackText: artContent,
+            maxLength: 48,
+          })}-${Date.now().toString().slice(-4)}`;
       }
 
-      const basePayload = {
+      const normalizedGallery = Array.from(
+        new Set(artGalleryImages.map((u) => u.trim()).filter(Boolean))
+      );
+      const coverUrl = normalizedGallery[0] || artImgUrl.trim() || null;
+      const cleanTags = Array.from(
+        new Set(artTags.map((t) => normalizeTagToken(t)).filter(Boolean))
+      );
+
+      const basePayload: Record<string, unknown> = {
         title: artTitle.trim(),
         slug: finalSlug,
         category: artCategory,
         read_time: artReadTime.trim() || '5 min read',
-        img_url: artImgUrl.trim() || null,
+        img_url: coverUrl,
         excerpt: artExcerpt.trim() || null,
         content: artContent,
       };
 
-      const extendedPayload = {
-        ...basePayload,
+      const optionalPayload: Record<string, unknown> = {
         status: artStatus,
+        gallery_images: normalizedGallery,
+        tags: cleanTags,
         model_name: artModelName.trim() || null,
         style_code: artStyleCode.trim() || null,
         release_date: artReleaseDate.trim() || null,
@@ -608,73 +720,98 @@ export default function Us2thCmsPage() {
         show_release_specs: artShowReleaseSpecs,
       };
 
-      const isMissingExtendedColumn = (error: { code?: string; message?: string } | null) => {
+      const optionalColumnNames = Object.keys(optionalPayload);
+      const missingColumns: string[] = [];
+
+      const isMissingColumnError = (error: { code?: string; message?: string } | null) => {
         if (!error) return false;
         return (
           error.code === '42703' ||
           error.code === 'PGRST204' ||
-          /column.*(status|model_name|style_code|release_date|retail_price|show_release_specs)|(status|model_name|style_code|release_date|retail_price|show_release_specs).*schema cache/i.test(
-            error.message || ''
-          )
+          /column|schema cache/i.test(error.message || '')
         );
       };
 
-      let savedWithFallbackColumns = false;
+      const savePayload = async (payload: Record<string, unknown>) => {
+        if (editingArticleId !== null) {
+          return supabase.from('articles').update(payload).eq('id', editingArticleId);
+        }
+        return supabase.from('articles').insert({ ...payload, featured: false });
+      };
 
+      const workingPayload: Record<string, unknown> = {
+        ...basePayload,
+        ...optionalPayload,
+      };
+
+      let saveRes = await savePayload(workingPayload);
+
+      // Gracefully strip only missing optional columns one-by-one so available columns still save
+      for (let attempt = 0; attempt < optionalColumnNames.length && saveRes.error; attempt++) {
+        if (!isMissingColumnError(saveRes.error)) break;
+        const msg = saveRes.error.message || '';
+        let removedAny = false;
+
+        for (const col of optionalColumnNames) {
+          if (col in workingPayload && msg.includes(col)) {
+            delete workingPayload[col];
+            if (!missingColumns.includes(col)) missingColumns.push(col);
+            removedAny = true;
+          }
+        }
+
+        if (!removedAny) {
+          // Fallback to base columns if error did not name a specific optional column
+          for (const col of optionalColumnNames) {
+            if (col in workingPayload) {
+              delete workingPayload[col];
+              if (!missingColumns.includes(col)) missingColumns.push(col);
+            }
+          }
+          saveRes = await savePayload(workingPayload);
+          break;
+        }
+
+        saveRes = await savePayload(workingPayload);
+      }
+
+      if (saveRes.error) throw saveRes.error;
+
+      const pathsToRevalidate = ['/', '/journal', `/journal/${finalSlug}`, '/sitemap.xml'];
+      if (editingArticleOriginalSlug && editingArticleOriginalSlug !== finalSlug) {
+        pathsToRevalidate.push(`/journal/${editingArticleOriginalSlug}`);
+      }
+      await triggerRevalidate(pathsToRevalidate);
+
+      const savedSnapshot: SavedArticleSnapshot = {
+        title: artTitle.trim(),
+        slug: finalSlug,
+        content: artContent,
+        excerpt: artExcerpt.trim(),
+        tags: cleanTags,
+        category: artCategory,
+        status: artStatus,
+      };
+      setLastSavedArticle(savedSnapshot);
+
+      const statusSaved = !missingColumns.includes('status');
       if (editingArticleId !== null) {
-        let { error } = await supabase
-          .from('articles')
-          .update(extendedPayload)
-          .eq('id', editingArticleId);
-
-        if (isMissingExtendedColumn(error)) {
-          savedWithFallbackColumns = true;
-          const fallbackRes = await supabase
-            .from('articles')
-            .update(basePayload)
-            .eq('id', editingArticleId);
-          error = fallbackRes.error;
-        }
-
-        if (error) throw error;
-
-        const pathsToRevalidate = ['/', '/journal', `/journal/${finalSlug}`, '/sitemap.xml'];
-        if (editingArticleOriginalSlug && editingArticleOriginalSlug !== finalSlug) {
-          pathsToRevalidate.push(`/journal/${editingArticleOriginalSlug}`);
-        }
-        await triggerRevalidate(pathsToRevalidate);
-
         setArtSuccessMsg(
-          artStatus === 'draft' && !savedWithFallbackColumns
+          artStatus === 'draft' && statusSaved
             ? 'บันทึกบทความเป็นฉบับร่าง (Draft) สำเร็จแล้ว!'
-            : 'อัปเดตบทความและรีเฟรชหน้าเว็บสำเร็จแล้ว!'
+            : 'อัปเดตบทความและรีเฟรชหน้าเว็บ (/ , /journal , /sitemap.xml) สำเร็จแล้ว!'
         );
       } else {
-        let { error } = await supabase
-          .from('articles')
-          .insert({ ...extendedPayload, featured: false });
-
-        if (isMissingExtendedColumn(error)) {
-          savedWithFallbackColumns = true;
-          const fallbackRes = await supabase
-            .from('articles')
-            .insert({ ...basePayload, featured: false });
-          error = fallbackRes.error;
-        }
-
-        if (error) throw error;
-
-        await triggerRevalidate(['/', '/journal', `/journal/${finalSlug}`, '/sitemap.xml']);
         setArtSuccessMsg(
-          artStatus === 'draft' && !savedWithFallbackColumns
+          artStatus === 'draft' && statusSaved
             ? 'สร้างบทความฉบับร่าง (Draft) สำเร็จแล้ว!'
-            : 'เผยแพร่บทความใหม่ขึ้นเว็บไซต์สำเร็จแล้ว!'
+            : 'เผยแพร่บทความใหม่และรีเฟรชหน้าเว็บ (/ , /journal , /sitemap.xml) สำเร็จแล้ว!'
         );
       }
 
-      if (savedWithFallbackColumns) {
+      if (missingColumns.length > 0) {
         setStatusColumnNotice(
-          'หมายเหตุ: ตาราง landing.articles ยังไม่มีคอลัมน์ status หรือคอลัมน์ข้อมูลรุ่น (model_name/style_code/release_date/retail_price/show_release_specs) ระบบจึงบันทึกด้วยฟิลด์พื้นฐานก่อน — กรุณารัน ALTER SQL ใน Supabase เพื่อเปิดใช้งานครบทุกช่อง'
+          `หมายเหตุ: ตาราง landing.articles ยังไม่มีคอลัมน์ (${missingColumns.join(', ')}) ระบบจึงบันทึกฟิลด์ที่มีอยู่ก่อน — กรุณารัน ALTER TABLE ใน Supabase เพื่อเก็บแกลเลอรีหลายรูป/แท็กครบถ้วน`
         );
       }
 
@@ -739,12 +876,12 @@ export default function Us2thCmsPage() {
     }
   };
 
-  // --- FACEBOOK CAPTION COPY ---
+  // --- SOCIAL CAPTION COPY ---
   const handleCopyCaption = async (key: string, caption: string, label: string) => {
     try {
       await navigator.clipboard.writeText(caption);
       setCopiedKey(key);
-      showToast(`คัดลอกแคปชัน FB สำหรับ${label}แล้ว พร้อมวางโพสต์ทันที!`);
+      showToast(`คัดลอกข้อความสำหรับ ${label} แล้ว พร้อมวางโพสต์ทันที!`);
       setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2200);
     } catch {
       alert('เบราว์เซอร์ไม่อนุญาตให้คัดลอกอัตโนมัติ กรุณาลองอีกครั้ง');
@@ -1136,15 +1273,15 @@ export default function Us2thCmsPage() {
                     />
                   </div>
 
-                  {/* Direct Supabase Storage Image Uploader (Optional + Auto WebP) */}
+                  {/* Direct Cloudflare R2 Image Uploader (Optional + Auto WebP) */}
                   <div className="sm:col-span-2">
                     <ImageUploader
-                      label="รูปภาพสินค้า (อัปโหลดตรงเข้า Supabase หรือวางลิงก์)"
+                      label="รูปภาพสินค้า (อัปโหลดขึ้น Cloudflare R2 หรือวางลิงก์)"
                       value={dealImgUrl}
                       onChange={setDealImgUrl}
                       folder="deals"
                       adminPassword={activeAdminPassword}
-                      helperText="แนะนำให้อัปโหลดไฟล์รูปจากเครื่อง/มือถือ เพื่อให้ได้ลิงก์ถาวรจาก Supabase Storage ไม่หมดอายุเหมือนลิงก์ Facebook CDN"
+                      helperText="แนะนำให้อัปโหลดไฟล์รูปจากเครื่อง/มือถือ ระบบจะย่อ WebP และเก็บขึ้น Cloudflare R2 เป็นลิงก์ถาวร ไม่หมดอายุเหมือนลิงก์ Facebook CDN"
                     />
                   </div>
 
@@ -1627,7 +1764,7 @@ export default function Us2thCmsPage() {
                         : 'เขียนบทความ / ข่าวใหม่ (Markdown Studio)'}
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5 font-medium">
-                      รองรับโหมดฉบับร่าง (Draft) / เผยแพร่ (Published), อัปโหลดรูปลง Supabase และดูตัวอย่างหน้าบทความจริงแบบเรียลไทม์
+                      รองรับโหมด Quick Post จาก Facebook, อัปโหลดหลายรูปขึ้น Cloudflare R2, Draft/Published และดูตัวอย่างหน้าบทความจริง
                     </p>
                   </div>
                   {editingArticleId !== null && (
@@ -1636,6 +1773,7 @@ export default function Us2thCmsPage() {
                       onClick={() => {
                         resetArticleForm();
                         setArtSuccessMsg('');
+                        setLastSavedArticle(null);
                       }}
                       className="min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer font-heading"
                     >
@@ -1646,9 +1784,80 @@ export default function Us2thCmsPage() {
                 </div>
 
                 {artSuccessMsg && (
-                  <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold p-4 rounded-xl flex items-center gap-2">
-                    <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
-                    <span>{artSuccessMsg}</span>
+                  <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 p-4 sm:p-5 rounded-2xl space-y-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs sm:text-sm font-bold">
+                        <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                        <span>{artSuccessMsg}</span>
+                      </div>
+                      {lastSavedArticle && (
+                        <Link
+                          href={`/journal/${lastSavedArticle.slug}`}
+                          target="_blank"
+                          className="text-xs font-bold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1 shrink-0 underline underline-offset-2 font-heading"
+                        >
+                          <span>เปิดดูบทความ</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
+                    </div>
+
+                    {lastSavedArticle && (
+                      <div className="pt-3 border-t border-emerald-200/80 space-y-2.5">
+                        <p className="text-xs font-bold text-emerald-800 font-heading">
+                          แชร์บทความด่วนสำหรับ &ldquo;{lastSavedArticle.title}&rdquo;
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyCaption(
+                                'saved-fb',
+                                buildQuickFacebookPostCaption(lastSavedArticle),
+                                'Facebook'
+                              )
+                            }
+                            className="min-h-[46px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shadow-xs"
+                          >
+                            {copiedKey === 'saved-fb' ? (
+                              <>
+                                <Check className="w-4 h-4" />
+                                <span>คัดลอกสำหรับ Facebook แล้ว!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Share2 className="w-4 h-4" />
+                                <span>คัดลอกสำหรับ Facebook</span>
+                              </>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyCaption(
+                                'saved-line',
+                                buildLineOpenChatCaption(lastSavedArticle),
+                                'LINE OpenChat'
+                              )
+                            }
+                            className="min-h-[46px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shadow-xs"
+                          >
+                            {copiedKey === 'saved-line' ? (
+                              <>
+                                <Check className="w-4 h-4" />
+                                <span>คัดลอกสำหรับ LINE OpenChat แล้ว!</span>
+                              </>
+                            ) : (
+                              <>
+                                <MessageCircle className="w-4 h-4" />
+                                <span>คัดลอกสำหรับ LINE OpenChat</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1658,6 +1867,47 @@ export default function Us2thCmsPage() {
                     <span>{statusColumnNotice}</span>
                   </div>
                 )}
+
+                {/* Quick Post from Facebook Parser Box */}
+                <div className="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-4 sm:p-5 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest bg-blue-600 text-white px-2.5 py-0.5 rounded-full mb-1">
+                        <Wand2 className="w-3 h-3" />
+                        QUICK POST MODE
+                      </span>
+                      <label
+                        htmlFor="fb-quick-post-textarea"
+                        className="block text-sm font-bold text-slate-900 font-heading"
+                      >
+                        วางข้อความจากโพสต์ Facebook
+                      </label>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        ระบบจะแยกบรรทัดแรกเป็นหัวข้อ, สร้าง URL slug ภาษาอังกฤษ, ดึง #tags ออกจากเนื้อหา และคงการเว้นบรรทัดเดิมให้อัตโนมัติ
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleConvertFacebookPost}
+                      disabled={!fbRawPost.trim()}
+                      className="min-h-[44px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shrink-0 shadow-xs"
+                    >
+                      <Wand2 className="w-4 h-4" />
+                      <span>แปลงเป็นบทความ</span>
+                    </button>
+                  </div>
+
+                  <textarea
+                    id="fb-quick-post-textarea"
+                    rows={5}
+                    placeholder={
+                      'วางข้อความโพสต์ Facebook ที่นี่...\n\nตัวอย่าง:\nNike Air Jordan 1 Low OG สีใหม่เข้าแล้ว ไซส์ใหญ่มีครบ!\n\nรายละเอียดรุ่นใหม่ล่าสุด วัสดุหนังแท้ทั้งคู่...\n\n#US2TH #Nike #Jordan1 #รองเท้าไซส์ใหญ่'
+                    }
+                    value={fbRawPost}
+                    onChange={(e) => setFbRawPost(e.target.value)}
+                    className="w-full bg-white border border-blue-200 focus:border-blue-600 rounded-xl p-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 leading-relaxed font-sans resize-y"
+                  />
+                </div>
 
                 {/* Metadata Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
@@ -1755,15 +2005,75 @@ export default function Us2thCmsPage() {
                     />
                   </div>
 
-                  {/* Cover Image Uploader (Optional + Auto WebP) */}
+                  {/* Multi-Image Uploader (Cover + Gallery -> Cloudflare R2) */}
                   <div className="md:col-span-12">
-                    <ImageUploader
-                      label="รูปปกบทความ (Cover Image)"
-                      value={artImgUrl}
-                      onChange={setArtImgUrl}
+                    <MultiImageUploader
+                      label="รูปปกและแกลเลอรีบทความ (Cover & Gallery Images)"
+                      values={artGalleryImages}
+                      onChange={handleGalleryImagesChange}
                       folder="articles"
                       adminPassword={activeAdminPassword}
+                      helperText="รองรับอัปโหลดหลายรูปพร้อมกัน รูปแรกจะเป็นภาพปกอัตโนมัติ และหน้าบทความจะจัดแกลเลอรีสไตล์ Facebook + Lightbox ให้ทันที"
                     />
+                  </div>
+
+                  {/* Extracted / Editable Hashtags */}
+                  <div className="md:col-span-12 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-slate-700 uppercase tracking-wider font-heading flex items-center gap-1.5">
+                        <Hash className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>แท็กบทความ (#Tags สำหรับแชร์ Facebook)</span>
+                      </label>
+                      <span className="text-[11px] text-slate-500">
+                        ดึงอัตโนมัติจากโหมด Quick Post หรือพิมพ์เพิ่มได้
+                      </span>
+                    </div>
+
+                    {artTags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {artTags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700"
+                          >
+                            <span>#{tag}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveTag(tag)}
+                              aria-label={`ลบแท็ก ${tag}`}
+                              className="text-slate-400 hover:text-red-600 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="เพิ่มแท็ก เช่น US2TH หรือ NikeDunk แล้วกด Enter"
+                        value={artTagInput}
+                        onChange={(e) => setArtTagInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddManualTag();
+                          }
+                        }}
+                        className="flex-1 min-w-0 min-h-[42px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddManualTag}
+                        disabled={!artTagInput.trim()}
+                        className="min-h-[42px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>เพิ่มแท็ก</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="md:col-span-12">
@@ -1978,7 +2288,11 @@ export default function Us2thCmsPage() {
                   {filteredArticles.map((art) => {
                     const isEditing = editingArticleId === art.id;
                     const status = normalizeArticleStatus(art.status);
-                    const captionKey = `art-fb-${art.id}`;
+                    const fbCaptionKey = `art-fb-${art.id}`;
+                    const lineCaptionKey = `art-line-${art.id}`;
+                    const galleryCount = Array.isArray(art.gallery_images)
+                      ? art.gallery_images.filter(Boolean).length
+                      : 0;
 
                     return (
                       <div
@@ -2011,6 +2325,12 @@ export default function Us2thCmsPage() {
                                 <span className="text-[10px] font-mono font-bold text-slate-500 uppercase">
                                   {normalizeCategoryTag(art.category)}
                                 </span>
+                                {galleryCount > 1 && (
+                                  <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded inline-flex items-center gap-0.5">
+                                    <Images className="w-3 h-3" />
+                                    {galleryCount}
+                                  </span>
+                                )}
                               </div>
                               <h3 className="text-sm font-bold text-slate-900 line-clamp-2 leading-snug font-heading break-words">
                                 {art.title}
@@ -2041,14 +2361,16 @@ export default function Us2thCmsPage() {
                             type="button"
                             onClick={() =>
                               void handleCopyCaption(
-                                captionKey,
-                                buildArticleFacebookCaption(art),
-                                'บทความ'
+                                fbCaptionKey,
+                                art.tags && art.tags.length > 0
+                                  ? buildQuickFacebookPostCaption(art)
+                                  : buildArticleFacebookCaption(art),
+                                'Facebook'
                               )
                             }
                             className="min-h-[44px] px-3 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-800 hover:text-white border border-blue-200 hover:border-blue-600 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
                           >
-                            {copiedKey === captionKey ? (
+                            {copiedKey === fbCaptionKey ? (
                               <>
                                 <Check className="w-3.5 h-3.5" />
                                 <span>คัดลอกแล้ว</span>
@@ -2056,35 +2378,63 @@ export default function Us2thCmsPage() {
                             ) : (
                               <>
                                 <Copy className="w-3.5 h-3.5" />
-                                <span>คัดลอกโพสต์ FB</span>
+                                <span>คัดลอก FB</span>
                               </>
                             )}
                           </button>
 
-                          {status === 'published' ? (
-                            <Link
-                              href={`/journal/${art.slug}`}
-                              target="_blank"
-                              className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors font-heading"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                              <span>ดูหน้าจริง</span>
-                            </Link>
-                          ) : (
-                            <span className="min-h-[44px] px-3 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 font-heading">
-                              <FileEdit className="w-3.5 h-3.5" />
-                              <span>ยังไม่เผยแพร่</span>
-                            </span>
-                          )}
-
                           <button
                             type="button"
-                            onClick={() => void handleDeleteArticle(art)}
-                            className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
+                            onClick={() =>
+                              void handleCopyCaption(
+                                lineCaptionKey,
+                                buildLineOpenChatCaption(art),
+                                'LINE OpenChat'
+                              )
+                            }
+                            className="min-h-[44px] px-3 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-600 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>ลบ</span>
+                            {copiedKey === lineCaptionKey ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>คัดลอกแล้ว</span>
+                              </>
+                            ) : (
+                              <>
+                                <MessageCircle className="w-3.5 h-3.5" />
+                                <span>LINE OpenChat</span>
+                              </>
+                            )}
                           </button>
+
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {status === 'published' ? (
+                              <Link
+                                href={`/journal/${art.slug}`}
+                                target="_blank"
+                                title="ดูหน้าจริง"
+                                className="min-h-[44px] px-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold inline-flex items-center justify-center transition-colors font-heading"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </Link>
+                            ) : (
+                              <span
+                                title="ยังไม่เผยแพร่"
+                                className="min-h-[44px] px-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold inline-flex items-center justify-center font-heading"
+                              >
+                                <FileEdit className="w-3.5 h-3.5" />
+                              </span>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteArticle(art)}
+                              title="ลบบทความ"
+                              className="min-h-[44px] px-2 rounded-xl bg-white hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 text-xs font-bold inline-flex items-center justify-center transition-colors cursor-pointer font-heading"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );

@@ -143,3 +143,128 @@ export function buildArticleFacebookCaption(article: ArticleCaptionInput): strin
 
   return lines.join('\n');
 }
+
+export interface QuickShareArticleInput {
+  title: string;
+  slug: string;
+  content?: string | null;
+  excerpt?: string | null;
+  tags?: string[] | null;
+  category?: string | null;
+}
+
+function cleanMarkdownForSocial(markdown: string): string {
+  return markdown
+    .replace(/\r\n/g, '\n')
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function formatHashtags(tags?: string[] | null, category?: string | null): string {
+  const cleanTags = (tags || [])
+    .map((t) => t.trim().replace(/^#+/, '').replace(/\s+/g, ''))
+    .filter(Boolean);
+
+  if (cleanTags.length > 0) {
+    const unique = Array.from(new Set(cleanTags));
+    return unique.map((t) => `#${t}`).join(' ');
+  }
+
+  const categoryTag = (category || 'FOOTWEAR').trim().toUpperCase();
+  const fallbackMap: Record<string, string> = {
+    FOOTWEAR: '#US2TH #US2THJournal #สนีกเกอร์ #รองเท้าผ้าใบของแท้',
+    DROP: '#US2TH #US2THJournal #SneakerDrop #รุ่นลิมิเต็ด',
+    STREETWEAR: '#US2TH #US2THJournal #สตรีทแวร์ #StreetwearThailand',
+    'SIZE GUIDE': '#US2TH #US2THJournal #ตารางไซส์รองเท้า #รองเท้าไซส์ใหญ่',
+    COLLECTIBLES: '#US2TH #US2THJournal #ของสะสม #Collectibles',
+  };
+  return fallbackMap[categoryTag] || '#US2TH #US2THJournal #สนีกเกอร์ #สตรีทแวร์';
+}
+
+/**
+ * Quick Copy 1: For Facebook
+ * Format: Title + Content + #tags + Read more link (https://www.us2th.com/journal/[slug])
+ */
+export function buildQuickFacebookPostCaption(article: QuickShareArticleInput): string {
+  const articleUrl = `${SITE_URL}/journal/${article.slug}`;
+  const body = cleanMarkdownForSocial(article.content || article.excerpt || '');
+  const hashtagLine = formatHashtags(article.tags, article.category);
+
+  const sections: string[] = [article.title.trim()];
+  if (body) {
+    sections.push(body);
+  }
+  if (hashtagLine) {
+    sections.push(hashtagLine);
+  }
+  sections.push(`อ่านต่อได้ที่: ${articleUrl}`);
+
+  return sections.join('\n\n');
+}
+
+/**
+ * Quick Copy 2: For LINE OpenChat
+ * Format: Title + concise 3-4 line summary + Link (https://www.us2th.com/journal/[slug])
+ */
+export function buildLineOpenChatCaption(article: QuickShareArticleInput): string {
+  const articleUrl = `${SITE_URL}/journal/${article.slug}`;
+  const rawBody = cleanMarkdownForSocial(article.content || article.excerpt || '');
+
+  const rawLines = rawBody
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const summaryLines: string[] = [];
+  let charBudget = 280;
+
+  for (const line of rawLines) {
+    if (summaryLines.length >= 4 || charBudget <= 0) break;
+
+    // If the very first paragraph is one long block, wrap into 3-4 readable short lines
+    if (rawLines.length === 1 && line.length > 90) {
+      const words = line.split(/\s+/);
+      let current = '';
+      for (const word of words) {
+        if ((current + ' ' + word).trim().length > 72) {
+          if (current.trim()) {
+            summaryLines.push(current.trim());
+            if (summaryLines.length >= 4) break;
+          }
+          current = word;
+        } else {
+          current = `${current} ${word}`.trim();
+        }
+      }
+      if (summaryLines.length < 4 && current.trim()) {
+        summaryLines.push(current.trim());
+      }
+      if (words.join(' ').length > summaryLines.join(' ').length) {
+        const lastIdx = summaryLines.length - 1;
+        if (lastIdx >= 0 && !summaryLines[lastIdx].endsWith('...')) {
+          summaryLines[lastIdx] = `${summaryLines[lastIdx].replace(/[.,\s]+$/, '')}...`;
+        }
+      }
+      break;
+    }
+
+    const clipped =
+      line.length > Math.min(110, charBudget)
+        ? `${line.slice(0, Math.min(107, charBudget)).trimEnd()}...`
+        : line;
+    summaryLines.push(clipped);
+    charBudget -= clipped.length;
+  }
+
+  const sections: string[] = [article.title.trim()];
+  if (summaryLines.length > 0) {
+    sections.push(summaryLines.join('\n'));
+  }
+  sections.push(`อ่านรายละเอียดเพิ่มเติม: ${articleUrl}`);
+
+  return sections.join('\n\n');
+}

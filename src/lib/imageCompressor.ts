@@ -16,15 +16,15 @@ export function formatFileSize(bytes: number): string {
 }
 
 /**
- * Resizes an image file in the browser using HTML5 Canvas to maxWidth (default 1000px)
- * and encodes as image/webp (default quality 0.75) to keep Supabase Storage lightweight.
+ * Resizes an image file in the browser using HTML5 Canvas to maxWidth (default 1200px)
+ * and encodes as image/webp (default quality 0.8) before uploading to Cloudflare R2.
  */
 export async function compressImageToWebP(
   file: File,
   options: { maxWidth?: number; quality?: number } = {}
 ): Promise<CompressedImageResult> {
-  const maxWidth = options.maxWidth ?? 1000;
-  const quality = options.quality ?? 0.75;
+  const maxWidth = options.maxWidth ?? 1200;
+  const quality = options.quality ?? 0.8;
   const originalBytes = file.size;
 
   // Skip animated GIFs to preserve animation, or non-browser environments

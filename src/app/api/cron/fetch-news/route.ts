@@ -3,7 +3,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { normalizeCategoryTag, toBasicSlug } from '@/lib/articleUtils';
+import { downloadAndUploadImageToR2, getYearMonthPrefix } from '@/lib/r2';
 
+export const runtime = 'nodejs';
+export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
 
 interface FeedItem {
@@ -468,7 +471,33 @@ async function runFetchNews() {
     );
     const finalSlug = `${cleanSlugBase || 'us2th-news'}-${sourceHash}`;
 
-    const articlePayload = {
+    // 4. Mirror source image to Cloudflare R2 as optimized WebP (<=1200px, quality 80)
+    // Falls back gracefully to original image URL or placeholder so cron never breaks.
+    const rawCandidateImg = (candidate.imgUrl || '').trim();
+    const isRemoteCandidateImg = /^https?:\/\//i.test(rawCandidateImg);
+    let finalImgUrl = isRemoteCandidateImg ? rawCandidateImg : '/images/us2th-placeholder.svg';
+    let imageMirroredToR2 = false;
+
+    if (isRemoteCandidateImg) {
+      const yearMonth = getYearMonthPrefix();
+      const mirrored = await downloadAndUploadImageToR2(rawCandidateImg, {
+        prefix: `auto-news/${yearMonth}`,
+        filenameBase: cleanSlugBase || 'news-cover',
+        maxWidth: 1200,
+        quality: 80,
+      });
+
+      if (mirrored?.url) {
+        finalImgUrl = mirrored.url;
+        imageMirroredToR2 = true;
+      } else {
+        console.warn(
+          `Cron fetch-news: R2 image mirror failed for "${rawCandidateImg}", falling back to source/placeholder.`
+        );
+      }
+    }
+
+    const baseArticlePayload = {
       title: parsedResult.title.trim(),
       slug: finalSlug,
       excerpt:
@@ -483,24 +512,48 @@ async function runFetchNews() {
         typeof parsedResult.read_time === 'string' && parsedResult.read_time.trim()
           ? parsedResult.read_time.trim()
           : '4 min read',
-      img_url: candidate.imgUrl || '/images/us2th-placeholder.svg',
+      img_url: finalImgUrl,
       featured: false,
     };
 
-    // 4. Insert into Supabase (gracefully include source_url when column exists)
-    let insertResult = hasSourceUrlColumn
-      ? await supabaseAdmin
-          .from('articles')
-          .insert([{ ...articlePayload, source_url: candidate.link }])
-          .select()
-      : await supabaseAdmin.from('articles').insert([articlePayload]).select();
+    const optionalFields: Record<string, unknown> = {
+      status: 'published',
+      ...(finalImgUrl && finalImgUrl !== '/images/us2th-placeholder.svg'
+        ? { gallery_images: [finalImgUrl] }
+        : {}),
+      ...(hasSourceUrlColumn ? { source_url: candidate.link } : {}),
+    };
 
-    if (
-      insertResult.error &&
-      hasSourceUrlColumn &&
-      (insertResult.error.code === '42703' || insertResult.error.message?.includes('source_url'))
-    ) {
-      insertResult = await supabaseAdmin.from('articles').insert([articlePayload]).select();
+    // 5. Insert into Supabase (gracefully strips optional columns if not yet migrated in DB)
+    const mutablePayload: Record<string, unknown> = {
+      ...baseArticlePayload,
+      ...optionalFields,
+    };
+
+    let insertResult = await supabaseAdmin.from('articles').insert([mutablePayload]).select();
+
+    for (let attempt = 0; attempt < 3 && insertResult.error; attempt++) {
+      const errCode = insertResult.error.code || '';
+      const errMsg = insertResult.error.message || '';
+      if (errCode !== '42703' && errCode !== 'PGRST204' && !/column|schema cache/i.test(errMsg)) {
+        break;
+      }
+
+      let removedAny = false;
+      for (const optKey of ['gallery_images', 'status', 'source_url']) {
+        if (optKey in mutablePayload && errMsg.includes(optKey)) {
+          delete mutablePayload[optKey];
+          removedAny = true;
+        }
+      }
+
+      if (!removedAny) {
+        // Fallback directly to base payload if an unrecognized optional column triggered the error
+        insertResult = await supabaseAdmin.from('articles').insert([baseArticlePayload]).select();
+        break;
+      }
+
+      insertResult = await supabaseAdmin.from('articles').insert([mutablePayload]).select();
     }
 
     if (insertResult.error) {
@@ -509,22 +562,23 @@ async function runFetchNews() {
         {
           success: false,
           error: insertResult.error.message,
-          preview: articlePayload,
+          preview: baseArticlePayload,
         },
         { status: 500 }
       );
     }
 
-    // 5. Revalidate homepage, journal archive, new article page, and sitemap
+    // 6. Revalidate homepage, journal archive, new article page, and sitemap immediately
     revalidatePath('/');
     revalidatePath('/journal');
-    revalidatePath(`/journal/${articlePayload.slug}`);
+    revalidatePath(`/journal/${baseArticlePayload.slug}`);
     revalidatePath('/sitemap.xml');
 
     return NextResponse.json({
       success: true,
       message: 'สร้างและเผยแพร่บทความข่าวสารสตรีทแวร์ใหม่เรียบร้อยแล้ว',
-      article: insertResult.data?.[0] || articlePayload,
+      imageMirroredToR2,
+      article: insertResult.data?.[0] || mutablePayload,
     });
   } catch (error: unknown) {
     console.error('Fetch news error:', error);
