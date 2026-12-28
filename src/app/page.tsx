@@ -51,7 +51,7 @@ export default async function Home() {
         .eq('is_visible', true)
         .order('is_pinned', { ascending: false })
         .order('created_at', { ascending: false })
-        .limit(12),
+        .limit(60),
     ]);
 
     if (!promosRes.error && promosRes.data) {

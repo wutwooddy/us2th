@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export interface DeliveryRecord {
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest) {
       .select('*')
       .order('is_pinned', { ascending: false })
       .order('created_at', { ascending: false })
-      .limit(100);
+      .limit(200);
 
     if (error) {
       if (isMissingTableError(error)) {
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
       tableMissing: false,
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'ไม่สามารถโหลดผลงานจัดส่งได้';
+    const msg = err instanceof Error ? err.message : 'ไม่สามารถโหลดรูปส่งมอบได้';
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }
@@ -72,34 +73,51 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as Partial<DeliveryRecord>;
-    const title = String(body.title || '').trim();
-    const country = String(body.country || '').trim() || 'USA 🇺🇸';
-    const category = String(body.category || '').trim() || 'รองเท้าสนีกเกอร์';
-    const price = String(body.price || '').trim();
+    const body = (await request.json()) as Partial<DeliveryRecord> & {
+      images?: string[];
+    };
 
-    if (!title || !price) {
+    const bulkUrls = Array.isArray(body.images)
+      ? Array.from(
+          new Set(
+            body.images
+              .map((u) => (typeof u === 'string' ? u.trim() : ''))
+              .filter(Boolean)
+          )
+        )
+      : [];
+
+    const singleUrl = typeof body.image_url === 'string' ? body.image_url.trim() : '';
+    const urlsToInsert = bulkUrls.length > 0 ? bulkUrls : singleUrl ? [singleUrl] : [];
+
+    if (urlsToInsert.length === 0) {
       return NextResponse.json(
-        { success: false, error: 'กรุณากรอกชื่อสินค้าและราคาเหมาจบ' },
+        { success: false, error: 'กรุณาอัปโหลดหรือระบุลิงก์รูปภาพอย่างน้อย 1 รูป' },
         { status: 400 }
       );
     }
 
+    const baseTitle = String(body.title || '').trim() || 'US2TH Delivery';
+    const baseCountry = String(body.country || '').trim();
+    const baseCategory = String(body.category || '').trim() || 'Delivery';
+    const basePrice = String(body.price || '').trim();
+    const isVisible = body.is_visible !== false;
+    const isPinned = Boolean(body.is_pinned);
+
+    const rows = urlsToInsert.map((url) => ({
+      title: baseTitle,
+      country: baseCountry,
+      category: baseCategory,
+      price: basePrice,
+      image_url: url,
+      is_visible: isVisible,
+      is_pinned: isPinned,
+    }));
+
     const { data, error } = await supabaseAdmin
       .from('deliveries')
-      .insert([
-        {
-          title,
-          country,
-          category,
-          price,
-          image_url: body.image_url?.trim() || null,
-          is_visible: body.is_visible !== false,
-          is_pinned: Boolean(body.is_pinned),
-        },
-      ])
-      .select()
-      .single();
+      .insert(rows)
+      .select();
 
     if (error) {
       if (isMissingTableError(error)) {
@@ -117,9 +135,14 @@ export async function POST(request: NextRequest) {
     }
 
     revalidatePath('/');
-    return NextResponse.json({ success: true, delivery: data });
+    return NextResponse.json({
+      success: true,
+      count: data?.length ?? rows.length,
+      delivery: data?.[0] || null,
+      deliveries: data || [],
+    });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'บันทึกผลงานจัดส่งไม่สำเร็จ';
+    const msg = err instanceof Error ? err.message : 'บันทึกรูปส่งมอบไม่สำเร็จ';
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }
@@ -139,10 +162,10 @@ export async function PATCH(request: NextRequest) {
     }
 
     const updatePayload: Record<string, unknown> = {};
-    if (body.title !== undefined) updatePayload.title = body.title.trim();
-    if (body.country !== undefined) updatePayload.country = body.country.trim();
-    if (body.category !== undefined) updatePayload.category = body.category.trim();
-    if (body.price !== undefined) updatePayload.price = body.price.trim();
+    if (body.title !== undefined) updatePayload.title = String(body.title || '').trim() || 'US2TH Delivery';
+    if (body.country !== undefined) updatePayload.country = String(body.country || '').trim();
+    if (body.category !== undefined) updatePayload.category = String(body.category || '').trim() || 'Delivery';
+    if (body.price !== undefined) updatePayload.price = String(body.price || '').trim();
     if (body.image_url !== undefined) {
       updatePayload.image_url = body.image_url ? body.image_url.trim() : null;
     }
@@ -163,7 +186,7 @@ export async function PATCH(request: NextRequest) {
     revalidatePath('/');
     return NextResponse.json({ success: true, delivery: data });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'อัปเดตผลงานจัดส่งไม่สำเร็จ';
+    const msg = err instanceof Error ? err.message : 'อัปเดตรายการไม่สำเร็จ';
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }
@@ -182,15 +205,27 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    const { error } = await supabaseAdmin.from('deliveries').delete().eq('id', body.id);
+    const { data, error } = await supabaseAdmin
+      .from('deliveries')
+      .delete()
+      .eq('id', body.id)
+      .select('id');
+
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    }
+
+    if (!data || data.length === 0) {
+      return NextResponse.json(
+        { success: false, error: `ไม่พบรูปที่ต้องการลบ (id: ${body.id})` },
+        { status: 404 }
+      );
     }
 
     revalidatePath('/');
     return NextResponse.json({ success: true });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'ลบผลงานจัดส่งไม่สำเร็จ';
+    const msg = err instanceof Error ? err.message : 'ลบรูปไม่สำเร็จ';
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }

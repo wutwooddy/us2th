@@ -1,15 +1,15 @@
 'use client';
 
-import React from 'react';
-import { MapPin, CheckCircle, Pin } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, X, Plus } from 'lucide-react';
 import SafeImage from '@/components/SafeImage';
 
 export interface DeliveryItem {
   id: number;
-  title: string;
-  country: string;
-  category: string;
-  price: string;
+  title?: string | null;
+  country?: string | null;
+  category?: string | null;
+  price?: string | null;
   image_url: string | null;
   is_visible?: boolean;
   is_pinned?: boolean;
@@ -19,163 +19,355 @@ export interface DeliveryItem {
 export const defaultDeliveredItems: DeliveryItem[] = [
   {
     id: 1,
-    title: 'Air Jordan 1 Retro Travis Scott',
-    category: 'รองเท้าสนีกเกอร์',
-    country: 'USA 🇺🇸',
-    price: '34,500 THB',
+    title: 'US2TH Delivery 1',
     image_url:
-      'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&q=80&w=400',
+      'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&q=80&w=600',
     is_visible: true,
     is_pinned: false,
   },
   {
     id: 2,
-    title: 'Supreme Box Logo Sweatshirt',
-    category: 'เสื้อผ้าสตรีทแวร์',
-    country: 'USA 🇺🇸',
-    price: '28,900 THB',
+    title: 'US2TH Delivery 2',
     image_url:
-      'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&q=80&w=400',
+      'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&q=80&w=600',
     is_visible: true,
     is_pinned: false,
   },
   {
     id: 3,
-    title: 'Bearbrick Karimoku 400%',
-    category: 'ของสะสมหายาก',
-    country: 'Hong Kong 🇭🇰',
-    price: '112,000 THB',
+    title: 'US2TH Delivery 3',
     image_url:
-      'https://images.unsplash.com/photo-1559563458-527698bf5295?auto=format&fit=crop&q=80&w=400',
+      'https://images.unsplash.com/photo-1559563458-527698bf5295?auto=format&fit=crop&q=80&w=600',
     is_visible: true,
     is_pinned: false,
   },
   {
     id: 4,
-    title: 'Nike SB Dunk Low Travis Scott',
-    category: 'รองเท้าสนีกเกอร์',
-    country: 'UK 🇬🇧',
-    price: '46,000 THB',
+    title: 'US2TH Delivery 4',
     image_url:
-      'https://images.unsplash.com/photo-1600185365483-26d7a4cc7519?auto=format&fit=crop&q=80&w=400',
+      'https://images.unsplash.com/photo-1600185365483-26d7a4cc7519?auto=format&fit=crop&q=80&w=600',
     is_visible: true,
     is_pinned: false,
   },
   {
     id: 5,
-    title: 'Yeezy Boost 350 V2 Zebra',
-    category: 'รองเท้าสนีกเกอร์',
-    country: 'South Korea 🇰🇷',
-    price: '12,900 THB',
+    title: 'US2TH Delivery 5',
     image_url:
-      'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&q=80&w=400',
+      'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&q=80&w=600',
     is_visible: true,
     is_pinned: false,
   },
   {
     id: 6,
-    title: 'Nike Zoom Vaporfly 3',
-    category: 'รองเท้าสนีกเกอร์',
-    country: 'Singapore 🇸🇬',
-    price: '9,800 THB',
+    title: 'US2TH Delivery 6',
     image_url:
-      'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&q=80&w=400',
+      'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&q=80&w=600',
     is_visible: true,
     is_pinned: false,
   },
 ];
+
+const INITIAL_VISIBLE_COUNT = 18;
+const LOAD_MORE_STEP = 18;
 
 export default function DeliveredGallery({
   initialDeliveries,
 }: {
   initialDeliveries?: DeliveryItem[];
 }) {
-  const liveDeliveries = (initialDeliveries || []).filter(
-    (item) => item.is_visible !== false
-  );
-  const itemsToRender =
-    liveDeliveries.length > 0 ? liveDeliveries : defaultDeliveredItems;
+  const photos = useMemo(() => {
+    const live = (initialDeliveries || []).filter(
+      (item) => item.is_visible !== false && Boolean(item.image_url?.trim())
+    );
+    return live.length > 0 ? live : defaultDeliveredItems;
+  }, [initialDeliveries]);
+
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const contentBoxRef = useRef<HTMLDivElement>(null);
+  const touchStartXRef = useRef<number | null>(null);
+
+  const visiblePhotos = photos.slice(0, visibleCount);
+  const remainingCount = Math.max(0, photos.length - visiblePhotos.length);
+  const hasMultiple = photos.length > 1;
+
+  const openLightbox = useCallback((index: number) => {
+    setActiveIndex(index);
+  }, []);
+
+  const closeLightbox = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (dialog?.open) {
+      dialog.close();
+    } else {
+      setActiveIndex(null);
+    }
+  }, []);
+
+  const goPrev = useCallback(() => {
+    setActiveIndex((prev) => {
+      if (prev === null || photos.length <= 1) return prev;
+      return (prev - 1 + photos.length) % photos.length;
+    });
+  }, [photos.length]);
+
+  const goNext = useCallback(() => {
+    setActiveIndex((prev) => {
+      if (prev === null || photos.length <= 1) return prev;
+      return (prev + 1) % photos.length;
+    });
+  }, [photos.length]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (activeIndex !== null && !dialog.open) {
+      dialog.showModal();
+    } else if (activeIndex === null && dialog.open) {
+      dialog.close();
+    }
+  }, [activeIndex]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const handleClose = () => {
+      dialog.returnValue = '';
+      setActiveIndex(null);
+    };
+
+    dialog.addEventListener('close', handleClose);
+    return () => {
+      dialog.removeEventListener('close', handleClose);
+    };
+  }, []);
+
+  // Light-dismiss fallback for browsers without native <dialog closedby="any"> support (e.g. Safari)
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || typeof HTMLDialogElement === 'undefined') return;
+    if ('closedBy' in HTMLDialogElement.prototype) return;
+
+    const isOutsideContent = (e: PointerEvent) => {
+      const box = contentBoxRef.current;
+      if (!box) return e.target === dialog;
+      const r = box.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    };
+
+    let pressedOutside = false;
+    const onPointerDown = (e: PointerEvent) => {
+      pressedOutside = isOutsideContent(e);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutsideContent(e) && dialog.open) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener('pointerdown', onPointerDown);
+    dialog.addEventListener('pointerup', onPointerUp);
+    return () => {
+      dialog.removeEventListener('pointerdown', onPointerDown);
+      dialog.removeEventListener('pointerup', onPointerUp);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeIndex === null || !hasMultiple) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNext();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeIndex, hasMultiple, goPrev, goNext]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!hasMultiple || touchStartXRef.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? null;
+    if (endX === null) return;
+    const delta = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(delta) >= 45) {
+      if (delta > 0) goPrev();
+      else goNext();
+    }
+  };
 
   return (
     <section
       id="showcase"
-      className="w-full bg-[#FBFBFA] py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-[#E5E5E0] text-[#111111] relative overflow-x-hidden"
+      className="w-full bg-[#FBFBFA] py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#E5E5E0] text-[#111111] relative overflow-x-hidden"
     >
       <div className="max-w-[1400px] mx-auto">
-        {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between border-b border-[#E5E5E0] pb-6 mb-10 gap-3">
-          <div className="text-left">
-            <div className="inline-flex items-center gap-2 mb-2">
-              <span className="text-xs font-semibold text-[#059669] uppercase tracking-wider font-heading">
-                ประวัติการส่งมอบจริง
-              </span>
-            </div>
-            <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-[#111111] font-heading">
-              ผลงานจัดส่งล่าสุด
+        {/* Casual, Modern Section Header */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-[#E5E5E0] pb-4 mb-5 sm:mb-6 gap-2 text-left">
+          <div>
+            <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-[#111111] font-heading">
+              DELIVERY GALLERY
             </h2>
+            <p className="text-xs sm:text-sm text-[#666666] mt-1 font-sans">
+              รูปแพ็กจริง ส่งจริง อัปเดตเรื่อยๆ
+            </p>
           </div>
-
-          <div className="text-sm font-medium text-[#555555] font-sans flex items-center gap-2">
-            <CheckCircle className="w-4 h-4 text-[#059669] shrink-0" />
-            <span>จัดส่งสำเร็จแล้วกว่า 1,240 รายการทั่วไทย</span>
-          </div>
+          <span className="text-[11px] font-mono font-semibold text-[#777777] uppercase tracking-wider">
+            {photos.length} PHOTOS
+          </span>
         </div>
 
-        {/* Gallery Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
-          {itemsToRender.map((item) => (
-            <div
+        {/* Photo-Only IG Profile / Mosaic Grid (3 cols mobile, 5-6 cols desktop) */}
+        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-1.5 sm:gap-2">
+          {visiblePhotos.map((item, idx) => (
+            <button
               key={item.id}
-              className="bg-white border border-[#E5E5E0] hover:border-[#D4D4CE] rounded-2xl overflow-hidden shadow-2xs hover:shadow-xs flex flex-col justify-between transition-all group text-left min-w-0"
+              type="button"
+              onClick={() => openLightbox(idx)}
+              aria-label={`เปิดดูรูปส่งมอบที่ ${idx + 1} จาก ${photos.length}`}
+              className="group relative aspect-square w-full overflow-hidden rounded-md sm:rounded-lg bg-[#F0F0EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] cursor-pointer block"
             >
-              {/* Thumbnail image */}
-              <div className="aspect-square relative overflow-hidden bg-[#F4F4F0]">
-                <SafeImage
-                  src={item.image_url}
-                  alt={item.title}
-                  loading="lazy"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-
-                {item.is_pinned && (
-                  <div className="absolute top-2 left-2 bg-[#111111]/90 text-white text-[10px] font-bold px-2 py-0.5 rounded inline-flex items-center gap-1 font-heading">
-                    <Pin className="w-2.5 h-2.5 text-amber-400" />
-                    <span>เด่น</span>
-                  </div>
-                )}
-
-                {/* Origin tag */}
-                <div className="absolute bottom-2 left-2 bg-white/90 backdrop-blur-xs text-[#111111] text-[11px] font-medium px-2 py-0.5 rounded flex items-center gap-1 border border-[#D4D4CE] max-w-[calc(100%-1rem)]">
-                  <MapPin className="w-3 h-3 text-[#059669] shrink-0" />
-                  <span className="truncate">{item.country}</span>
-                </div>
-              </div>
-
-              {/* Text info with clear large price tag */}
-              <div className="p-3.5 flex flex-col justify-between flex-grow min-w-0">
-                <div className="min-w-0">
-                  <span className="text-[11px] font-semibold text-[#059669] uppercase tracking-wider block mb-1 truncate">
-                    {item.category}
-                  </span>
-                  <h3
-                    className="text-xs sm:text-sm font-bold text-[#111111] line-clamp-2 leading-snug font-sans mb-2 break-words"
-                    title={item.title}
-                  >
-                    {item.title}
-                  </h3>
-                </div>
-
-                <div className="pt-2 border-t border-[#E5E5E0]">
-                  <span className="text-[11px] text-[#777777] block">ราคาเหมาจบ:</span>
-                  <span className="text-sm font-extrabold text-[#111111] font-mono break-words">
-                    {item.price}
-                  </span>
-                </div>
-              </div>
-            </div>
+              <SafeImage
+                src={item.image_url}
+                alt={item.title?.trim() || `US2TH Delivery Photo ${idx + 1}`}
+                loading="lazy"
+                className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+              />
+            </button>
           ))}
         </div>
+
+        {/* Load More Button when more photos exist */}
+        {remainingCount > 0 && (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_STEP)}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white hover:bg-[#111111] text-[#111111] hover:text-white border border-[#D4D4CE] hover:border-[#111111] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading"
+            >
+              <Plus className="w-4 h-4" />
+              <span>ดูเพิ่มเติม (+{remainingCount})</span>
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* Native Modal <dialog> Lightbox (No watermark, No right-click block) */}
+      <dialog
+        ref={dialogRef}
+        aria-label="ดูรูปภาพ Delivery Gallery ขนาดเต็ม"
+        {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
+        className="lightbox-dialog m-auto p-0 bg-transparent border-0 max-w-none max-h-none w-[min(96vw,1120px)] h-[min(94vh,860px)] flex-col items-center justify-center overflow-visible"
+      >
+        {activeIndex !== null && photos[activeIndex] && (
+          <div
+            ref={contentBoxRef}
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="relative w-full h-full flex flex-col items-center justify-between gap-3 py-2 sm:py-4 select-none"
+          >
+            {/* Top Bar */}
+            <div className="w-full flex items-center justify-between gap-3 px-2 sm:px-4 z-10">
+              <div className="px-3 py-1.5 rounded-full bg-black/65 border border-white/15 text-white text-xs font-mono font-bold">
+                {activeIndex + 1} / {photos.length}
+              </div>
+
+              <button
+                type="button"
+                onClick={closeLightbox}
+                autoFocus
+                aria-label="ปิดหน้าต่างรูปภาพ"
+                className="w-11 h-11 rounded-full bg-black/65 hover:bg-white text-white hover:text-black border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Main Image Stage with Prev / Next */}
+            <div className="relative flex-1 min-h-0 w-full flex items-center justify-center px-2 sm:px-14">
+              {hasMultiple && (
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  aria-label="รูปก่อนหน้า"
+                  className="absolute left-1 sm:left-2 top-1/2 -translate-y-1/2 z-10 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-black/65 hover:bg-white text-white hover:text-black border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-6 h-6" />
+                </button>
+              )}
+
+              <div className="w-full h-full flex items-center justify-center">
+                <SafeImage
+                  src={photos[activeIndex].image_url}
+                  alt={photos[activeIndex].title?.trim() || `Delivery Photo ${activeIndex + 1}`}
+                  className="max-w-full max-h-[calc(92vh-140px)] w-auto h-auto object-contain rounded-xl shadow-2xl"
+                />
+              </div>
+
+              {hasMultiple && (
+                <button
+                  type="button"
+                  onClick={goNext}
+                  aria-label="รูปถัดไป"
+                  className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 z-10 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-black/65 hover:bg-white text-white hover:text-black border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-6 h-6" />
+                </button>
+              )}
+            </div>
+
+            {/* Thumbnail Strip */}
+            {hasMultiple && (
+              <div className="w-full max-w-2xl overflow-x-auto px-2 pb-1">
+                <div className="flex items-center justify-center gap-2 w-max mx-auto">
+                  {photos.map((thumb, idx) => {
+                    const isCurrent = idx === activeIndex;
+                    return (
+                      <button
+                        key={`del-thumb-${thumb.id}`}
+                        type="button"
+                        onClick={() => setActiveIndex(idx)}
+                        aria-label={`ไปยังรูปที่ ${idx + 1}`}
+                        className={`w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${
+                          isCurrent
+                            ? 'border-emerald-400 scale-105 opacity-100'
+                            : 'border-white/20 opacity-55 hover:opacity-90'
+                        }`}
+                      >
+                        <SafeImage
+                          src={thumb.image_url}
+                          alt={`ภาพย่อที่ ${idx + 1}`}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </dialog>
     </section>
   );
 }
