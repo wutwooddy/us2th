@@ -17,6 +17,17 @@ interface EditorialNewsFeedProps {
   moreHeading?: string;
 }
 
+function CoverWatermark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute bottom-2 right-2.5 z-[5] opacity-35 pointer-events-none select-none font-mono font-bold text-[10px] tracking-[0.14em] uppercase text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+    >
+      us2th
+    </span>
+  );
+}
+
 function getHeroBadgeLabel(article: Article): string {
   const cat = normalizeCategoryTag(article.category);
   if (cat === 'DROP') return 'HOT DROP';
@@ -64,6 +75,8 @@ export default function EditorialNewsFeed({
               alt={heroArticle.title}
               fetchPriority={heroPriority ? 'high' : undefined}
               loading={heroPriority ? undefined : 'lazy'}
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
               className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
             />
 
@@ -72,6 +85,7 @@ export default function EditorialNewsFeed({
               aria-hidden="true"
               className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/10 transition-opacity duration-300 group-hover:from-black/92"
             />
+            <CoverWatermark />
 
             {/* Top-Left Editorial Tag */}
             <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-1.5 z-10">
@@ -284,12 +298,15 @@ export default function EditorialNewsFeed({
                         src={article.img_url}
                         alt={article.title}
                         loading="lazy"
+                        draggable={false}
+                        onContextMenu={(e) => e.preventDefault()}
                         className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
                       />
                       <div
                         aria-hidden="true"
                         className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/5"
                       />
+                      <CoverWatermark />
 
                       <div className="relative z-10 h-full min-h-[248px] p-4 flex flex-col justify-between">
                         <div className="flex items-center justify-between gap-2">
@@ -350,13 +367,16 @@ export default function EditorialNewsFeed({
 
                   {/* Tablet & Desktop (sm+): Compact Image + 2-Line Title Card */}
                   <div className="hidden sm:flex flex-col h-full bg-white border border-[#E5E5E0] hover:border-[#111111]/35 rounded-xl overflow-hidden transition-colors">
-                    <div className="aspect-[16/10] w-full overflow-hidden bg-[#F4F4F0] border-b border-[#EDEDE8]">
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F4F4F0] border-b border-[#EDEDE8]">
                       <SafeImage
                         src={article.img_url}
                         alt={article.title}
                         loading="lazy"
+                        draggable={false}
+                        onContextMenu={(e) => e.preventDefault()}
                         className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                       />
+                      <CoverWatermark />
                     </div>
 
                     <div className="p-3.5 sm:p-4 flex flex-col justify-between flex-1 gap-2.5 min-w-0">

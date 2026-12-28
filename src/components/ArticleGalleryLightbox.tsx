@@ -7,12 +7,35 @@ import SafeImage, { US2TH_PLACEHOLDER_SRC } from '@/components/SafeImage';
 interface ArticleGalleryLightboxProps {
   images: string[];
   title: string;
+  showImageCredit?: boolean;
+  imageCredit?: string | null;
+}
+
+function ImageWatermark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute bottom-2 right-2.5 z-[5] opacity-35 pointer-events-none select-none font-mono font-bold text-[10px] sm:text-[11px] tracking-[0.14em] uppercase text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+    >
+      us2th
+    </span>
+  );
 }
 
 export default function ArticleGalleryLightbox({
   images,
   title,
+  showImageCredit = false,
+  imageCredit = null,
 }: ArticleGalleryLightboxProps) {
+  const cleanCredit =
+    showImageCredit && typeof imageCredit === 'string'
+      ? imageCredit.trim().replace(/^cr\.?\s*/i, '').trim()
+      : '';
+
+  const preventContextMenu = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+  }, []);
   const validImages = useMemo(
     () =>
       Array.from(
@@ -161,13 +184,23 @@ export default function ArticleGalleryLightbox({
   // Fallback placeholder if no images at all
   if (validImages.length === 0) {
     return (
-      <div className="w-full aspect-[16/10] relative rounded-xl overflow-hidden mb-7 bg-[#F4F4F0] border border-[#E5E5E0]">
-        <SafeImage
-          src={US2TH_PLACEHOLDER_SRC}
-          alt={title}
-          fetchPriority="high"
-          className="w-full h-full object-cover"
-        />
+      <div className="mb-7">
+        <div className="w-full aspect-[16/10] relative rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] select-none">
+          <SafeImage
+            src={US2TH_PLACEHOLDER_SRC}
+            alt={title}
+            fetchPriority="high"
+            draggable={false}
+            onContextMenu={preventContextMenu}
+            className="w-full h-full object-cover"
+          />
+          <ImageWatermark />
+        </div>
+        {cleanCredit && (
+          <p className="text-[11px] text-[#888888] mt-2 font-sans">
+            Cr. {cleanCredit}
+          </p>
+        )}
       </div>
     );
   }
@@ -182,18 +215,22 @@ export default function ArticleGalleryLightbox({
       key={`${src}-${index}`}
       type="button"
       onClick={() => openLightbox(index)}
+      onContextMenu={preventContextMenu}
       aria-label={`เปิดดูรูปที่ ${index + 1} จาก ${validImages.length} ของบทความ ${title}`}
-      className={`group relative overflow-hidden bg-[#F4F4F0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] cursor-pointer block w-full ${className}`}
+      className={`group relative overflow-hidden bg-[#F4F4F0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] cursor-pointer block w-full select-none ${className}`}
     >
       <SafeImage
         src={src}
         alt={`${title} - ภาพที่ ${index + 1}`}
         fetchPriority={index === 0 ? 'high' : undefined}
         loading={index === 0 ? undefined : 'lazy'}
+        draggable={false}
+        onContextMenu={preventContextMenu}
         className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
       />
+      <ImageWatermark />
       {overlayCount && overlayCount > 0 ? (
-        <div className="absolute inset-0 bg-black/60 group-hover:bg-black/50 transition-colors flex flex-col items-center justify-center text-white">
+        <div className="absolute inset-0 bg-black/60 group-hover:bg-black/50 transition-colors flex flex-col items-center justify-center text-white z-10">
           <span className="text-2xl sm:text-3xl font-bold font-heading tracking-tight">
             +{overlayCount}
           </span>
@@ -204,7 +241,7 @@ export default function ArticleGalleryLightbox({
       ) : (
         <span
           aria-hidden="true"
-          className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-lg bg-black/55 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none"
+          className="absolute top-2.5 right-2.5 w-8 h-8 rounded-lg bg-black/55 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none"
         >
           <Expand className="w-4 h-4" />
         </span>
@@ -266,10 +303,19 @@ export default function ArticleGalleryLightbox({
           </div>
         )}
 
-        {count > 1 && (
-          <p className="text-[11px] text-[#666666] mt-2 text-right font-sans">
-            คลิกที่รูปภาพเพื่อขยายขนาดเต็มและเลื่อนดูทั้งหมด ({count} รูป)
-          </p>
+        {(count > 1 || cleanCredit) && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans">
+            {cleanCredit ? (
+              <p className="text-[#888888]">Cr. {cleanCredit}</p>
+            ) : (
+              <span />
+            )}
+            {count > 1 && (
+              <p className="text-[#666666] text-right">
+                คลิกที่รูปภาพเพื่อขยายขนาดเต็มและเลื่อนดูทั้งหมด ({count} รูป)
+              </p>
+            )}
+          </div>
         )}
       </div>
 
@@ -318,11 +364,16 @@ export default function ArticleGalleryLightbox({
               )}
 
               <div className="w-full h-full flex items-center justify-center">
-                <SafeImage
-                  src={validImages[activeIndex]}
-                  alt={`${title} - ภาพที่ ${activeIndex + 1}`}
-                  className="max-w-full max-h-full w-auto h-auto object-contain rounded-xl shadow-2xl"
-                />
+                <div className="relative inline-flex max-w-full max-h-full items-center justify-center">
+                  <SafeImage
+                    src={validImages[activeIndex]}
+                    alt={`${title} - ภาพที่ ${activeIndex + 1}`}
+                    draggable={false}
+                    onContextMenu={preventContextMenu}
+                    className="max-w-full max-h-[calc(92vh-140px)] w-auto h-auto object-contain rounded-xl shadow-2xl"
+                  />
+                  <ImageWatermark />
+                </div>
               </div>
 
               {hasMultiple && (
@@ -359,6 +410,8 @@ export default function ArticleGalleryLightbox({
                           src={thumbSrc}
                           alt={`ภาพย่อที่ ${idx + 1}`}
                           loading="lazy"
+                          draggable={false}
+                          onContextMenu={preventContextMenu}
                           className="w-full h-full object-cover"
                         />
                       </button>

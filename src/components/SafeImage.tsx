@@ -28,6 +28,8 @@ interface SafeImageProps {
   loading?: 'eager' | 'lazy';
   fetchPriority?: 'high' | 'low' | 'auto';
   decoding?: 'sync' | 'async' | 'auto';
+  draggable?: boolean;
+  onContextMenu?: React.MouseEventHandler<HTMLImageElement>;
   onBroken?: () => void;
 }
 
@@ -39,6 +41,8 @@ export default function SafeImage({
   loading,
   fetchPriority,
   decoding = 'async',
+  draggable,
+  onContextMenu,
   onBroken,
 }: SafeImageProps) {
   const validSrc = normalizeImageUrl(src);
@@ -80,6 +84,8 @@ export default function SafeImage({
       loading={fetchPriority === 'high' ? undefined : loading}
       fetchPriority={fetchPriority && fetchPriority !== 'auto' ? fetchPriority : undefined}
       decoding={decoding}
+      draggable={draggable}
+      onContextMenu={onContextMenu}
       onError={handleError}
     />
   );

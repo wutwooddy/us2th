@@ -94,6 +94,8 @@ interface Article {
   release_date?: string | null;
   retail_price?: string | null;
   show_release_specs?: boolean | null;
+  show_image_credit?: boolean | null;
+  image_credit?: string | null;
   created_at: string;
 }
 
@@ -253,6 +255,8 @@ export default function Us2thCmsPage() {
   const [artReleaseDate, setArtReleaseDate] = useState('');
   const [artRetailPrice, setArtRetailPrice] = useState('');
   const [artShowReleaseSpecs, setArtShowReleaseSpecs] = useState(false);
+  const [artShowImageCredit, setArtShowImageCredit] = useState(false);
+  const [artImageCredit, setArtImageCredit] = useState('');
   const [artSaveLoading, setArtSaveLoading] = useState(false);
   const [artSuccessMsg, setArtSuccessMsg] = useState('');
   const [lastSavedArticle, setLastSavedArticle] = useState<SavedArticleSnapshot | null>(null);
@@ -419,6 +423,8 @@ export default function Us2thCmsPage() {
     setArtReleaseDate('');
     setArtRetailPrice('');
     setArtShowReleaseSpecs(false);
+    setArtShowImageCredit(false);
+    setArtImageCredit('');
   };
 
   const handleGalleryImagesChange = (nextUrls: string[]) => {
@@ -750,6 +756,8 @@ export default function Us2thCmsPage() {
     setArtReleaseDate(art.release_date || '');
     setArtRetailPrice(art.retail_price || '');
     setArtShowReleaseSpecs(Boolean(art.show_release_specs));
+    setArtShowImageCredit(Boolean(art.show_image_credit));
+    setArtImageCredit(art.image_credit || '');
     setTimeout(() => {
       articleFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 50);
@@ -815,6 +823,8 @@ export default function Us2thCmsPage() {
           release_date: artReleaseDate.trim() || null,
           retail_price: artRetailPrice.trim() || null,
           show_release_specs: artShowReleaseSpecs,
+          show_image_credit: artShowImageCredit,
+          image_credit: artImageCredit.trim() || null,
         }),
       });
 
@@ -2074,6 +2084,46 @@ export default function Us2thCmsPage() {
                       adminPassword={activeAdminPassword}
                       helperText="รองรับอัปโหลดหลายรูปพร้อมกัน รูปแรกจะเป็นภาพปกอัตโนมัติ และหน้าบทความจะจัดแกลเลอรีสไตล์ Facebook + Lightbox ให้ทันที"
                     />
+                  </div>
+
+                  {/* Optional Image Credit (Plain text only, NO link back) */}
+                  <div className="md:col-span-12 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={artShowImageCredit}
+                          onChange={(e) => setArtShowImageCredit(e.target.checked)}
+                          className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600 cursor-pointer"
+                        />
+                        <span className="text-xs sm:text-sm font-bold text-slate-900 font-heading">
+                          แสดงเครดิตรูปภาพ (Cr.)
+                        </span>
+                      </label>
+                      <span className="text-[11px] text-slate-500">
+                        แสดงข้อความจางๆ ใต้รูปภาพเท่านั้น (ไม่มีลิงก์ออกไปเว็บอื่น)
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      <div className="relative flex-1 min-w-0">
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400 pointer-events-none">
+                          Cr.
+                        </span>
+                        <input
+                          type="text"
+                          placeholder="เช่น Hypebeast, Nike, SOMEWHERE (เว้นว่างได้)"
+                          value={artImageCredit}
+                          onChange={(e) => setArtImageCredit(e.target.value)}
+                          className="w-full min-h-[42px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl pl-11 pr-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
+                        />
+                      </div>
+                      {artShowImageCredit && artImageCredit.trim() && (
+                        <span className="text-xs text-slate-500 bg-white border border-slate-200 px-3 py-2 rounded-xl shrink-0">
+                          ตัวอย่าง: <span className="text-slate-400">Cr. {artImageCredit.trim().replace(/^cr\.?\s*/i, '')}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Extracted / Editable Hashtags */}

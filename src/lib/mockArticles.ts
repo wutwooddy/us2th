@@ -16,6 +16,8 @@ export interface Article {
   release_date?: string | null;
   retail_price?: string | null;
   show_release_specs?: boolean | null;
+  show_image_credit?: boolean | null;
+  image_credit?: string | null;
   created_at: string;
   date: string;
 }

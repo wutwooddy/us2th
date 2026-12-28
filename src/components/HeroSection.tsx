@@ -238,6 +238,8 @@ export default function HeroSection({
                   src={featuredStory.img_url}
                   alt={featuredStory.title}
                   fetchPriority="high"
+                  draggable={false}
+                  onContextMenu={(e) => e.preventDefault()}
                   className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700 ease-out"
                 />
 
@@ -246,6 +248,13 @@ export default function HeroSection({
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/10"
                 />
+
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-2 right-2.5 z-[5] opacity-35 pointer-events-none select-none font-mono font-bold text-[10px] tracking-[0.14em] uppercase text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                >
+                  us2th
+                </span>
 
                 {/* Top Left Badges */}
                 <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-1.5 z-10">

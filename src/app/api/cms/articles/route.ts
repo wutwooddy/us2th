@@ -32,6 +32,8 @@ interface ArticleMutationBody {
   release_date?: string | null;
   retail_price?: string | null;
   show_release_specs?: boolean;
+  show_image_credit?: boolean;
+  image_credit?: string | null;
   featured?: boolean;
 }
 
@@ -170,6 +172,11 @@ function buildArticlePayloads(body: ArticleMutationBody) {
         ? body.retail_price.trim()
         : null,
     show_release_specs: Boolean(body.show_release_specs),
+    show_image_credit: Boolean(body.show_image_credit),
+    image_credit:
+      typeof body.image_credit === 'string' && body.image_credit.trim()
+        ? body.image_credit.trim()
+        : null,
   };
 
   return {

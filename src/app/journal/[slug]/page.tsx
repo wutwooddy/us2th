@@ -235,7 +235,12 @@ export default async function ArticlePage({ params }: PageProps) {
           </h1>
 
           {/* Featured Image / Facebook-Style Multi-Image Gallery + Lightbox */}
-          <ArticleGalleryLightbox images={galleryImages} title={article.title} />
+          <ArticleGalleryLightbox
+            images={galleryImages}
+            title={article.title}
+            showImageCredit={Boolean(article.show_image_credit)}
+            imageCredit={article.image_credit || null}
+          />
 
           {/* Excerpt Lead */}
           {article.excerpt && (
