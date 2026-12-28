@@ -122,6 +122,37 @@ const DEFAULT_ARTICLE_CATEGORIES = [
   'COLLECTIBLES',
 ];
 
+function extractErrorMessage(err: unknown): string {
+  if (!err) return 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ';
+  if (typeof err === 'string') return err;
+  if (err instanceof Error && err.message) return err.message;
+  if (typeof err === 'object') {
+    const record = err as Record<string, unknown>;
+    const primary =
+      (typeof record.message === 'string' && record.message.trim()) ||
+      (typeof record.error === 'string' && record.error.trim()) ||
+      (typeof record.error_description === 'string' && record.error_description.trim());
+    const details =
+      typeof record.details === 'string' && record.details.trim() ? record.details.trim() : '';
+    const hint =
+      typeof record.hint === 'string' && record.hint.trim() ? record.hint.trim() : '';
+    const code =
+      typeof record.code === 'string' && record.code.trim() ? record.code.trim() : '';
+
+    if (primary) {
+      const extras = [code ? `code: ${code}` : '', details, hint].filter(Boolean);
+      return extras.length > 0 ? `${primary} (${extras.join(' | ')})` : primary;
+    }
+
+    try {
+      return JSON.stringify(err);
+    } catch {
+      return String(err);
+    }
+  }
+  return String(err);
+}
+
 function formatDealExpiry(endTime: string | null): { label: string; expired: boolean } {
   if (!endTime) {
     return { label: 'ไม่กำหนดเวลาหมดอายุ', expired: false };
@@ -301,14 +332,40 @@ export default function Us2thCmsPage() {
   }, [storedAdminKey, password]);
 
   const fetchData = useCallback(async (adminKeyOverride?: string) => {
+    const keyToUse = adminKeyOverride || storedAdminKey || password;
     setLoadingList(true);
     try {
-      const [dealsRes, articlesRes] = await Promise.all([
+      const [dealsRes, articlesFetch] = await Promise.all([
         supabase.from('promotions').select('*').order('created_at', { ascending: false }),
-        supabase.from('articles').select('*').order('created_at', { ascending: false }),
+        keyToUse
+          ? fetch('/api/cms/articles', {
+              headers: { 'x-admin-password': keyToUse },
+              cache: 'no-store',
+            })
+              .then(async (res) => {
+                const json = await res.json().catch(() => ({}));
+                if (res.ok && json.success && Array.isArray(json.articles)) {
+                  return json.articles as Article[];
+                }
+                return null;
+              })
+              .catch(() => null)
+          : Promise.resolve(null),
       ]);
+
       if (dealsRes.data) setDeals(dealsRes.data as Promotion[]);
-      if (articlesRes.data) setArticles(articlesRes.data as Article[]);
+
+      if (articlesFetch !== null) {
+        setArticles(articlesFetch);
+      } else {
+        const fallbackArticlesRes = await supabase
+          .from('articles')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (fallbackArticlesRes.data) {
+          setArticles(fallbackArticlesRes.data as Article[]);
+        }
+      }
     } catch (err) {
       console.error('Error fetching CMS data:', err);
     } finally {
@@ -317,7 +374,7 @@ export default function Us2thCmsPage() {
     void fetchInquiries(adminKeyOverride);
     void fetchReviews(adminKeyOverride);
     void fetchDeliveries(adminKeyOverride);
-  }, [fetchInquiries, fetchReviews, fetchDeliveries]);
+  }, [storedAdminKey, password, fetchInquiries, fetchReviews, fetchDeliveries]);
 
   useEffect(() => {
     const session = sessionStorage.getItem('us2th_admin_session');
@@ -521,7 +578,7 @@ export default function Us2thCmsPage() {
       showToast(`ต่อเวลา "${deal.title}" (${label}) สำเร็จแล้ว`);
       await fetchData();
     } catch (err) {
-      alert(`Error extending deal: ${err instanceof Error ? err.message : String(err)}`);
+      alert(`Error extending deal: ${extractErrorMessage(err)}`);
     } finally {
       setQuickExtendingId(null);
     }
@@ -602,7 +659,7 @@ export default function Us2thCmsPage() {
         await fetchData();
       }
     } catch (err) {
-      alert(`Error saving promotion: ${err instanceof Error ? err.message : String(err)}`);
+      alert(`Error saving promotion: ${extractErrorMessage(err)}`);
     } finally {
       setDealSaveLoading(false);
     }
@@ -618,7 +675,7 @@ export default function Us2thCmsPage() {
       showToast('ลบรายการดีลแล้ว');
       await fetchData();
     } catch (err) {
-      alert(`Error deleting deal: ${err instanceof Error ? err.message : String(err)}`);
+      alert(`Error deleting deal: ${extractErrorMessage(err)}`);
     }
   };
 
@@ -676,6 +733,10 @@ export default function Us2thCmsPage() {
     setStatusColumnNotice('');
 
     try {
+      if (!activeAdminPassword) {
+        throw new Error('กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อยืนยันสิทธิ์ก่อนบันทึกบทความ');
+      }
+
       let finalSlug = artSlug
         .trim()
         .toLowerCase()
@@ -699,93 +760,49 @@ export default function Us2thCmsPage() {
         new Set(artTags.map((t) => normalizeTagToken(t)).filter(Boolean))
       );
 
-      const basePayload: Record<string, unknown> = {
-        title: artTitle.trim(),
-        slug: finalSlug,
-        category: artCategory,
-        read_time: artReadTime.trim() || '5 min read',
-        img_url: coverUrl,
-        excerpt: artExcerpt.trim() || null,
-        content: artContent,
-      };
+      const method = editingArticleId !== null ? 'PATCH' : 'POST';
+      const res = await fetch('/api/cms/articles', {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': activeAdminPassword,
+        },
+        body: JSON.stringify({
+          ...(editingArticleId !== null
+            ? { id: editingArticleId, originalSlug: editingArticleOriginalSlug }
+            : {}),
+          title: artTitle.trim(),
+          slug: finalSlug,
+          category: artCategory,
+          read_time: artReadTime.trim() || '5 min read',
+          img_url: coverUrl,
+          gallery_images: normalizedGallery,
+          tags: cleanTags,
+          excerpt: artExcerpt.trim() || null,
+          content: artContent,
+          status: artStatus,
+          model_name: artModelName.trim() || null,
+          style_code: artStyleCode.trim() || null,
+          release_date: artReleaseDate.trim() || null,
+          retail_price: artRetailPrice.trim() || null,
+          show_release_specs: artShowReleaseSpecs,
+        }),
+      });
 
-      const optionalPayload: Record<string, unknown> = {
-        status: artStatus,
-        gallery_images: normalizedGallery,
-        tags: cleanTags,
-        model_name: artModelName.trim() || null,
-        style_code: artStyleCode.trim() || null,
-        release_date: artReleaseDate.trim() || null,
-        retail_price: artRetailPrice.trim() || null,
-        show_release_specs: artShowReleaseSpecs,
-      };
-
-      const optionalColumnNames = Object.keys(optionalPayload);
-      const missingColumns: string[] = [];
-
-      const isMissingColumnError = (error: { code?: string; message?: string } | null) => {
-        if (!error) return false;
-        return (
-          error.code === '42703' ||
-          error.code === 'PGRST204' ||
-          /column|schema cache/i.test(error.message || '')
-        );
-      };
-
-      const savePayload = async (payload: Record<string, unknown>) => {
-        if (editingArticleId !== null) {
-          return supabase.from('articles').update(payload).eq('id', editingArticleId);
-        }
-        return supabase.from('articles').insert({ ...payload, featured: false });
-      };
-
-      const workingPayload: Record<string, unknown> = {
-        ...basePayload,
-        ...optionalPayload,
-      };
-
-      let saveRes = await savePayload(workingPayload);
-
-      // Gracefully strip only missing optional columns one-by-one so available columns still save
-      for (let attempt = 0; attempt < optionalColumnNames.length && saveRes.error; attempt++) {
-        if (!isMissingColumnError(saveRes.error)) break;
-        const msg = saveRes.error.message || '';
-        let removedAny = false;
-
-        for (const col of optionalColumnNames) {
-          if (col in workingPayload && msg.includes(col)) {
-            delete workingPayload[col];
-            if (!missingColumns.includes(col)) missingColumns.push(col);
-            removedAny = true;
-          }
-        }
-
-        if (!removedAny) {
-          // Fallback to base columns if error did not name a specific optional column
-          for (const col of optionalColumnNames) {
-            if (col in workingPayload) {
-              delete workingPayload[col];
-              if (!missingColumns.includes(col)) missingColumns.push(col);
-            }
-          }
-          saveRes = await savePayload(workingPayload);
-          break;
-        }
-
-        saveRes = await savePayload(workingPayload);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถบันทึกบทความได้`);
       }
 
-      if (saveRes.error) throw saveRes.error;
-
-      const pathsToRevalidate = ['/', '/journal', `/journal/${finalSlug}`, '/sitemap.xml'];
-      if (editingArticleOriginalSlug && editingArticleOriginalSlug !== finalSlug) {
-        pathsToRevalidate.push(`/journal/${editingArticleOriginalSlug}`);
-      }
-      await triggerRevalidate(pathsToRevalidate);
+      const savedSlug =
+        (typeof data.article?.slug === 'string' && data.article.slug) || finalSlug;
+      const missingColumns: string[] = Array.isArray(data.missingColumns)
+        ? data.missingColumns
+        : [];
 
       const savedSnapshot: SavedArticleSnapshot = {
         title: artTitle.trim(),
-        slug: finalSlug,
+        slug: savedSlug,
         content: artContent,
         excerpt: artExcerpt.trim(),
         tags: cleanTags,
@@ -809,16 +826,14 @@ export default function Us2thCmsPage() {
         );
       }
 
-      if (missingColumns.length > 0) {
-        setStatusColumnNotice(
-          `หมายเหตุ: ตาราง landing.articles ยังไม่มีคอลัมน์ (${missingColumns.join(', ')}) ระบบจึงบันทึกฟิลด์ที่มีอยู่ก่อน — กรุณารัน ALTER TABLE ใน Supabase เพื่อเก็บแกลเลอรีหลายรูป/แท็กครบถ้วน`
-        );
+      if (typeof data.columnNotice === 'string' && data.columnNotice) {
+        setStatusColumnNotice(data.columnNotice);
       }
 
       resetArticleForm();
       await fetchData();
     } catch (err) {
-      alert(`Error saving article: ${err instanceof Error ? err.message : String(err)}`);
+      alert(`Error saving article: ${extractErrorMessage(err)}`);
     } finally {
       setArtSaveLoading(false);
     }
@@ -827,14 +842,29 @@ export default function Us2thCmsPage() {
   const handleDeleteArticle = async (art: Article) => {
     if (!confirm('ยืนยันที่จะลบบทความนี้ออกจากเว็บไซต์ใช่หรือไม่?')) return;
     try {
-      const { error } = await supabase.from('articles').delete().eq('id', art.id);
-      if (error) throw error;
+      if (!activeAdminPassword) {
+        throw new Error('กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อยืนยันสิทธิ์ก่อนลบบทความ');
+      }
+
+      const res = await fetch('/api/cms/articles', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': activeAdminPassword,
+        },
+        body: JSON.stringify({ id: art.id, slug: art.slug }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถลบบทความได้`);
+      }
+
       if (editingArticleId === art.id) resetArticleForm();
-      await triggerRevalidate(['/', '/journal', `/journal/${art.slug}`, '/sitemap.xml']);
-      showToast('ลบบทความเรียบร้อยแล้ว');
+      showToast('ลบบทความและรีเฟรชหน้าเว็บเรียบร้อยแล้ว');
       await fetchData();
     } catch (err) {
-      alert(`Error deleting article: ${err instanceof Error ? err.message : String(err)}`);
+      alert(`Error deleting article: ${extractErrorMessage(err)}`);
     }
   };
 
