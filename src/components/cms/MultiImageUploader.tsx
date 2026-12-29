@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   UploadCloud,
   Loader2,
@@ -13,9 +14,16 @@ import {
   Plus,
   Images,
   Info,
+  Sparkles,
 } from 'lucide-react';
 import SafeImage from '@/components/SafeImage';
 import { compressImageToWebP, formatFileSize } from '@/lib/imageCompressor';
+import type { SneakerBgStudioResult } from '@/components/cms/SneakerBgStudioModal';
+
+const SneakerBgStudioModal = dynamic(
+  () => import('@/components/cms/SneakerBgStudioModal'),
+  { ssr: false }
+);
 
 export type InlineImageLayout = 'full' | 'left' | 'right';
 
@@ -28,6 +36,10 @@ interface MultiImageUploaderProps {
   folder?: 'articles' | 'deals' | 'inline' | 'reviews' | 'deliveries';
   adminPassword: string;
   helperText?: string;
+  /** Optional current credit text to prefill the Studio modal */
+  currentCredit?: string;
+  /** Optional callback when user enters a Photo:/Image: credit inside the Studio modal */
+  onCreditChange?: (credit: string) => void;
 }
 
 export default function MultiImageUploader({
@@ -38,6 +50,8 @@ export default function MultiImageUploader({
   folder = 'articles',
   adminPassword,
   helperText,
+  currentCredit = '',
+  onCreditChange,
 }: MultiImageUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -48,6 +62,52 @@ export default function MultiImageUploader({
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [studioState, setStudioState] = useState<{
+    open: boolean;
+    targetIndex: number | null;
+    imageUrl: string | null;
+  }>({
+    open: false,
+    targetIndex: null,
+    imageUrl: null,
+  });
+
+  const handleOpenStudioForNew = () => {
+    setStudioState({ open: true, targetIndex: null, imageUrl: null });
+  };
+
+  const handleOpenStudioForExisting = (idx: number, url: string) => {
+    setStudioState({ open: true, targetIndex: idx, imageUrl: url });
+  };
+
+  const handleStudioComplete = (result: SneakerBgStudioResult) => {
+    const { url, mode, credit } = result;
+    if (
+      mode === 'replace' &&
+      studioState.targetIndex !== null &&
+      studioState.targetIndex >= 0 &&
+      studioState.targetIndex < values.length
+    ) {
+      const next = [...values];
+      next[studioState.targetIndex] = url;
+      onChange(Array.from(new Set(next)));
+      setUploadStatus({
+        type: 'success',
+        text: 'ไดคัทและแทนที่ภาพด้วยพื้นหลังสตูดิโอบน Cloudflare R2 สำเร็จแล้ว!',
+      });
+    } else {
+      const merged = Array.from(new Set([...values, url]));
+      onChange(merged);
+      setUploadStatus({
+        type: 'success',
+        text: 'ไดคัทและอัปโหลดภาพพื้นหลังสตูดิโอเพิ่มเข้าแกลเลอรี R2 สำเร็จแล้ว!',
+      });
+    }
+
+    if (credit && onCreditChange) {
+      onCreditChange(credit);
+    }
+  };
 
   const handleUploadFiles = async (rawFiles: File[]) => {
     const imageFiles = rawFiles.filter((f) => f.type.startsWith('image/'));
@@ -252,24 +312,37 @@ export default function MultiImageUploader({
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => inputRef.current?.click()}
-            className="min-h-[46px] px-4 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shrink-0 w-full sm:w-auto"
-          >
-            {uploading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>{progressText || 'กำลังบีบอัด & อัปโหลด...'}</span>
-              </>
-            ) : (
-              <>
-                <UploadCloud className="w-4 h-4" />
-                <span>เลือกหลายรูปภาพ</span>
-              </>
-            )}
-          </button>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={handleOpenStudioForNew}
+              title="เปิดสตูดิโอไดคัทฉากหลังและสร้างพื้นหลังไล่สีสไตล์นิตยสารจากตัวรองเท้า (ฟรีบนเบราว์เซอร์)"
+              className="min-h-[46px] px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shrink-0"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>ไดคัท / แต่งพื้นหลัง</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => inputRef.current?.click()}
+              className="min-h-[46px] px-4 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shrink-0"
+            >
+              {uploading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{progressText || 'กำลังบีบอัด & อัปโหลด...'}</span>
+                </>
+              ) : (
+                <>
+                  <UploadCloud className="w-4 h-4" />
+                  <span>เลือกหลายรูปภาพ</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Manual URL Adder */}
@@ -407,6 +480,19 @@ export default function MultiImageUploader({
                   )}
                 </div>
 
+                {/* Cutout / Magazine Studio Action */}
+                <div className="px-2 py-1.5 bg-white border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenStudioForExisting(idx, url)}
+                    title="ไดคัทพื้นหลังและแต่งฉากหลังสตูดิโอสไตล์นิตยสารสำหรับรูปนี้"
+                    className="w-full min-h-[32px] px-2 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-600 text-[10px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer font-heading"
+                  >
+                    <Sparkles className="w-3 h-3 shrink-0" />
+                    <span>ไดคัท / แต่งพื้นหลัง</span>
+                  </button>
+                </div>
+
                 {/* 1-Click Insert into Article Content (Full / Left / Right) */}
                 {onInsertImage && (
                   <div className="px-2 pb-2 pt-1.5 bg-white border-t border-slate-100 space-y-1">
@@ -450,6 +536,21 @@ export default function MultiImageUploader({
 
       {helperText && (
         <p className="text-[11px] text-slate-500 leading-relaxed">{helperText}</p>
+      )}
+
+      {studioState.open && (
+        <SneakerBgStudioModal
+          isOpen={studioState.open}
+          onClose={() =>
+            setStudioState({ open: false, targetIndex: null, imageUrl: null })
+          }
+          initialImageUrl={studioState.imageUrl}
+          canReplace={studioState.targetIndex !== null}
+          folder={folder}
+          adminPassword={adminPassword}
+          initialCredit={currentCredit}
+          onComplete={handleStudioComplete}
+        />
       )}
     </div>
   );

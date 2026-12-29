@@ -1,9 +1,16 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { UploadCloud, Loader2, CheckCircle, AlertCircle, X, Info } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { UploadCloud, Loader2, CheckCircle, AlertCircle, X, Info, Sparkles } from 'lucide-react';
 import SafeImage from '@/components/SafeImage';
 import { compressImageToWebP, formatFileSize } from '@/lib/imageCompressor';
+import type { SneakerBgStudioResult } from '@/components/cms/SneakerBgStudioModal';
+
+const SneakerBgStudioModal = dynamic(
+  () => import('@/components/cms/SneakerBgStudioModal'),
+  { ssr: false }
+);
 
 interface ImageUploaderProps {
   label: string;
@@ -13,6 +20,8 @@ interface ImageUploaderProps {
   adminPassword: string;
   placeholder?: string;
   helperText?: string;
+  /** Enables the Sneaker Magazine Background Studio button next to upload */
+  enableBgStudio?: boolean;
 }
 
 export default function ImageUploader({
@@ -23,10 +32,12 @@ export default function ImageUploader({
   adminPassword,
   placeholder = 'วางลิงก์รูปภาพ หรืออัปโหลดไฟล์จากเครื่องด้านล่าง (ไม่บังคับ)',
   helperText,
+  enableBgStudio = false,
 }: ImageUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
   const [compressionStats, setCompressionStats] = useState<{
     originalBytes: number;
     compressedBytes: number;
@@ -214,24 +225,39 @@ export default function ImageUploader({
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => inputRef.current?.click()}
-            className="min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shrink-0 w-full sm:w-auto"
-          >
-            {uploading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>กำลังบีบอัด & อัปโหลด...</span>
-              </>
-            ) : (
-              <>
-                <UploadCloud className="w-4 h-4" />
-                <span>เลือกไฟล์รูปภาพ</span>
-              </>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full sm:w-auto">
+            {enableBgStudio && (
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => setStudioOpen(true)}
+                title="ไดคัทฉากหลังและแต่งพื้นหลังไล่สีสไตล์นิตยสาร (ฟรีบนเบราว์เซอร์)"
+                className="min-h-[44px] px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading shrink-0"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>ไดคัท / แต่งพื้นหลัง</span>
+              </button>
             )}
-          </button>
+
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => inputRef.current?.click()}
+              className="min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shrink-0"
+            >
+              {uploading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>กำลังบีบอัด & อัปโหลด...</span>
+                </>
+              ) : (
+                <>
+                  <UploadCloud className="w-4 h-4" />
+                  <span>เลือกไฟล์รูปภาพ</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {uploadStatus && (
@@ -265,6 +291,25 @@ export default function ImageUploader({
 
       {helperText && (
         <p className="text-[11px] text-slate-500 leading-relaxed">{helperText}</p>
+      )}
+
+      {enableBgStudio && studioOpen && (
+        <SneakerBgStudioModal
+          isOpen={studioOpen}
+          onClose={() => setStudioOpen(false)}
+          initialImageUrl={value.trim() || null}
+          canReplace={Boolean(value.trim())}
+          folder={folder}
+          adminPassword={adminPassword}
+          onComplete={(result: SneakerBgStudioResult) => {
+            onChange(result.url);
+            setCompressionStats(null);
+            setUploadStatus({
+              type: 'success',
+              text: 'ไดคัทและอัปโหลดภาพพื้นหลังสตูดิโอขึ้น Cloudflare R2 สำเร็จแล้ว!',
+            });
+          }}
+        />
       )}
     </div>
   );

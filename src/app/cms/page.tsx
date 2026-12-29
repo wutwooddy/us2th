@@ -1386,7 +1386,7 @@ export default function Us2thCmsPage() {
                     />
                   </div>
 
-                  {/* Direct Cloudflare R2 Image Uploader (Optional + Auto WebP) */}
+                  {/* Direct Cloudflare R2 Image Uploader (Optional + Auto WebP + Magazine Cutout Studio) */}
                   <div className="sm:col-span-2">
                     <ImageUploader
                       label="รูปภาพสินค้า (อัปโหลดขึ้น Cloudflare R2 หรือวางลิงก์)"
@@ -1394,7 +1394,8 @@ export default function Us2thCmsPage() {
                       onChange={setDealImgUrl}
                       folder="deals"
                       adminPassword={activeAdminPassword}
-                      helperText="แนะนำให้อัปโหลดไฟล์รูปจากเครื่อง/มือถือ ระบบจะย่อ WebP และเก็บขึ้น Cloudflare R2 เป็นลิงก์ถาวร ไม่หมดอายุเหมือนลิงก์ Facebook CDN"
+                      enableBgStudio
+                      helperText="แนะนำให้อัปโหลดไฟล์รูปจากเครื่อง/มือถือ หรือกด 'ไดคัท / แต่งพื้นหลัง' เพื่อสร้างภาพรองเท้าพื้นหลังนิตยสารขึ้น Cloudflare R2 ทันที"
                     />
                   </div>
 
@@ -2159,7 +2160,7 @@ export default function Us2thCmsPage() {
                     </p>
                   </div>
 
-                  {/* Multi-Image Uploader (Cover + Gallery -> Cloudflare R2 + 1-click insert into content) */}
+                  {/* Multi-Image Uploader (Cover + Gallery -> Cloudflare R2 + Magazine Cutout Studio + 1-click insert) */}
                   <div className="md:col-span-12">
                     <MultiImageUploader
                       label="รูปปกและแกลเลอรีบทความ (Cover & Gallery Images)"
@@ -2168,7 +2169,14 @@ export default function Us2thCmsPage() {
                       onInsertImage={handleInsertGalleryImage}
                       folder="articles"
                       adminPassword={activeAdminPassword}
-                      helperText="รองรับอัปโหลดหลายรูปพร้อมกัน รูปแรกจะเป็นภาพปกอัตโนมัติ และกดปุ่ม 'เต็ม / ซ้าย / ขวา' ใต้แต่ละรูปเพื่อแทรกลงเนื้อหาได้ทันที"
+                      currentCredit={artImageCredit}
+                      onCreditChange={(credit) => {
+                        if (credit.trim()) {
+                          setArtImageCredit(credit.trim());
+                          setArtShowImageCredit(true);
+                        }
+                      }}
+                      helperText="รองรับอัปโหลดหลายรูปพร้อมกัน รูปแรกจะเป็นภาพปกอัตโนมัติ กด 'ไดคัท / แต่งพื้นหลัง' เพื่อตัดฉากหลังรองเท้าสไตล์นิตยสาร หรือกด 'เต็ม / ซ้าย / ขวา' ใต้รูปเพื่อแทรกลงเนื้อหา"
                     />
                   </div>
 
