@@ -745,10 +745,27 @@ function renderCompositeCanvas(
 function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    // Always request anonymous CORS for network/proxy URLs; local blob:/data: URLs load directly
+    if (!src.startsWith('blob:') && !src.startsWith('data:')) {
+      img.crossOrigin = 'anonymous';
+    }
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์ภาพนี้ได้'));
     img.src = src;
   });
+}
+
+function buildStudioFetchUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  // Local uploaded files (blob:/data:) or already same-origin paths skip the proxy
+  if (
+    trimmed.startsWith('blob:') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('/')
+  ) {
+    return trimmed;
+  }
+  return `/api/cms/image-proxy?url=${encodeURIComponent(trimmed)}`;
 }
 
 function canvasToBlob(
@@ -903,7 +920,9 @@ export default function SneakerBgStudioModal({
   );
 
   /**
-   * Fetches a remote gallery URL via CORS into a same-origin Blob/ObjectURL so Canvas never taints.
+   * Loads a gallery or local URL into a slot via our same-origin /api/cms/image-proxy
+   * (for R2 / Supabase URLs) or directly for local blob:/data: URLs so Canvas & AI cutout
+   * work seamlessly without cross-origin CORS tainting.
    */
   const loadRemoteUrlIntoSlot = useCallback(
     async (slotIdx: number, url: string) => {
@@ -920,12 +939,25 @@ export default function SneakerBgStudioModal({
       }));
 
       try {
-        const res = await fetch(trimmed, { mode: 'cors' });
+        const isLocalUrl = trimmed.startsWith('blob:') || trimmed.startsWith('data:');
+        const fetchTarget = buildStudioFetchUrl(trimmed);
+        const res = await fetch(fetchTarget);
+
         if (!res.ok) {
-          throw new Error(`โหลดรูปไม่สำเร็จ (HTTP ${res.status})`);
+          let serverError = `โหลดรูปไม่สำเร็จ (HTTP ${res.status})`;
+          try {
+            const errJson = (await res.json()) as { error?: string };
+            if (errJson?.error) serverError = errJson.error;
+          } catch {
+            // Keep HTTP status fallback
+          }
+          throw new Error(serverError);
         }
+
         const blob = await res.blob();
-        const safeUrl = trackObjectUrl(URL.createObjectURL(blob));
+        const safeUrl = isLocalUrl
+          ? trimmed
+          : trackObjectUrl(URL.createObjectURL(blob));
         const img = await loadImageElement(safeUrl);
         if (loadTokenRef.current[slotIdx] !== token) return;
 
@@ -937,13 +969,16 @@ export default function SneakerBgStudioModal({
           isLoadingSource: false,
           sourceError: '',
         }));
-      } catch {
+      } catch (err) {
         if (loadTokenRef.current[slotIdx] !== token) return;
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : 'ไม่สามารถโหลดรูปภาพเข้าสตูดิโอได้ — กด "อัปโหลดไฟล์ใหม่" จากเครื่องเพื่อใช้งานแทนครับ';
         updateSlot(slotIdx, (prev) => ({
           ...prev,
           isLoadingSource: false,
-          sourceError:
-            'ไม่สามารถดึงรูปจากลิงก์ภายนอกลง Canvas ได้โดยตรง (ติดสิทธิ์ CORS) — กด "อัปโหลดไฟล์ใหม่" จากเครื่องเพื่อใช้งานแทนครับ',
+          sourceError: msg,
         }));
       }
     },
