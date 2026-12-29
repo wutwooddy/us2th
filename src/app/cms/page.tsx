@@ -34,6 +34,7 @@ import MarkdownArticleEditor, {
 } from '@/components/cms/MarkdownArticleEditor';
 import InquiriesTab from '@/components/cms/InquiriesTab';
 import ReviewsTab from '@/components/cms/ReviewsTab';
+import R2StoragePanel, { type R2StorageSummary } from '@/components/cms/R2StoragePanel';
 import SafeImage from '@/components/SafeImage';
 import Link from 'next/link';
 import {
@@ -66,6 +67,7 @@ import {
   Hash,
   MessageCircle,
   Images,
+  HardDrive,
 } from 'lucide-react';
 
 interface Promotion {
@@ -195,8 +197,9 @@ export default function Us2thCmsPage() {
   const [authError, setAuthError] = useState('');
   const [checkingAuth, setCheckingAuth] = useState(true);
 
-  // Tabs: 'deals' | 'articles' | 'inquiries' | 'reviews'
-  const [activeTab, setActiveTab] = useState<'deals' | 'articles' | 'inquiries' | 'reviews'>('deals');
+  // Tabs: 'deals' | 'articles' | 'inquiries' | 'reviews' | 'media'
+  const [activeTab, setActiveTab] = useState<'deals' | 'articles' | 'inquiries' | 'reviews' | 'media'>('deals');
+  const [r2Summary, setR2Summary] = useState<R2StorageSummary | null>(null);
 
   // Toast feedback
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -1190,10 +1193,10 @@ export default function Us2thCmsPage() {
 
       {/* Main Content Container */}
       <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        {/* Mobile-First 4-Tab Navigation (1 col on mobile, 2 cols on sm, 4 cols on lg) */}
+        {/* Mobile-First 5-Tab Navigation (1 col on mobile, 2 cols on sm, 5 cols on lg) */}
         <nav
           aria-label="เมนูจัดการคอนเทนต์"
-          className="bg-white border border-slate-200 rounded-2xl p-2 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"
+          className="bg-white border border-slate-200 rounded-2xl p-2 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"
         >
           <button
             type="button"
@@ -1298,6 +1301,47 @@ export default function Us2thCmsPage() {
             >
               {visibleReviewsAndDeliveriesCount}/{reviews.length + deliveries.length}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('media');
+              setDealSuccessMsg('');
+              setArtSuccessMsg('');
+            }}
+            className={`min-h-[48px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer font-heading ${
+              activeTab === 'media'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 hover:text-slate-900'
+            }`}
+          >
+            <HardDrive className="w-4 h-4 shrink-0" />
+            <span>คลังภาพ &amp; พื้นที่ R2</span>
+            {r2Summary && (
+              <span
+                className={`text-[11px] px-2 py-0.5 rounded-full font-mono inline-flex items-center gap-1 ${
+                  r2Summary.status === 'red'
+                    ? 'bg-red-500/20 text-red-500'
+                    : r2Summary.status === 'yellow'
+                    ? 'bg-amber-400/20 text-amber-500'
+                    : activeTab === 'media'
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    r2Summary.status === 'red'
+                      ? 'bg-red-500'
+                      : r2Summary.status === 'yellow'
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500'
+                  }`}
+                />
+                {r2Summary.percentUsed.toFixed(r2Summary.percentUsed < 1 ? 1 : 0)}%
+              </span>
+            )}
           </button>
         </nav>
 
@@ -2738,6 +2782,17 @@ export default function Us2thCmsPage() {
             onRefreshReviews={() => void fetchReviews()}
             onRefreshDeliveries={() => void fetchDeliveries()}
             onToast={showToast}
+          />
+        )}
+
+        {/* ======================================================= */}
+        {/* TAB 5: CLOUDFLARE R2 STORAGE & MEDIA MANAGER            */}
+        {/* ======================================================= */}
+        {activeTab === 'media' && (
+          <R2StoragePanel
+            adminPassword={activeAdminPassword}
+            onToast={showToast}
+            onSummaryChange={setR2Summary}
           />
         )}
       </main>
