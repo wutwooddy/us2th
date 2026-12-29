@@ -545,6 +545,7 @@ export default function MultiImageUploader({
             setStudioState({ open: false, targetIndex: null, imageUrl: null })
           }
           initialImageUrl={studioState.imageUrl}
+          galleryImages={values}
           canReplace={studioState.targetIndex !== null}
           folder={folder}
           adminPassword={adminPassword}

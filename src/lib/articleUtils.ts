@@ -158,7 +158,7 @@ export function sortArticlesByPlacementOrder<
 }
 
 const EXPLICIT_CREDIT_PREFIX_REGEX =
-  /^(?:photo\s*[:：]|image\s*[:：]|cr(?:\.|\s*[:：]|\s+)|credit\s*[:：]?)\s*(.+)$/i;
+  /^(?:photos?\s*[:：]|images?\s*[:：]|cr(?:\.|\s*[:：]|\s+)|credit\s*[:：]?)\s*(.+)$/i;
 
 /**
  * Strips Markdown links and HTML tags so image credits always render as plain text without links.
@@ -173,7 +173,7 @@ function stripLinksToPlainText(value: string): string {
 
 /**
  * Checks whether a single line/segment starts with a recognized image credit prefix
- * (Photo:, Image:, legacy Cr. / Cr:, or Credit:).
+ * (Photo:, Photos:, Image:, Images:, legacy Cr. / Cr:, or Credit:).
  */
 export function hasImageCreditPrefix(raw?: string | null): boolean {
   if (!raw) return false;
@@ -182,40 +182,44 @@ export function hasImageCreditPrefix(raw?: string | null): boolean {
 
 /**
  * Normalizes any image credit string (including legacy `Cr.` or bare source names from DB)
- * into clean magazine-standard plain text (`Photo: ...` or `Image: ...`), with no links.
+ * into clean magazine-standard plain text (`Photo:` / `Photos:` / `Image:` / `Images:`), with no links.
  *
  * Examples:
- * - "Photo: @username"      -> "Photo: @username"
- * - "Image: Brand"          -> "Image: Brand"
+ * - "Photo: @username"        -> "Photo: @username"
+ * - "Photos: @username"       -> "Photos: @username"
+ * - "Image: Brand"            -> "Image: Brand"
+ * - "Images: Brand"           -> "Images: Brand"
  * - "Image: Via Social Media" -> "Image: Via Social Media"
- * - "Cr. Hypebeast"         -> "Image: Hypebeast"
- * - "Cr. @sneakernews"      -> "Photo: @sneakernews"
- * - "Nike"                  -> "Image: Nike"
- * - "@username"             -> "Photo: @username"
+ * - "Cr. Hypebeast"           -> "Image: Hypebeast"
+ * - "Cr. @sneakernews"        -> "Photo: @sneakernews"
+ * - "Nike"                    -> "Image: Nike"
+ * - "@username"               -> "Photo: @username"
  */
 export function formatImageCredit(raw?: string | null): string {
   if (!raw || typeof raw !== 'string') return '';
   const plain = stripLinksToPlainText(raw);
   if (!plain) return '';
 
-  const photoMatch = plain.match(/^photo\s*[:：]\s*(.+)$/i);
+  const photoMatch = plain.match(/^(photos?)\s*[:：]\s*(.+)$/i);
   if (photoMatch) {
-    const body = photoMatch[1].trim();
-    return body ? `Photo: ${body}` : '';
+    const label = photoMatch[1].toLowerCase() === 'photos' ? 'Photos' : 'Photo';
+    const body = photoMatch[2].trim();
+    return body ? `${label}: ${body}` : '';
   }
 
-  const imageMatch = plain.match(/^image\s*[:：]\s*(.+)$/i);
+  const imageMatch = plain.match(/^(images?)\s*[:：]\s*(.+)$/i);
   if (imageMatch) {
-    const body = imageMatch[1].trim();
-    return body ? `Image: ${body}` : '';
+    const label = imageMatch[1].toLowerCase() === 'images' ? 'Images' : 'Image';
+    const body = imageMatch[2].trim();
+    return body ? `${label}: ${body}` : '';
   }
 
   const legacyMatch = plain.match(/^(?:cr(?:\.|\s*[:：]|\s+)|credit\s*[:：]?)\s*(.+)$/i);
   if (legacyMatch) {
     const body = legacyMatch[1].trim();
     if (!body) return '';
-    // Handle nested prefix like "Cr. Photo: @user" or "Cr. Image: Brand"
-    if (/^(?:photo|image)\s*[:：]/i.test(body)) {
+    // Handle nested prefix like "Cr. Photo: @user" or "Cr. Images: Brand"
+    if (/^(?:photos?|images?)\s*[:：]/i.test(body)) {
       return formatImageCredit(body);
     }
     return body.startsWith('@') ? `Photo: ${body}` : `Image: ${body}`;
@@ -253,7 +257,7 @@ export function splitCaptionAndCredit(rawAlt: string): {
     }
   }
 
-  // 2. Credit-only alt text: "Photo: @user", "Image: Brand", "Cr. Hypebeast"
+  // 2. Credit-only alt text: "Photo: @user", "Images: Brand", "Cr. Hypebeast"
   if (hasImageCreditPrefix(trimmed)) {
     return {
       caption: '',
@@ -261,9 +265,9 @@ export function splitCaptionAndCredit(rawAlt: string): {
     };
   }
 
-  // 3. Parenthesized trailing credit: "Caption (Cr. Hypebeast)" or "Caption (Photo: @user)"
+  // 3. Parenthesized trailing credit: "Caption (Cr. Hypebeast)" or "Caption (Photos: @user)"
   const parenMatch = trimmed.match(
-    /^(.*?)\s*\(((?:photo\s*[:：]|image\s*[:：]|cr(?:\.|\s*[:：]|\s+)|credit\s*[:：]?)\s*[^)]+)\)\s*$/i
+    /^(.*?)\s*\(((?:photos?\s*[:：]|images?\s*[:：]|cr(?:\.|\s*[:：]|\s+)|credit\s*[:：]?)\s*[^)]+)\)\s*$/i
   );
   if (parenMatch) {
     const captionRaw = parenMatch[1].trim();
@@ -273,9 +277,9 @@ export function splitCaptionAndCredit(rawAlt: string): {
     };
   }
 
-  // 4. Delimited trailing credit: "Caption — Photo: @user", "Caption - Cr. Brand", "Caption / Image: Brand"
+  // 4. Delimited trailing credit: "Caption — Photo: @user", "Caption - Cr. Brand", "Caption / Images: Brand"
   const sepMatch = trimmed.match(
-    /^(.*?)\s*(?:—|–|\/|\s-\s)\s*((?:photo\s*[:：]|image\s*[:：]|cr(?:\.|\s*[:：]|\s+)|credit\s*[:：]?)\s*.+)$/i
+    /^(.*?)\s*(?:—|–|\/|\s-\s)\s*((?:photos?\s*[:：]|images?\s*[:：]|cr(?:\.|\s*[:：]|\s+)|credit\s*[:：]?)\s*.+)$/i
   );
   if (sepMatch) {
     const captionRaw = sepMatch[1].trim();

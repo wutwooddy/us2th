@@ -16,13 +16,30 @@ import {
   ImagePlus,
   Replace,
   Scissors,
+  Download,
+  LayoutGrid,
+  LayoutPanelLeft,
+  Image as ImageIcon,
+  Trash2,
+  Wand2,
 } from 'lucide-react';
+import SafeImage from '@/components/SafeImage';
 import { formatImageCredit } from '@/lib/articleUtils';
 import { formatFileSize } from '@/lib/imageCompressor';
 
 export type StudioOutputMode = 'replace' | 'add';
 export type StudioAspectRatio = '4:3' | '1:1';
-export type StudioPresetId = 'auto' | 'warm-gray' | 'cool-gray' | 'dark-editorial' | 'custom';
+export type StudioLayoutId = 'single' | 'split-2' | 'editorial-3' | 'grid-4';
+export type StudioGapPx = 0 | 8 | 16 | 24;
+export type StudioPresetId =
+  | 'auto'
+  | 'warm-gray'
+  | 'cool-gray'
+  | 'dark-editorial'
+  | 'pure-white'
+  | 'custom';
+export type SlotRenderMode = 'original' | 'cutout';
+export type SlotFitMode = 'cover' | 'contain';
 
 export interface SneakerBgStudioResult {
   url: string;
@@ -35,6 +52,8 @@ interface SneakerBgStudioModalProps {
   onClose: () => void;
   initialImageUrl?: string | null;
   initialFile?: File | null;
+  /** All images already uploaded in this post so any slot can pick them in 1 click */
+  galleryImages?: string[];
   canReplace?: boolean;
   folder?: 'articles' | 'deals' | 'inline' | 'reviews' | 'deliveries';
   adminPassword: string;
@@ -46,8 +65,10 @@ interface StudioPalette {
   centerHex: string;
   midHex: string;
   edgeHex: string;
+  borderHex: string;
   swatchHex: string;
   isDark: boolean;
+  isPureWhite?: boolean;
   label: string;
 }
 
@@ -58,10 +79,36 @@ interface CutoutBounds {
   height: number;
 }
 
+interface SlotRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
+}
+
+interface StudioSlotState {
+  sourceFile: File | null;
+  sourceBlob: Blob | null;
+  sourceUrl: string;
+  sourceImg: HTMLImageElement | null;
+  isLoadingSource: boolean;
+  sourceError: string;
+  mode: SlotRenderMode;
+  fitMode: SlotFitMode;
+  scalePct: number;
+  cutoutImg: HTMLImageElement | null;
+  cutoutBounds: CutoutBounds | null;
+  extractedPalette: StudioPalette | null;
+  isCuttingOut: boolean;
+  cutoutProgress: string;
+}
+
 const DEFAULT_AUTO_PALETTE: StudioPalette = {
   centerHex: '#EFECE6',
   midHex: '#E5E1D9',
   edgeHex: '#D1CCC2',
+  borderHex: '#E6E2DA',
   swatchHex: '#D8D2C7',
   isDark: false,
   label: 'Auto (สีรองเท้า)',
@@ -72,6 +119,7 @@ const STATIC_PRESETS: Record<Exclude<StudioPresetId, 'auto' | 'custom'>, StudioP
     centerHex: '#F3F1EC',
     midHex: '#E7E4DC',
     edgeHex: '#D4CFC5',
+    borderHex: '#EAE7E0',
     swatchHex: '#DDD8CE',
     isDark: false,
     label: 'Soft Warm Gray',
@@ -80,6 +128,7 @@ const STATIC_PRESETS: Record<Exclude<StudioPresetId, 'auto' | 'custom'>, StudioP
     centerHex: '#F1F4F7',
     midHex: '#E2E7EE',
     edgeHex: '#CCD4DE',
+    borderHex: '#E4E9EF',
     swatchHex: '#D3DCE6',
     isDark: false,
     label: 'Cool Studio Gray',
@@ -88,11 +137,66 @@ const STATIC_PRESETS: Record<Exclude<StudioPresetId, 'auto' | 'custom'>, StudioP
     centerHex: '#2F3238',
     midHex: '#1E2025',
     edgeHex: '#0F1013',
+    borderHex: '#141519',
     swatchHex: '#1D1F24',
     isDark: true,
     label: 'Dark Editorial',
   },
+  'pure-white': {
+    centerHex: '#FFFFFF',
+    midHex: '#FAFAFA',
+    edgeHex: '#F1F1EE',
+    borderHex: '#FFFFFF',
+    swatchHex: '#FFFFFF',
+    isDark: false,
+    isPureWhite: true,
+    label: 'Pure White',
+  },
 };
+
+const LAYOUT_OPTIONS: Array<{
+  id: StudioLayoutId;
+  label: string;
+  shortLabel: string;
+  slots: number;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'single', label: 'Single (รูปเดี่ยว)', shortLabel: 'Single', slots: 1, icon: Square },
+  { id: 'split-2', label: 'Split 2 (ซ้าย-ขวา)', shortLabel: 'Split 2', slots: 2, icon: Columns2 },
+  {
+    id: 'editorial-3',
+    label: 'Editorial 3 (ซ้าย 1 + ขวา 2)',
+    shortLabel: 'Editorial 3',
+    slots: 3,
+    icon: LayoutPanelLeft,
+  },
+  { id: 'grid-4', label: 'Grid 4 (2×2)', shortLabel: 'Grid 4', slots: 4, icon: LayoutGrid },
+];
+
+const GAP_OPTIONS: StudioGapPx[] = [0, 8, 16, 24];
+
+function createEmptySlot(): StudioSlotState {
+  return {
+    sourceFile: null,
+    sourceBlob: null,
+    sourceUrl: '',
+    sourceImg: null,
+    isLoadingSource: false,
+    sourceError: '',
+    mode: 'original',
+    fitMode: 'cover',
+    scalePct: 78,
+    cutoutImg: null,
+    cutoutBounds: null,
+    extractedPalette: null,
+    isCuttingOut: false,
+    cutoutProgress: '',
+  };
+}
+
+function createInitialSlots(): StudioSlotState[] {
+  return [createEmptySlot(), createEmptySlot(), createEmptySlot(), createEmptySlot()];
+}
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
@@ -157,9 +261,6 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
 
-/**
- * Derives a cohesive studio Radial Gradient palette from any user-picked custom hex color.
- */
 function buildPaletteFromCustomHex(hex: string): StudioPalette {
   const [r, g, b] = hexToRgb(hex);
   const [h, s, l] = rgbToHsl(r, g, b);
@@ -170,6 +271,7 @@ function buildPaletteFromCustomHex(hex: string): StudioPalette {
       centerHex: hslToHex(h, clamp(s * 0.85, 4, 55), clamp(l + 10, 14, 42)),
       midHex: hslToHex(h, clamp(s * 0.9, 4, 55), clamp(l, 10, 34)),
       edgeHex: hslToHex(h, clamp(s * 0.95, 4, 60), clamp(l - 10, 5, 24)),
+      borderHex: hex,
       swatchHex: hex,
       isDark: true,
       label: 'สีที่เลือกเอง',
@@ -177,9 +279,10 @@ function buildPaletteFromCustomHex(hex: string): StudioPalette {
   }
 
   return {
-    centerHex: hslToHex(h, clamp(s * 0.72, 4, 62), clamp(l + 7, 50, 95)),
-    midHex: hslToHex(h, clamp(s * 0.82, 4, 66), clamp(l, 42, 88)),
-    edgeHex: hslToHex(h, clamp(s * 0.9, 6, 72), clamp(l - 10, 30, 78)),
+    centerHex: hslToHex(h, clamp(s * 0.72, 4, 62), clamp(l + 7, 50, 96)),
+    midHex: hslToHex(h, clamp(s * 0.82, 4, 66), clamp(l, 42, 90)),
+    edgeHex: hslToHex(h, clamp(s * 0.9, 6, 72), clamp(l - 10, 30, 80)),
+    borderHex: hex,
     swatchHex: hex,
     isDark: false,
     label: 'สีที่เลือกเอง',
@@ -187,8 +290,65 @@ function buildPaletteFromCustomHex(hex: string): StudioPalette {
 }
 
 /**
- * Computes tight non-transparent bounding box of the cutout sneaker and extracts
- * a tasteful desaturated editorial accent backdrop palette from the sneaker's pixels.
+ * Computes exact pixel rectangles for every slot in the chosen layout & gap.
+ */
+function getLayoutRects(
+  layout: StudioLayoutId,
+  canvasW: number,
+  canvasH: number,
+  gap: StudioGapPx
+): SlotRect[] {
+  if (layout === 'single') {
+    const pad = gap;
+    return [
+      {
+        x: pad,
+        y: pad,
+        w: canvasW - pad * 2,
+        h: canvasH - pad * 2,
+        label: 'ช่องที่ 1',
+      },
+    ];
+  }
+
+  const pad = gap;
+
+  if (layout === 'split-2') {
+    const availW = canvasW - pad * 3;
+    const availH = canvasH - pad * 2;
+    const colW = availW / 2;
+    return [
+      { x: pad, y: pad, w: colW, h: availH, label: 'ซ้าย' },
+      { x: pad * 2 + colW, y: pad, w: colW, h: availH, label: 'ขวา' },
+    ];
+  }
+
+  if (layout === 'editorial-3') {
+    const availW = canvasW - pad * 3;
+    const availH = canvasH - pad * 2;
+    const leftW = Math.round(availW * 0.58);
+    const rightW = availW - leftW;
+    const rightH = (availH - pad) / 2;
+    return [
+      { x: pad, y: pad, w: leftW, h: availH, label: 'ซ้าย (ใหญ่)' },
+      { x: pad * 2 + leftW, y: pad, w: rightW, h: rightH, label: 'ขวาบน' },
+      { x: pad * 2 + leftW, y: pad * 2 + rightH, w: rightW, h: rightH, label: 'ขวาล่าง' },
+    ];
+  }
+
+  // grid-4 (2x2)
+  const colW = (canvasW - pad * 3) / 2;
+  const rowH = (canvasH - pad * 3) / 2;
+  return [
+    { x: pad, y: pad, w: colW, h: rowH, label: 'บนซ้าย' },
+    { x: pad * 2 + colW, y: pad, w: colW, h: rowH, label: 'บนขวา' },
+    { x: pad, y: pad * 2 + rowH, w: colW, h: rowH, label: 'ล่างซ้าย' },
+    { x: pad * 2 + colW, y: pad * 2 + rowH, w: colW, h: rowH, label: 'ล่างขวา' },
+  ];
+}
+
+/**
+ * Extracts tight alpha bounding box and desaturated magazine accent palette from a cutout sneaker.
  */
 function analyzeCutoutSneaker(img: HTMLImageElement): {
   bounds: CutoutBounds;
@@ -197,7 +357,6 @@ function analyzeCutoutSneaker(img: HTMLImageElement): {
   const natW = img.naturalWidth || img.width || 1;
   const natH = img.naturalHeight || img.height || 1;
 
-  // Analyze on a fast downscaled canvas (max 240px) for instant bounding-box + color extraction
   const maxDim = 240;
   const scale = Math.min(1, maxDim / Math.max(natW, natH));
   const sw = Math.max(1, Math.round(natW * scale));
@@ -224,14 +383,13 @@ function analyzeCutoutSneaker(img: HTMLImageElement): {
   let maxY = 0;
   let opaqueCount = 0;
 
-  // 24 hue buckets (15 degrees each) for weighted sneaker accent extraction
   const BUCKET_COUNT = 24;
   const bucketWeight = new Float64Array(BUCKET_COUNT);
   const bucketHueSin = new Float64Array(BUCKET_COUNT);
   const bucketHueCos = new Float64Array(BUCKET_COUNT);
   const bucketSatSum = new Float64Array(BUCKET_COUNT);
   let chromaticPixels = 0;
-  let warmLumSum = 0;
+  let lumSum = 0;
 
   for (let y = 0; y < sh; y++) {
     for (let x = 0; x < sw; x++) {
@@ -252,13 +410,13 @@ function analyzeCutoutSneaker(img: HTMLImageElement): {
       const g = data[idx + 1];
       const b = data[idx + 2];
       const [h, s, l] = rgbToHsl(r, g, b);
-      warmLumSum += l;
+      lumSum += l;
 
-      // Skip near-black, near-white, and flat neutral gray pixels so accent colors win
       if (l < 14 || l > 88 || s < 12) continue;
 
       chromaticPixels += 1;
-      const bucket = Math.floor(((h % 360) + 360) % 360 / (360 / BUCKET_COUNT)) % BUCKET_COUNT;
+      const bucket =
+        Math.floor((((h % 360) + 360) % 360) / (360 / BUCKET_COUNT)) % BUCKET_COUNT;
       const midToneFactor = 1 - Math.abs(l - 50) / 55;
       const weight = (s / 100) * Math.max(0.25, midToneFactor);
       const rad = (h * Math.PI) / 180;
@@ -270,7 +428,6 @@ function analyzeCutoutSneaker(img: HTMLImageElement): {
     }
   }
 
-  // Map tight bounds back to full natural image coordinates with tiny 1px safety pad
   let bounds: CutoutBounds = { x: 0, y: 0, width: natW, height: natH };
   if (maxX > minX && maxY > minY) {
     const padX = Math.ceil(1 / scale);
@@ -282,13 +439,11 @@ function analyzeCutoutSneaker(img: HTMLImageElement): {
     bounds = { x: bx, y: by, width: bx2 - bx, height: by2 - by };
   }
 
-  // If the sneaker has enough chromatic pixels (>= 2.5% of opaque subject), build desaturated tonal editorial gradient
   const chromaticRatio = opaqueCount > 0 ? chromaticPixels / opaqueCount : 0;
   if (chromaticRatio >= 0.025) {
     let bestBucket = 0;
     let bestScore = -1;
     for (let i = 0; i < BUCKET_COUNT; i++) {
-      // Smooth with immediate neighbors for hue continuity
       const prev = (i - 1 + BUCKET_COUNT) % BUCKET_COUNT;
       const next = (i + 1) % BUCKET_COUNT;
       const score = bucketWeight[i] + bucketWeight[prev] * 0.35 + bucketWeight[next] * 0.35;
@@ -303,17 +458,18 @@ function analyzeCutoutSneaker(img: HTMLImageElement): {
       const dominantHue = ((avgRad * 180) / Math.PI + 360) % 360;
       const avgSat = bucketSatSum[bestBucket] / bucketWeight[bestBucket];
 
-      // Desaturate thoughtfully so the magazine backdrop complements without competing with the sneaker
       const centerSat = clamp(avgSat * 0.24, 9, 22);
       const midSat = clamp(avgSat * 0.29, 11, 26);
       const edgeSat = clamp(avgSat * 0.35, 14, 32);
 
+      const midHex = hslToHex(dominantHue, midSat, 86);
       return {
         bounds,
         palette: {
           centerHex: hslToHex(dominantHue, centerSat, 92),
-          midHex: hslToHex(dominantHue, midSat, 86),
+          midHex,
           edgeHex: hslToHex(dominantHue, edgeSat, 77),
+          borderHex: hslToHex(dominantHue, clamp(avgSat * 0.2, 7, 18), 89),
           swatchHex: hslToHex(dominantHue, clamp(avgSat * 0.55, 22, 52), 70),
           isDark: false,
           label: 'Auto (สีรองเท้า)',
@@ -322,16 +478,15 @@ function analyzeCutoutSneaker(img: HTMLImageElement): {
     }
   }
 
-  // Fallback for monochrome / triple-white / triple-black sneakers: crisp editorial stone/graphite balance
-  const avgLum = opaqueCount > 0 ? warmLumSum / opaqueCount : 50;
+  const avgLum = opaqueCount > 0 ? lumSum / opaqueCount : 50;
   if (avgLum > 72) {
-    // Very bright/white sneaker looks sharp on a slightly deeper cool-warm studio stone
     return {
       bounds,
       palette: {
         centerHex: '#E8E6E1',
         midHex: '#DCD9D2',
         edgeHex: '#C4C0B7',
+        borderHex: '#DFDCD5',
         swatchHex: '#CFCBC2',
         isDark: false,
         label: 'Auto (สีรองเท้า)',
@@ -343,82 +498,87 @@ function analyzeCutoutSneaker(img: HTMLImageElement): {
 }
 
 /**
- * Renders the studio composite onto a target HTML5 Canvas:
- * 1. Radial studio gradient with gentle vignette
- * 2. Realistic dual-layer horizontal contact shadow directly beneath the outsole
- * 3. Tightly centered cutout sneaker sized to ~75-80% of canvas width
+ * Draws the Radial Studio Gradient inside any given rectangle.
  */
-function renderStudioCanvas(
-  canvas: HTMLCanvasElement,
+function drawStudioBackdropRect(
+  ctx: CanvasRenderingContext2D,
+  rect: SlotRect,
+  palette: StudioPalette
+) {
+  const { x, y, w, h } = rect;
+  const bgGrad = ctx.createRadialGradient(
+    x + w * 0.5,
+    y + h * 0.44,
+    w * 0.05,
+    x + w * 0.5,
+    y + h * 0.52,
+    Math.max(w, h) * 0.78
+  );
+  bgGrad.addColorStop(0, palette.centerHex);
+  bgGrad.addColorStop(0.58, palette.midHex);
+  bgGrad.addColorStop(1, palette.edgeHex);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(x, y, w, h);
+
+  if (!palette.isPureWhite) {
+    const floorGrad = ctx.createLinearGradient(x, y + h * 0.62, x, y + h);
+    floorGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    floorGrad.addColorStop(
+      1,
+      palette.isDark ? 'rgba(0, 0, 0, 0.28)' : 'rgba(17, 17, 17, 0.06)'
+    );
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(x, y + h * 0.62, w, h * 0.38);
+  }
+}
+
+/**
+ * Draws a cutout sneaker centered inside a slot rectangle with realistic dual-layer Contact Shadow.
+ */
+function drawCutoutInRect(
+  ctx: CanvasRenderingContext2D,
+  rect: SlotRect,
   cutoutImg: HTMLImageElement,
   bounds: CutoutBounds,
   palette: StudioPalette,
-  aspectRatio: StudioAspectRatio,
   scalePct: number
 ) {
-  const width = 1200;
-  const height = aspectRatio === '1:1' ? 1200 : 900;
+  drawStudioBackdropRect(ctx, rect, palette);
 
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  ctx.clearRect(0, 0, width, height);
-
-  // 1. Studio Radial Gradient Background (brighter center spotlight, deeper vignette edge)
-  const bgGrad = ctx.createRadialGradient(
-    width * 0.5,
-    height * 0.44,
-    width * 0.05,
-    width * 0.5,
-    height * 0.52,
-    Math.max(width, height) * 0.76
-  );
-  bgGrad.addColorStop(0, palette.centerHex);
-  bgGrad.addColorStop(0.56, palette.midHex);
-  bgGrad.addColorStop(1, palette.edgeHex);
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  // Subtle floor horizon depth gradient for studio sweep feel
-  const floorGrad = ctx.createLinearGradient(0, height * 0.62, 0, height);
-  floorGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  floorGrad.addColorStop(1, palette.isDark ? 'rgba(0, 0, 0, 0.28)' : 'rgba(17, 17, 17, 0.06)');
-  ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, height * 0.62, width, height * 0.38);
-
-  // 2. Compute sneaker placement (75-80% width, safely clamped to vertical margin)
-  const targetW = width * (scalePct / 100);
-  const targetH = height * Math.min(scalePct / 100, aspectRatio === '1:1' ? 0.76 : 0.78);
+  const { x, y, w, h } = rect;
+  const targetW = w * (scalePct / 100);
+  const targetH = h * Math.min(scalePct / 100, 0.78);
   const fitScale = Math.min(targetW / bounds.width, targetH / bounds.height);
 
   const drawW = bounds.width * fitScale;
   const drawH = bounds.height * fitScale;
-  const drawX = (width - drawW) / 2;
-  const drawY = (height - drawH) / 2 - height * 0.025;
+  const drawX = x + (w - drawW) / 2;
+  const drawY = y + (h - drawH) / 2 - h * 0.025;
 
-  // 3. Soft Horizontal Contact Shadow right beneath the outsole
-  const shadowCenterX = width * 0.5;
-  const shadowCenterY = drawY + drawH - Math.min(drawH * 0.02, 14);
+  const shadowCenterX = x + w * 0.5;
+  const shadowCenterY = drawY + drawH - Math.min(drawH * 0.02, 12);
   const outerRadiusX = drawW * 0.44;
   const innerRadiusX = drawW * 0.31;
 
-  // Outer ambient soft floor shadow
+  // Outer ambient floor bounce shadow
   ctx.save();
-  ctx.translate(shadowCenterX, shadowCenterY + 6);
+  ctx.translate(shadowCenterX, shadowCenterY + 5);
   ctx.scale(1, 0.13);
-  const outerShadow = ctx.createRadialGradient(0, 0, outerRadiusX * 0.08, 0, 0, outerRadiusX);
+  const outerShadow = ctx.createRadialGradient(
+    0,
+    0,
+    outerRadiusX * 0.08,
+    0,
+    0,
+    Math.max(1, outerRadiusX)
+  );
   outerShadow.addColorStop(
     0,
-    palette.isDark ? 'rgba(0, 0, 0, 0.58)' : 'rgba(15, 15, 18, 0.24)'
+    palette.isDark ? 'rgba(0, 0, 0, 0.58)' : 'rgba(15, 15, 18, 0.22)'
   );
   outerShadow.addColorStop(
     0.55,
-    palette.isDark ? 'rgba(0, 0, 0, 0.24)' : 'rgba(15, 15, 18, 0.09)'
+    palette.isDark ? 'rgba(0, 0, 0, 0.24)' : 'rgba(15, 15, 18, 0.08)'
   );
   outerShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = outerShadow;
@@ -427,18 +587,25 @@ function renderStudioCanvas(
   ctx.fill();
   ctx.restore();
 
-  // Tight core contact shadow directly beneath the sole
+  // Tight core contact shadow directly beneath sole
   ctx.save();
   ctx.translate(shadowCenterX, shadowCenterY + 1);
   ctx.scale(1, 0.068);
-  const coreShadow = ctx.createRadialGradient(0, 0, innerRadiusX * 0.05, 0, 0, innerRadiusX);
+  const coreShadow = ctx.createRadialGradient(
+    0,
+    0,
+    innerRadiusX * 0.05,
+    0,
+    0,
+    Math.max(1, innerRadiusX)
+  );
   coreShadow.addColorStop(
     0,
-    palette.isDark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(10, 10, 12, 0.34)'
+    palette.isDark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(10, 10, 12, 0.32)'
   );
   coreShadow.addColorStop(
     0.6,
-    palette.isDark ? 'rgba(0, 0, 0, 0.28)' : 'rgba(10, 10, 12, 0.12)'
+    palette.isDark ? 'rgba(0, 0, 0, 0.28)' : 'rgba(10, 10, 12, 0.11)'
   );
   coreShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = coreShadow;
@@ -447,7 +614,6 @@ function renderStudioCanvas(
   ctx.fill();
   ctx.restore();
 
-  // 4. Draw the crisp centered cutout sneaker
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
@@ -463,16 +629,133 @@ function renderStudioCanvas(
   );
 }
 
+/**
+ * Draws an un-cutout original image into a slot rectangle using crisp center-crop cover or contain.
+ */
+function drawOriginalInRect(
+  ctx: CanvasRenderingContext2D,
+  rect: SlotRect,
+  img: HTMLImageElement,
+  fitMode: SlotFitMode,
+  palette: StudioPalette
+) {
+  const natW = img.naturalWidth || img.width || 1;
+  const natH = img.naturalHeight || img.height || 1;
+  const { x, y, w, h } = rect;
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  if (fitMode === 'contain') {
+    drawStudioBackdropRect(ctx, rect, palette);
+    const scale = Math.min((w * 0.94) / natW, (h * 0.94) / natH);
+    const drawW = natW * scale;
+    const drawH = natH * scale;
+    const drawX = x + (w - drawW) / 2;
+    const drawY = y + (h - drawH) / 2;
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    return;
+  }
+
+  // Cover (editorial edge-to-edge center crop)
+  const scale = Math.max(w / natW, h / natH);
+  const drawW = natW * scale;
+  const drawH = natH * scale;
+  const drawX = x + (w - drawW) / 2;
+  const drawY = y + (h - drawH) / 2;
+  ctx.drawImage(img, drawX, drawY, drawW, drawH);
+}
+
+/**
+ * Renders the complete multi-slot studio canvas (1200x900 or 1200x1200).
+ * Empty slots render cleanly as studio paper tones (with optional preview guide text).
+ */
+function renderCompositeCanvas(
+  canvas: HTMLCanvasElement,
+  layout: StudioLayoutId,
+  aspectRatio: StudioAspectRatio,
+  gap: StudioGapPx,
+  slots: StudioSlotState[],
+  palette: StudioPalette,
+  showEmptyGuides: boolean
+) {
+  const width = 1200;
+  const height = aspectRatio === '1:1' ? 1200 : 900;
+
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Fill entire canvas with cohesive border / mat tone
+  ctx.fillStyle = palette.borderHex;
+  ctx.fillRect(0, 0, width, height);
+
+  const rects = getLayoutRects(layout, width, height, gap);
+
+  rects.forEach((rect, idx) => {
+    const slot = slots[idx];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(rect.x, rect.y, rect.w, rect.h);
+    ctx.clip();
+
+    if (slot && slot.mode === 'cutout' && slot.cutoutImg && slot.cutoutBounds) {
+      drawCutoutInRect(
+        ctx,
+        rect,
+        slot.cutoutImg,
+        slot.cutoutBounds,
+        palette,
+        slot.scalePct
+      );
+    } else if (slot && slot.sourceImg) {
+      drawOriginalInRect(ctx, rect, slot.sourceImg, slot.fitMode, palette);
+    } else {
+      // Empty slot studio backdrop
+      drawStudioBackdropRect(ctx, rect, palette);
+      if (showEmptyGuides) {
+        ctx.strokeStyle = palette.isDark
+          ? 'rgba(255, 255, 255, 0.16)'
+          : 'rgba(17, 17, 17, 0.14)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([12, 10]);
+        ctx.strokeRect(rect.x + 18, rect.y + 18, rect.w - 36, rect.h - 36);
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = palette.isDark
+          ? 'rgba(255, 255, 255, 0.65)'
+          : 'rgba(17, 17, 17, 0.45)';
+        ctx.font = '700 26px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`ช่องที่ ${idx + 1} (${rect.label})`, rect.x + rect.w / 2, rect.y + rect.h / 2 - 14);
+        ctx.font = '500 18px system-ui, -apple-system, sans-serif';
+        ctx.fillText('คลิกเพื่อเลือกรูปหรืออัปโหลด', rect.x + rect.w / 2, rect.y + rect.h / 2 + 20);
+      }
+    }
+
+    ctx.restore();
+  });
+}
+
 function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์ภาพที่ไดคัทได้'));
+    img.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์ภาพนี้ได้'));
     img.src = src;
   });
 }
 
-function canvasToWebpBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise<Blob> {
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mime: 'image/webp' | 'image/png',
+  quality = 0.92
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
@@ -480,14 +763,17 @@ function canvasToWebpBlob(canvas: HTMLCanvasElement, quality = 0.92): Promise<Bl
           resolve(blob);
           return;
         }
-        // Fallback to PNG if a browser environment cannot encode WebP
-        canvas.toBlob((pngBlob) => {
-          if (pngBlob && pngBlob.size > 0) resolve(pngBlob);
-          else reject(new Error('ไม่สามารถสร้างไฟล์ภาพจาก Canvas ได้'));
-        }, 'image/png');
+        if (mime === 'image/webp') {
+          canvas.toBlob((pngBlob) => {
+            if (pngBlob && pngBlob.size > 0) resolve(pngBlob);
+            else reject(new Error('ไม่สามารถสร้างไฟล์ภาพจาก Canvas ได้'));
+          }, 'image/png');
+        } else {
+          reject(new Error('ไม่สามารถสร้างไฟล์ภาพ PNG จาก Canvas ได้'));
+        }
       },
-      'image/webp',
-      quality
+      mime,
+      mime === 'image/webp' ? quality : undefined
     );
   });
 }
@@ -497,6 +783,7 @@ export default function SneakerBgStudioModal({
   onClose,
   initialImageUrl = null,
   initialFile = null,
+  galleryImages = [],
   canReplace = false,
   folder = 'articles',
   adminPassword,
@@ -508,32 +795,27 @@ export default function SneakerBgStudioModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Source image state (supports either local File or remote URL)
-  const [sourceFile, setSourceFile] = useState<File | null>(null);
-  const [sourcePreviewUrl, setSourcePreviewUrl] = useState<string>('');
-  const [sourceIsRemoteUrl, setSourceIsRemoteUrl] = useState(false);
-
-  // Cutout result state
-  const [cutoutImg, setCutoutImg] = useState<HTMLImageElement | null>(null);
-  const [cutoutBounds, setCutoutBounds] = useState<CutoutBounds | null>(null);
-  const [autoPalette, setAutoPalette] = useState<StudioPalette>(DEFAULT_AUTO_PALETTE);
-
-  // Studio customization state
+  // Global canvas studio settings
+  const [layout, setLayout] = useState<StudioLayoutId>('single');
+  const [aspectRatio, setAspectRatio] = useState<StudioAspectRatio>('4:3');
+  const [gap, setGap] = useState<StudioGapPx>(8);
   const [presetId, setPresetId] = useState<StudioPresetId>('auto');
   const [customHex, setCustomHex] = useState('#D8CFC4');
-  const [aspectRatio, setAspectRatio] = useState<StudioAspectRatio>('4:3');
-  const [scalePct, setScalePct] = useState(78);
-  const [viewMode, setViewMode] = useState<'compare' | 'after'>('compare');
+  const [activeSlotIdx, setActiveSlotIdx] = useState(0);
+  const [singleCompareMode, setSingleCompareMode] = useState(false);
   const [creditInput, setCreditInput] = useState('');
 
-  // Async processing states
-  const [isCuttingOut, setIsCuttingOut] = useState(false);
-  const [cutoutProgress, setCutoutProgress] = useState('');
+  // Per-slot independent state (4 slots preserved across layout switches)
+  const [slots, setSlots] = useState<StudioSlotState[]>(createInitialSlots);
+
+  // Async export & drag state
   const [isUploading, setIsUploading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [globalError, setGlobalError] = useState('');
   const [dragActive, setDragActive] = useState(false);
 
   const objectUrlsRef = useRef<string[]>([]);
+  const loadTokenRef = useRef<number[]>([0, 0, 0, 0]);
 
   const trackObjectUrl = useCallback((url: string) => {
     objectUrlsRef.current.push(url);
@@ -547,7 +829,128 @@ export default function SneakerBgStudioModal({
     objectUrlsRef.current = [];
   }, []);
 
-  // Open / close native <dialog> via showModal() + reset session state cleanly on open
+  const availableGallery = useMemo(() => {
+    const merged: string[] = [];
+    for (const u of galleryImages || []) {
+      const trimmed = (u || '').trim();
+      if (trimmed && !merged.includes(trimmed)) merged.push(trimmed);
+    }
+    if (initialImageUrl?.trim() && !merged.includes(initialImageUrl.trim())) {
+      merged.unshift(initialImageUrl.trim());
+    }
+    return merged;
+  }, [galleryImages, initialImageUrl]);
+
+  const activeLayoutMeta = useMemo(
+    () => LAYOUT_OPTIONS.find((opt) => opt.id === layout) || LAYOUT_OPTIONS[0],
+    [layout]
+  );
+  const visibleSlotCount = activeLayoutMeta.slots;
+  const clampedActiveSlotIdx = Math.min(activeSlotIdx, visibleSlotCount - 1);
+  const currentSlot = slots[clampedActiveSlotIdx] || slots[0];
+
+  const updateSlot = useCallback(
+    (idx: number, updater: (prev: StudioSlotState) => StudioSlotState) => {
+      setSlots((prev) => prev.map((item, i) => (i === idx ? updater(item) : item)));
+    },
+    []
+  );
+
+  /**
+   * Loads a local File into a specific slot cleanly as an untainted HTMLImageElement.
+   */
+  const loadLocalFileIntoSlot = useCallback(
+    async (slotIdx: number, file: File) => {
+      if (!file.type.startsWith('image/')) {
+        updateSlot(slotIdx, (prev) => ({
+          ...prev,
+          sourceError: 'กรุณาเลือกไฟล์รูปภาพ (JPG, PNG, WebP หรือ AVIF)',
+        }));
+        return;
+      }
+
+      const token = (loadTokenRef.current[slotIdx] || 0) + 1;
+      loadTokenRef.current[slotIdx] = token;
+
+      const objUrl = trackObjectUrl(URL.createObjectURL(file));
+      updateSlot(slotIdx, () => ({
+        ...createEmptySlot(),
+        sourceFile: file,
+        sourceBlob: file,
+        sourceUrl: objUrl,
+        isLoadingSource: true,
+      }));
+
+      try {
+        const img = await loadImageElement(objUrl);
+        if (loadTokenRef.current[slotIdx] !== token) return;
+        updateSlot(slotIdx, (prev) => ({
+          ...prev,
+          sourceImg: img,
+          isLoadingSource: false,
+          sourceError: '',
+        }));
+      } catch (err) {
+        if (loadTokenRef.current[slotIdx] !== token) return;
+        updateSlot(slotIdx, (prev) => ({
+          ...prev,
+          isLoadingSource: false,
+          sourceError: err instanceof Error ? err.message : 'ไม่สามารถโหลดรูปภาพได้',
+        }));
+      }
+    },
+    [trackObjectUrl, updateSlot]
+  );
+
+  /**
+   * Fetches a remote gallery URL via CORS into a same-origin Blob/ObjectURL so Canvas never taints.
+   */
+  const loadRemoteUrlIntoSlot = useCallback(
+    async (slotIdx: number, url: string) => {
+      const trimmed = url.trim();
+      if (!trimmed) return;
+
+      const token = (loadTokenRef.current[slotIdx] || 0) + 1;
+      loadTokenRef.current[slotIdx] = token;
+
+      updateSlot(slotIdx, () => ({
+        ...createEmptySlot(),
+        sourceUrl: trimmed,
+        isLoadingSource: true,
+      }));
+
+      try {
+        const res = await fetch(trimmed, { mode: 'cors' });
+        if (!res.ok) {
+          throw new Error(`โหลดรูปไม่สำเร็จ (HTTP ${res.status})`);
+        }
+        const blob = await res.blob();
+        const safeUrl = trackObjectUrl(URL.createObjectURL(blob));
+        const img = await loadImageElement(safeUrl);
+        if (loadTokenRef.current[slotIdx] !== token) return;
+
+        updateSlot(slotIdx, (prev) => ({
+          ...prev,
+          sourceBlob: blob,
+          sourceUrl: safeUrl,
+          sourceImg: img,
+          isLoadingSource: false,
+          sourceError: '',
+        }));
+      } catch {
+        if (loadTokenRef.current[slotIdx] !== token) return;
+        updateSlot(slotIdx, (prev) => ({
+          ...prev,
+          isLoadingSource: false,
+          sourceError:
+            'ไม่สามารถดึงรูปจากลิงก์ภายนอกลง Canvas ได้โดยตรง (ติดสิทธิ์ CORS) — กด "อัปโหลดไฟล์ใหม่" จากเครื่องเพื่อใช้งานแทนครับ',
+        }));
+      }
+    },
+    [trackObjectUrl, updateSlot]
+  );
+
+  // Open / close native <dialog> via showModal() and initialize Slot 0
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -558,30 +961,21 @@ export default function SneakerBgStudioModal({
       }
       const timer = window.setTimeout(() => {
         revokeAllObjectUrls();
-        setCutoutImg(null);
-        setCutoutBounds(null);
-        setAutoPalette(DEFAULT_AUTO_PALETTE);
-        setPresetId('auto');
+        loadTokenRef.current = [0, 0, 0, 0];
+        setLayout('single');
         setAspectRatio('4:3');
-        setScalePct(78);
-        setViewMode('compare');
-        setErrorMsg('');
-        setCutoutProgress('');
+        setGap(0);
+        setPresetId('auto');
+        setActiveSlotIdx(0);
+        setSingleCompareMode(false);
+        setGlobalError('');
         setCreditInput(initialCredit || '');
+        setSlots(createInitialSlots());
 
         if (initialFile) {
-          const objUrl = trackObjectUrl(URL.createObjectURL(initialFile));
-          setSourceFile(initialFile);
-          setSourcePreviewUrl(objUrl);
-          setSourceIsRemoteUrl(false);
+          void loadLocalFileIntoSlot(0, initialFile);
         } else if (initialImageUrl?.trim()) {
-          setSourceFile(null);
-          setSourcePreviewUrl(initialImageUrl.trim());
-          setSourceIsRemoteUrl(true);
-        } else {
-          setSourceFile(null);
-          setSourcePreviewUrl('');
-          setSourceIsRemoteUrl(false);
+          void loadRemoteUrlIntoSlot(0, initialImageUrl.trim());
         }
       }, 0);
 
@@ -589,9 +983,17 @@ export default function SneakerBgStudioModal({
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [isOpen, initialFile, initialImageUrl, initialCredit, revokeAllObjectUrls, trackObjectUrl]);
+  }, [
+    isOpen,
+    initialFile,
+    initialImageUrl,
+    initialCredit,
+    revokeAllObjectUrls,
+    loadLocalFileIntoSlot,
+    loadRemoteUrlIntoSlot,
+  ]);
 
-  // Sync native <dialog> close event (Esc or close button)
+  // Sync native <dialog> close event
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -603,15 +1005,31 @@ export default function SneakerBgStudioModal({
     };
 
     dialog.addEventListener('close', handleClose);
-    return () => {
-      dialog.removeEventListener('close', handleClose);
-    };
+    return () => dialog.removeEventListener('close', handleClose);
   }, [onClose, revokeAllObjectUrls]);
 
-  // Cleanup object URLs on unmount
   useEffect(() => {
     return () => revokeAllObjectUrls();
   }, [revokeAllObjectUrls]);
+
+  // Derive Smart Auto Palette from the active slot's cutout (or first visible cutout slot)
+  const autoPalette = useMemo<StudioPalette>(() => {
+    const activeVisible = slots[clampedActiveSlotIdx];
+    if (activeVisible?.mode === 'cutout' && activeVisible.extractedPalette) {
+      return activeVisible.extractedPalette;
+    }
+    for (let i = 0; i < visibleSlotCount; i++) {
+      if (slots[i]?.mode === 'cutout' && slots[i].extractedPalette) {
+        return slots[i].extractedPalette!;
+      }
+    }
+    for (let i = 0; i < visibleSlotCount; i++) {
+      if (slots[i]?.extractedPalette) {
+        return slots[i].extractedPalette!;
+      }
+    }
+    return DEFAULT_AUTO_PALETTE;
+  }, [slots, clampedActiveSlotIdx, visibleSlotCount]);
 
   const activePalette = useMemo<StudioPalette>(() => {
     if (presetId === 'auto') return autoPalette;
@@ -619,150 +1037,204 @@ export default function SneakerBgStudioModal({
     return STATIC_PRESETS[presetId];
   }, [presetId, autoPalette, customHex]);
 
-  // Re-render HTML5 Canvas live whenever cutout or studio settings change
+  const anySlotCuttingOut = useMemo(
+    () => slots.slice(0, visibleSlotCount).some((s) => s.isCuttingOut),
+    [slots, visibleSlotCount]
+  );
+
+  const filledVisibleSlotsCount = useMemo(
+    () =>
+      slots
+        .slice(0, visibleSlotCount)
+        .filter((s) => Boolean(s.sourceImg || (s.mode === 'cutout' && s.cutoutImg))).length,
+    [slots, visibleSlotCount]
+  );
+
+  // Re-render live preview Canvas whenever layout, gap, palette, aspect ratio, or any slot updates
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !cutoutImg || !cutoutBounds) return;
-    renderStudioCanvas(canvas, cutoutImg, cutoutBounds, activePalette, aspectRatio, scalePct);
-  }, [cutoutImg, cutoutBounds, activePalette, aspectRatio, scalePct, viewMode]);
-
-  const handleSelectLocalFile = (file: File) => {
-    if (!file.type.startsWith('image/')) {
-      setErrorMsg('กรุณาเลือกไฟล์รูปภาพ (JPG, PNG, WebP หรือ AVIF)');
-      return;
-    }
-    setErrorMsg('');
-    setCutoutImg(null);
-    setCutoutBounds(null);
-    setAutoPalette(DEFAULT_AUTO_PALETTE);
-    setPresetId('auto');
-    const objUrl = trackObjectUrl(URL.createObjectURL(file));
-    setSourceFile(file);
-    setSourcePreviewUrl(objUrl);
-    setSourceIsRemoteUrl(false);
-  };
-
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      handleSelectLocalFile(file);
-    }
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
-
-  const handleDropSource = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      handleSelectLocalFile(file);
-    }
-  };
+    if (!canvas) return;
+    renderCompositeCanvas(
+      canvas,
+      layout,
+      aspectRatio,
+      gap,
+      slots,
+      activePalette,
+      true
+    );
+  }, [layout, aspectRatio, gap, slots, activePalette, singleCompareMode]);
 
   /**
-   * Runs client-side AI background removal via dynamic import of @imgly/background-removal
-   * so /cms stays fast and SSR build stays completely untouched.
+   * Runs client-side AI background removal ONLY for the specified slot via dynamic import.
    */
-  const handleRunCutout = async () => {
-    if (!sourceFile && !sourcePreviewUrl) {
-      setErrorMsg('กรุณาเลือกรูปภาพรองเท้าต้นทางก่อนกดไดคัท');
-      return;
-    }
-
-    setErrorMsg('');
-    setIsCuttingOut(true);
-    setCutoutProgress('กำลังเตรียมเครื่องมือไดคัท AI บนเบราว์เซอร์...');
-
-    try {
-      let inputBlob: Blob;
-
-      if (sourceFile) {
-        inputBlob = sourceFile;
-      } else {
-        setCutoutProgress('กำลังโหลดภาพต้นทาง...');
-        try {
-          const response = await fetch(sourcePreviewUrl, { mode: 'cors' });
-          if (!response.ok) {
-            throw new Error(`โหลดรูปไม่สำเร็จ (HTTP ${response.status})`);
-          }
-          inputBlob = await response.blob();
-        } catch {
-          throw new Error(
-            'ไม่สามารถดึงรูปจากลิงก์ภายนอกโดยตรงได้ (ติดสิทธิ์ CORS ของเซิร์ฟเวอร์ต้นทาง) — กรุณากด "เลือกไฟล์จากเครื่อง" เพื่อนำเข้ารูปเข้าสตูดิโอโดยตรงครับ'
-          );
-        }
+  const handleRunCutoutForSlot = useCallback(
+    async (slotIdx: number, forceRerun = false) => {
+      const target = slots[slotIdx];
+      if (!target || (!target.sourceBlob && !target.sourceFile)) {
+        updateSlot(slotIdx, (prev) => ({
+          ...prev,
+          sourceError: 'กรุณาเลือกรูปภาพให้ช่องนี้ก่อนกดไดคัท',
+        }));
+        return;
       }
 
-      // Dynamic import ONLY when triggered in browser
-      const { removeBackground } = await import('@imgly/background-removal');
+      if (!forceRerun && target.cutoutImg && target.cutoutBounds) {
+        updateSlot(slotIdx, (prev) => ({ ...prev, mode: 'cutout', sourceError: '' }));
+        return;
+      }
 
-      const resultBlob = await removeBackground(inputBlob, {
-        model: 'isnet_fp16',
-        output: {
-          format: 'image/png',
-          quality: 1,
-        },
-        progress: (key: string, current: number, total: number) => {
-          if (total > 0) {
-            const pct = clamp(Math.round((current / total) * 100), 0, 100);
-            if (key.includes('fetch') || key.includes('model')) {
-              setCutoutProgress(`กำลังดาวน์โหลดโมเดล AI ครั้งแรก (${pct}%)...`);
+      const inputBlob = target.sourceBlob || target.sourceFile!;
+
+      setGlobalError('');
+      updateSlot(slotIdx, (prev) => ({
+        ...prev,
+        isCuttingOut: true,
+        sourceError: '',
+        cutoutProgress: 'กำลังเตรียม AI ไดคัทบนเบราว์เซอร์...',
+      }));
+
+      try {
+        const { removeBackground } = await import('@imgly/background-removal');
+
+        const resultBlob = await removeBackground(inputBlob, {
+          model: 'isnet_fp16',
+          output: {
+            format: 'image/png',
+            quality: 1,
+          },
+          progress: (key: string, current: number, total: number) => {
+            if (total > 0) {
+              const pct = clamp(Math.round((current / total) * 100), 0, 100);
+              const label =
+                key.includes('fetch') || key.includes('model')
+                  ? `กำลังโหลดโมเดล AI (${pct}%)...`
+                  : `กำลังไดคัทพื้นหลัง (${pct}%)...`;
+              updateSlot(slotIdx, (prev) => ({ ...prev, cutoutProgress: label }));
             } else {
-              setCutoutProgress(`กำลังไดคัทพื้นหลัง (${pct}%)...`);
+              updateSlot(slotIdx, (prev) => ({
+                ...prev,
+                cutoutProgress: 'กำลังไดคัทพื้นหลังรองเท้า...',
+              }));
             }
-          } else {
-            setCutoutProgress('กำลังไดคัทพื้นหลังรองเท้า...');
-          }
-        },
-      });
+          },
+        });
 
-      const cutoutUrl = trackObjectUrl(URL.createObjectURL(resultBlob));
-      const loadedImg = await loadImageElement(cutoutUrl);
-      const { bounds, palette } = analyzeCutoutSneaker(loadedImg);
+        const cutoutUrl = trackObjectUrl(URL.createObjectURL(resultBlob));
+        const loadedImg = await loadImageElement(cutoutUrl);
+        const { bounds, palette } = analyzeCutoutSneaker(loadedImg);
 
-      setCutoutImg(loadedImg);
-      setCutoutBounds(bounds);
-      setAutoPalette(palette);
-      setPresetId('auto');
-      setCutoutProgress('');
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'ไม่สามารถไดคัทพื้นหลังได้ กรุณาลองใหม่อีกครั้ง';
-      setErrorMsg(msg);
-      setCutoutProgress('');
-    } finally {
-      setIsCuttingOut(false);
+        updateSlot(slotIdx, (prev) => ({
+          ...prev,
+          mode: 'cutout',
+          cutoutImg: loadedImg,
+          cutoutBounds: bounds,
+          extractedPalette: palette,
+          isCuttingOut: false,
+          cutoutProgress: '',
+          sourceError: '',
+        }));
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'ไม่สามารถไดคัทพื้นหลังช่องนี้ได้ กรุณาลองใหม่อีกครั้ง';
+        updateSlot(slotIdx, (prev) => ({
+          ...prev,
+          isCuttingOut: false,
+          cutoutProgress: '',
+          sourceError: msg,
+        }));
+      }
+    },
+    [slots, trackObjectUrl, updateSlot]
+  );
+
+  const handleSwitchLayout = (nextLayout: StudioLayoutId) => {
+    setLayout(nextLayout);
+    if (nextLayout !== 'single' && gap === 0) {
+      setGap(8);
+    }
+    if (nextLayout === 'single') {
+      setGap(0);
+    }
+    const nextMax = LAYOUT_OPTIONS.find((o) => o.id === nextLayout)?.slots ?? 1;
+    if (activeSlotIdx >= nextMax) {
+      setActiveSlotIdx(0);
+    }
+    if (nextLayout !== 'single') {
+      setSingleCompareMode(false);
     }
   };
 
   /**
-   * Exports the rendered 1200x900 / 1200x1200 Canvas to .webp (quality 0.92)
-   * and uploads directly to Cloudflare R2 via the existing /api/upload route.
+   * Convenience 1-click fill for multi-slot layouts using the post's existing gallery images.
    */
+  const handleAutoFillFromGallery = () => {
+    if (availableGallery.length === 0) return;
+    let galleryIdx = 0;
+    for (let sIdx = 0; sIdx < visibleSlotCount; sIdx++) {
+      if (!slots[sIdx]?.sourceImg && !slots[sIdx]?.isLoadingSource) {
+        // Pick a gallery image not already assigned if possible, else cycle
+        const candidateUrl = availableGallery[galleryIdx % availableGallery.length];
+        galleryIdx += 1;
+        void loadRemoteUrlIntoSlot(sIdx, candidateUrl);
+      }
+    }
+  };
+
+  const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rectEl = e.currentTarget.getBoundingClientRect();
+    if (rectEl.width <= 0 || rectEl.height <= 0) return;
+    const canvasW = 1200;
+    const canvasH = aspectRatio === '1:1' ? 1200 : 900;
+    const cx = ((e.clientX - rectEl.left) / rectEl.width) * canvasW;
+    const cy = ((e.clientY - rectEl.top) / rectEl.height) * canvasH;
+
+    const rects = getLayoutRects(layout, canvasW, canvasH, gap);
+    const hitIdx = rects.findIndex(
+      (r) => cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h
+    );
+    if (hitIdx !== -1) {
+      setActiveSlotIdx(hitIdx);
+    }
+  };
+
+  /**
+   * Builds a clean offscreen export canvas (without empty-slot dashed guides).
+   */
+  const buildCleanExportCanvas = (): HTMLCanvasElement => {
+    const exportCanvas = document.createElement('canvas');
+    renderCompositeCanvas(
+      exportCanvas,
+      layout,
+      aspectRatio,
+      gap,
+      slots,
+      activePalette,
+      false
+    );
+    return exportCanvas;
+  };
+
   const handleUploadToR2 = async (mode: StudioOutputMode) => {
-    const canvas = canvasRef.current;
-    if (!canvas || !cutoutImg) {
-      setErrorMsg('กรุณากด "ไดคัทพื้นหลัง" เพื่อสร้างภาพก่อนอัปโหลดขึ้น R2');
+    if (filledVisibleSlotsCount === 0) {
+      setGlobalError('กรุณาใส่รูปภาพอย่างน้อย 1 ช่องก่อนอัปโหลดขึ้น R2');
       return;
     }
-
     if (!adminPassword) {
-      setErrorMsg('กรุณาเข้าสู่ระบบแอดมินใหม่เพื่อยืนยันสิทธิ์ก่อนอัปโหลดขึ้น R2');
+      setGlobalError('กรุณาเข้าสู่ระบบแอดมินใหม่เพื่อยืนยันสิทธิ์ก่อนอัปโหลดขึ้น R2');
       return;
     }
 
-    setErrorMsg('');
+    setGlobalError('');
     setIsUploading(true);
 
     try {
-      const blob = await canvasToWebpBlob(canvas, 0.92);
+      const exportCanvas = buildCleanExportCanvas();
+      const blob = await canvasToBlob(exportCanvas, 'image/webp', 0.92);
       const isWebp = blob.type === 'image/webp';
-      const fileName = `sneaker-studio-${Date.now()}.${isWebp ? 'webp' : 'png'}`;
+      const fileName = `us2th-studio-${layout}-${Date.now()}.${isWebp ? 'webp' : 'png'}`;
       const uploadFile = new File([blob], fileName, {
         type: isWebp ? 'image/webp' : 'image/png',
       });
@@ -794,52 +1266,99 @@ export default function SneakerBgStudioModal({
 
       dialogRef.current?.close();
     } catch (err) {
-      const msg =
+      setGlobalError(
         err instanceof Error
           ? err.message
-          : 'เกิดข้อผิดพลาดระหว่างอัปโหลดภาพขึ้น Cloudflare R2';
-      setErrorMsg(msg);
+          : 'เกิดข้อผิดพลาดระหว่างอัปโหลดภาพขึ้น Cloudflare R2'
+      );
     } finally {
       setIsUploading(false);
     }
   };
 
+  const handleDownloadLocal = async (format: 'webp' | 'png') => {
+    if (filledVisibleSlotsCount === 0) {
+      setGlobalError('กรุณาใส่รูปภาพอย่างน้อย 1 ช่องก่อนดาวน์โหลด');
+      return;
+    }
+
+    setGlobalError('');
+    setIsDownloading(true);
+    try {
+      const exportCanvas = buildCleanExportCanvas();
+      const mime = format === 'webp' ? 'image/webp' : 'image/png';
+      const blob = await canvasToBlob(exportCanvas, mime, 0.92);
+      const ext = blob.type === 'image/webp' ? 'webp' : 'png';
+      const downloadUrl = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = `us2th-${layout}-${aspectRatio === '1:1' ? '1200x1200' : '1200x900'}-${Date.now()}.${ext}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1500);
+    } catch (err) {
+      setGlobalError(
+        err instanceof Error ? err.message : 'ไม่สามารถดาวน์โหลดไฟล์ภาพได้'
+      );
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   const handleCloseButton = () => {
-    if (isCuttingOut || isUploading) return;
+    if (anySlotCuttingOut || isUploading || isDownloading) return;
     dialogRef.current?.close();
   };
 
-  const canvasDimensionsLabel = aspectRatio === '1:1' ? '1200 × 1200 px' : '1200 × 900 px';
-  const hasSource = Boolean(sourcePreviewUrl);
-  const hasCutout = Boolean(cutoutImg && cutoutBounds);
+  const canvasW = 1200;
+  const canvasH = aspectRatio === '1:1' ? 1200 : 900;
+  const slotRects = useMemo(
+    () => getLayoutRects(layout, canvasW, canvasH, gap),
+    [layout, canvasW, canvasH, gap]
+  );
+
+  const canShowSingleBeforeAfter =
+    layout === 'single' &&
+    Boolean(slots[0]?.sourceUrl) &&
+    slots[0]?.mode === 'cutout' &&
+    Boolean(slots[0]?.cutoutImg);
+
+  const creditPresets =
+    visibleSlotCount > 1
+      ? (['Images: Brand', 'Photos: @', 'Images: Via Social Media'] as const)
+      : (['Image: Brand', 'Photo: @', 'Image: Via Social Media'] as const);
+
+  const busy = anySlotCuttingOut || isUploading || isDownloading;
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: 'closerequest' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
-      className="open:flex m-auto p-0 bg-transparent border-0 max-w-none max-h-none w-[min(96vw,1160px)] max-h-[94dvh] flex-col overflow-visible backdrop:bg-black/75 backdrop:backdrop-blur-xs"
+      className="open:flex m-auto p-0 bg-transparent border-0 max-w-none max-h-none w-[min(97vw,1260px)] max-h-[95dvh] flex-col overflow-visible backdrop:bg-black/75 backdrop:backdrop-blur-xs"
     >
-      <div className="bg-white border border-neutral-200 rounded-sm shadow-2xl flex flex-col max-h-[94dvh] overflow-hidden text-left font-sans text-[#111111]">
+      <div className="bg-white border border-neutral-200 rounded-sm shadow-2xl flex flex-col max-h-[95dvh] overflow-hidden text-left font-sans text-[#111111]">
         {/* Header Bar */}
-        <div className="px-4 sm:px-6 py-4 bg-zinc-950 text-white border-b border-zinc-800 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 bg-zinc-950 text-white border-b border-zinc-800 flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-emerald-400">
               <Sparkles className="w-3 h-3" />
-              US2TH EDITORIAL PHOTO STUDIO • 100% CLIENT-SIDE AI
+              US2TH EDITORIAL PHOTO &amp; COLLAGE STUDIO • 100% CLIENT-SIDE FREE
             </span>
             <h1
               id={titleId}
               className="text-base sm:text-lg font-bold !text-white font-heading leading-tight mt-0.5 truncate"
             >
-              แต่งพื้นหลัง / ไดคัทภาพรองเท้าสไตล์นิตยสาร
+              แต่งพื้นหลัง / ไดคัท &amp; จัดกริดภาพนิตยสาร / โซเชียล
             </h1>
           </div>
 
           <button
             type="button"
             onClick={handleCloseButton}
-            disabled={isCuttingOut || isUploading}
+            disabled={busy}
             aria-label="ปิดหน้าต่างสตูดิโอแต่งภาพ"
             className="w-10 h-10 rounded-sm bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 border border-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
@@ -848,68 +1367,462 @@ export default function SneakerBgStudioModal({
         </div>
 
         {/* Scrollable Workspace */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-[#FBFBFA]">
-          {errorMsg && (
-            <div className="p-3.5 rounded-sm bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm font-semibold flex items-start gap-2">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#FBFBFA]">
+          {globalError && (
+            <div className="p-3 rounded-sm bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm font-semibold flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-              <span className="break-words">{errorMsg}</span>
+              <span className="break-words">{globalError}</span>
             </div>
           )}
 
-          {/* Hidden File Input */}
+          {/* Hidden File Input for Active Slot */}
           <input
             ref={fileInputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp,image/avif"
-            onChange={handleFileInputChange}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void loadLocalFileIntoSlot(clampedActiveSlotIdx, file);
+              if (fileInputRef.current) fileInputRef.current.value = '';
+            }}
             className="hidden"
           />
 
+          {/* Top Bar: Layout Selector + Aspect Ratio + Gap */}
+          <div className="bg-white border border-neutral-200 rounded-sm p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-end">
+            {/* Layout Selector (6 cols) */}
+            <div className="lg:col-span-6 space-y-1.5">
+              <span className="block text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-500">
+                1. โหมดเลย์เอาต์ (LAYOUT)
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {LAYOUT_OPTIONS.map((opt) => {
+                  const Icon = opt.icon;
+                  const isActive = layout === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleSwitchLayout(opt.id)}
+                      className={`min-h-[40px] px-2.5 py-1.5 rounded-sm border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading ${
+                        isActive
+                          ? 'bg-[#111111] text-white border-[#111111]'
+                          : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{opt.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Canvas Aspect Ratio (3 cols) */}
+            <div className="lg:col-span-3 space-y-1.5">
+              <span className="block text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-500">
+                สัดส่วน CANVAS
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setAspectRatio('4:3')}
+                  className={`min-h-[40px] px-2 rounded-sm border text-[11px] font-mono font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    aspectRatio === '4:3'
+                      ? 'bg-[#111111] text-white border-[#111111]'
+                      : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                  }`}
+                >
+                  <RectangleHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span>4:3 บทความ</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setAspectRatio('1:1')}
+                  className={`min-h-[40px] px-2 rounded-sm border text-[11px] font-mono font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    aspectRatio === '1:1'
+                      ? 'bg-[#111111] text-white border-[#111111]'
+                      : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                  }`}
+                >
+                  <Square className="w-3.5 h-3.5 shrink-0" />
+                  <span>1:1 IG/FB</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Gap Selector (3 cols) */}
+            <div className="lg:col-span-3 space-y-1.5">
+              <span className="block text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-500">
+                ระยะห่าง / ขอบ (GAP)
+              </span>
+              <div className="grid grid-cols-4 gap-1">
+                {GAP_OPTIONS.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setGap(g)}
+                    className={`min-h-[40px] px-1 rounded-sm border text-[11px] font-mono font-bold transition-colors cursor-pointer ${
+                      gap === g
+                        ? 'bg-[#111111] text-white border-[#111111]'
+                        : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                    }`}
+                  >
+                    {g}px
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* LEFT (7 cols): Live Preview Stage (Before / After) */}
+            {/* LEFT (7 cols): Interactive Live Canvas Stage */}
             <div className="lg:col-span-7 space-y-3 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-neutral-700">
-                    LIVE STUDIO PREVIEW
+                    LIVE CANVAS PREVIEW
                   </span>
-                  <span className="px-2 py-0.5 bg-neutral-200/70 text-neutral-700 text-[10px] font-mono font-semibold rounded-none">
-                    {canvasDimensionsLabel} • WebP 92%
+                  <span className="px-2 py-0.5 bg-neutral-200/80 text-neutral-700 text-[10px] font-mono font-semibold">
+                    {canvasW}×{canvasH}px
                   </span>
+                  {visibleSlotCount > 1 && (
+                    <span className="text-[11px] text-neutral-500">
+                      คลิกบนช่องในภาพเพื่อเลือกแก้ไข
+                    </span>
+                  )}
                 </div>
 
-                {hasCutout && (
-                  <div className="inline-flex bg-white border border-neutral-200 p-0.5 rounded-sm">
+                <div className="flex items-center gap-1.5">
+                  {visibleSlotCount > 1 && availableGallery.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setViewMode('compare')}
-                      className={`px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 rounded-xs transition-colors cursor-pointer font-heading ${
-                        viewMode === 'compare'
-                          ? 'bg-[#111111] text-white'
-                          : 'text-neutral-600 hover:text-neutral-900'
+                      disabled={busy}
+                      onClick={handleAutoFillFromGallery}
+                      className="min-h-[32px] px-2.5 rounded-sm bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-600 text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer font-heading"
+                    >
+                      <Wand2 className="w-3 h-3" />
+                      <span>เติมจากแกลเลอรี</span>
+                    </button>
+                  )}
+
+                  {canShowSingleBeforeAfter && (
+                    <button
+                      type="button"
+                      onClick={() => setSingleCompareMode((v) => !v)}
+                      className={`min-h-[32px] px-2.5 rounded-sm border text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer font-heading ${
+                        singleCompareMode
+                          ? 'bg-[#111111] text-white border-[#111111]'
+                          : 'bg-white text-neutral-700 border-neutral-300 hover:border-neutral-900'
                       }`}
                     >
                       <Columns2 className="w-3.5 h-3.5" />
-                      <span>เทียบ Before / After</span>
+                      <span>{singleCompareMode ? 'ดูภาพเต็ม' : 'เทียบ Before / After'}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewMode('after')}
-                      className={`px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 rounded-xs transition-colors cursor-pointer font-heading ${
-                        viewMode === 'after'
-                          ? 'bg-[#111111] text-white'
-                          : 'text-neutral-600 hover:text-neutral-900'
-                      }`}
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>ดูภาพหลังแต่งเต็มๆ</span>
-                    </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
-              {/* Empty Dropzone if no image loaded yet */}
-              {!hasSource ? (
+              {/* Interactive Canvas Container (or Before/After comparison in Single mode) */}
+              <div
+                className={`grid gap-3 ${
+                  canShowSingleBeforeAfter && singleCompareMode
+                    ? 'grid-cols-1 sm:grid-cols-2'
+                    : 'grid-cols-1'
+                }`}
+              >
+                {canShowSingleBeforeAfter && singleCompareMode && (
+                  <div className="bg-white border border-neutral-200 overflow-hidden flex flex-col">
+                    <div className="px-3 py-1.5 bg-neutral-100 border-b border-neutral-200 text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-600">
+                      BEFORE • ต้นฉบับ
+                    </div>
+                    <div
+                      className={`w-full bg-neutral-50 flex items-center justify-center overflow-hidden ${
+                        aspectRatio === '1:1' ? 'aspect-square' : 'aspect-[4/3]'
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={slots[0].sourceUrl}
+                        alt="ภาพต้นฉบับก่อนไดคัท"
+                        className="block w-full h-full object-contain p-2"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="bg-white border border-neutral-300 overflow-hidden flex flex-col">
+                  <div className="px-3 py-1.5 bg-[#111111] text-white flex items-center justify-between text-[10px] font-mono font-bold uppercase tracking-wider">
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-white/40 inline-block shrink-0"
+                        style={{ backgroundColor: activePalette.swatchHex }}
+                      />
+                      <span className="truncate">
+                        {activeLayoutMeta.shortLabel.toUpperCase()} • {activePalette.label}
+                      </span>
+                    </span>
+                    <span className="text-emerald-400 shrink-0">
+                      {filledVisibleSlotsCount}/{visibleSlotCount} SLOTS
+                    </span>
+                  </div>
+
+                  {/* Canvas + Clickable UI Slot Overlays (overlays never bake into exported image) */}
+                  <div
+                    onClick={handleCanvasClick}
+                    className={`relative w-full bg-neutral-100 overflow-hidden select-none ${
+                      visibleSlotCount > 1 ? 'cursor-pointer' : ''
+                    } ${aspectRatio === '1:1' ? 'aspect-square' : 'aspect-[4/3]'}`}
+                  >
+                    <canvas
+                      ref={canvasRef}
+                      aria-label="ตัวอย่างภาพสตูดิโอ US2TH"
+                      className="block w-full h-full"
+                    />
+
+                    {/* Slot Selection & Loading Overlays (HTML only, outside canvas export) */}
+                    {slotRects.map((r, idx) => {
+                      const slot = slots[idx];
+                      const isSelected = idx === clampedActiveSlotIdx;
+                      const leftPct = (r.x / canvasW) * 100;
+                      const topPct = (r.y / canvasH) * 100;
+                      const widthPct = (r.w / canvasW) * 100;
+                      const heightPct = (r.h / canvasH) * 100;
+
+                      return (
+                        <div
+                          key={`overlay-${idx}`}
+                          style={{
+                            left: `${leftPct}%`,
+                            top: `${topPct}%`,
+                            width: `${widthPct}%`,
+                            height: `${heightPct}%`,
+                          }}
+                          className={`absolute pointer-events-none transition-all ${
+                            visibleSlotCount > 1 && isSelected
+                              ? 'ring-2 ring-inset ring-emerald-500 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.6)]'
+                              : visibleSlotCount > 1
+                              ? 'ring-1 ring-inset ring-black/10'
+                              : ''
+                          }`}
+                        >
+                          {visibleSlotCount > 1 && (
+                            <span
+                              className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[10px] font-mono font-bold shadow-xs ${
+                                isSelected
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-black/60 text-white/90'
+                              }`}
+                            >
+                              #{idx + 1} {slot.mode === 'cutout' && slot.cutoutImg ? '• ไดคัท' : ''}
+                            </span>
+                          )}
+
+                          {(slot.isCuttingOut || slot.isLoadingSource) && (
+                            <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px] flex flex-col items-center justify-center p-3 text-center text-white gap-2">
+                              <Loader2 className="w-7 h-7 animate-spin text-emerald-400" />
+                              <span className="text-[11px] sm:text-xs font-bold font-heading">
+                                {slot.isLoadingSource
+                                  ? 'กำลังโหลดรูปภาพ...'
+                                  : slot.cutoutProgress || 'กำลังไดคัทพื้นหลัง...'}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {formatImageCredit(creditInput) && (
+                    <div className="px-3 py-1.5 bg-white border-t border-neutral-100">
+                      <p className="text-[11px] text-neutral-400 tracking-wide font-sans">
+                        {formatImageCredit(creditInput)}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* RIGHT (5 cols): Active Slot Editor + Background Palette + Dual Export */}
+            <div className="lg:col-span-5 space-y-4 min-w-0">
+              {/* Active Slot Inspector & Per-Slot Toggle */}
+              <div className="bg-white border border-neutral-200 rounded-sm p-4 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-2.5">
+                  <span className="text-xs font-bold text-neutral-900 font-heading">
+                    จัดการรูปในแต่ละช่อง ({visibleSlotCount} ช่อง)
+                  </span>
+
+                  {/* Slot Tabs */}
+                  {visibleSlotCount > 1 && (
+                    <div className="flex items-center gap-1">
+                      {slotRects.map((r, idx) => {
+                        const isSelected = idx === clampedActiveSlotIdx;
+                        const hasImg = Boolean(slots[idx]?.sourceImg);
+                        return (
+                          <button
+                            key={`slot-tab-${idx}`}
+                            type="button"
+                            onClick={() => setActiveSlotIdx(idx)}
+                            className={`min-h-[32px] px-2.5 rounded-sm text-[11px] font-mono font-bold border transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                              isSelected
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : hasImg
+                                ? 'bg-neutral-100 text-neutral-800 border-neutral-300 hover:border-neutral-900'
+                                : 'bg-white text-neutral-500 border-dashed border-neutral-300 hover:border-neutral-600'
+                            }`}
+                          >
+                            <span>#{idx + 1}</span>
+                            {hasImg && !isSelected && (
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {currentSlot.sourceError && (
+                  <div className="p-2.5 rounded-sm bg-red-50 border border-red-200 text-red-700 text-[11px] font-semibold flex items-start gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span className="break-words">{currentSlot.sourceError}</span>
+                  </div>
+                )}
+
+                {/* Per-Slot Mode Toggle: Original vs Cutout + Studio BG */}
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-bold text-neutral-600 font-heading">
+                    โหมดของช่องที่ {clampedActiveSlotIdx + 1} ({slotRects[clampedActiveSlotIdx]?.label}):
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      disabled={!currentSlot.sourceImg || currentSlot.isCuttingOut}
+                      onClick={() =>
+                        updateSlot(clampedActiveSlotIdx, (prev) => ({
+                          ...prev,
+                          mode: 'original',
+                        }))
+                      }
+                      className={`min-h-[40px] px-2.5 rounded-sm border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 font-heading ${
+                        currentSlot.mode === 'original'
+                          ? 'bg-[#111111] text-white border-[#111111]'
+                          : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                      }`}
+                    >
+                      <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>ใช้รูปเดิม (ไม่ไดคัท)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!currentSlot.sourceImg || currentSlot.isCuttingOut}
+                      onClick={() => void handleRunCutoutForSlot(clampedActiveSlotIdx, false)}
+                      className={`min-h-[40px] px-2.5 rounded-sm border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45 font-heading ${
+                        currentSlot.mode === 'cutout' && currentSlot.cutoutImg
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-emerald-50 hover:bg-emerald-600 text-emerald-900 hover:text-white border-emerald-200 hover:border-emerald-600'
+                      }`}
+                    >
+                      {currentSlot.isCuttingOut ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                          <span>กำลังไดคัท...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Scissors className="w-3.5 h-3.5 shrink-0" />
+                          <span>ไดคัท + พื้นหลังสตูดิโอ</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Slot Fine-Tuning (Scale for Cutout, Cover/Contain for Original) */}
+                {currentSlot.sourceImg && (
+                  <div className="bg-neutral-50 border border-neutral-200/80 rounded-sm p-2.5 space-y-2">
+                    {currentSlot.mode === 'cutout' && currentSlot.cutoutImg ? (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-bold text-neutral-700 font-heading">
+                            ขนาดรองเท้าในช่อง #{clampedActiveSlotIdx + 1}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-neutral-900">
+                              {currentSlot.scalePct}%
+                            </span>
+                            <button
+                              type="button"
+                              disabled={currentSlot.isCuttingOut}
+                              onClick={() =>
+                                void handleRunCutoutForSlot(clampedActiveSlotIdx, true)
+                              }
+                              title="รันไดคัทช่องนี้ใหม่"
+                              className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-0.5 cursor-pointer"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              <span>ไดคัทใหม่</span>
+                            </button>
+                          </div>
+                        </div>
+                        <input
+                          type="range"
+                          min={64}
+                          max={90}
+                          step={1}
+                          value={currentSlot.scalePct}
+                          onChange={(e) =>
+                            updateSlot(clampedActiveSlotIdx, (prev) => ({
+                              ...prev,
+                              scalePct: Number(e.target.value),
+                            }))
+                          }
+                          className="w-full accent-[#059669] cursor-pointer"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-neutral-700 font-heading">
+                          การจัดวางภาพเดิม:
+                        </span>
+                        <div className="inline-flex border border-neutral-200 bg-white rounded-sm p-0.5">
+                          {(
+                            [
+                              { id: 'cover' as const, label: 'เต็มช่อง (Cover)' },
+                              { id: 'contain' as const, label: 'พอดีกรอบ (Contain)' },
+                            ]
+                          ).map((fit) => (
+                            <button
+                              key={fit.id}
+                              type="button"
+                              onClick={() =>
+                                updateSlot(clampedActiveSlotIdx, (prev) => ({
+                                  ...prev,
+                                  fitMode: fit.id,
+                                }))
+                              }
+                              className={`px-2 py-1 text-[10px] font-bold rounded-xs transition-colors cursor-pointer font-heading ${
+                                currentSlot.fitMode === fit.id
+                                  ? 'bg-[#111111] text-white'
+                                  : 'text-neutral-600 hover:text-neutral-900'
+                              }`}
+                            >
+                              {fit.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Upload New File Dropzone + Clear Slot */}
                 <div
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -921,221 +1834,126 @@ export default function SneakerBgStudioModal({
                     e.stopPropagation();
                     setDragActive(false);
                   }}
-                  onDrop={handleDropSource}
-                  className={`aspect-[4/3] w-full border-2 border-dashed rounded-sm flex flex-col items-center justify-center p-6 text-center transition-colors ${
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setDragActive(false);
+                    const file = e.dataTransfer.files?.[0];
+                    if (file) void loadLocalFileIntoSlot(clampedActiveSlotIdx, file);
+                  }}
+                  className={`p-2.5 rounded-sm border border-dashed flex flex-wrap items-center justify-between gap-2 transition-colors ${
                     dragActive
                       ? 'border-emerald-500 bg-emerald-50/70'
-                      : 'border-neutral-300 bg-white hover:border-neutral-400'
+                      : 'border-neutral-300 bg-neutral-50/70'
                   }`}
                 >
-                  <div className="w-12 h-12 rounded-sm bg-[#111111] text-white flex items-center justify-center mb-3">
-                    <UploadCloud className="w-6 h-6" />
+                  <div className="min-w-0 text-[11px] text-neutral-600">
+                    {currentSlot.sourceFile ? (
+                      <span className="font-semibold text-neutral-800 truncate block">
+                        ไฟล์: {currentSlot.sourceFile.name} ({formatFileSize(currentSlot.sourceFile.size)})
+                      </span>
+                    ) : (
+                      <span>ลากไฟล์มาวาง หรืออัปโหลดรูปเข้าช่อง #{clampedActiveSlotIdx + 1}</span>
+                    )}
                   </div>
-                  <p className="text-sm font-bold text-neutral-900 font-heading">
-                    ลากวางภาพรองเท้า Packshot ที่นี่ หรือกดเลือกไฟล์จากเครื่อง
-                  </p>
-                  <p className="text-xs text-neutral-500 mt-1 max-w-md">
-                    รองรับไฟล์ JPG, PNG, WebP หรือ AVIF — ระบบจะไดคัทและสร้างฉากหลังนิตยสารบนเบราว์เซอร์ของคุณโดยตรง ไม่มีค่า API
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="mt-4 min-h-[42px] px-5 bg-[#111111] hover:bg-neutral-800 text-white text-xs font-bold rounded-sm inline-flex items-center gap-2 transition-colors cursor-pointer font-heading"
-                  >
-                    <UploadCloud className="w-4 h-4" />
-                    <span>เลือกไฟล์รูปภาพ</span>
-                  </button>
-                </div>
-              ) : (
-                <div
-                  className={`grid gap-3 ${
-                    hasCutout && viewMode === 'compare'
-                      ? 'grid-cols-1 sm:grid-cols-2'
-                      : 'grid-cols-1'
-                  }`}
-                >
-                  {/* BEFORE Card (shown when not yet cut out, or in compare mode) */}
-                  {(!hasCutout || viewMode === 'compare') && (
-                    <div className="bg-white border border-neutral-200 rounded-none overflow-hidden flex flex-col">
-                      <div className="px-3 py-1.5 bg-neutral-100 border-b border-neutral-200 flex items-center justify-between text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-600">
-                        <span>BEFORE • ต้นฉบับ</span>
-                        {sourceFile && (
-                          <span>{formatFileSize(sourceFile.size)}</span>
-                        )}
-                      </div>
-                      <div
-                        className={`relative w-full bg-neutral-50 flex items-center justify-center overflow-hidden ${
-                          aspectRatio === '1:1' ? 'aspect-square' : 'aspect-[4/3]'
-                        }`}
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="min-h-[34px] px-3 rounded-sm bg-[#111111] hover:bg-neutral-800 disabled:opacity-40 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>อัปโหลดไฟล์ใหม่</span>
+                    </button>
+
+                    {currentSlot.sourceImg && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          updateSlot(clampedActiveSlotIdx, () => createEmptySlot())
+                        }
+                        title="ล้างรูปในช่องนี้"
+                        className="min-h-[34px] px-2 rounded-sm bg-white hover:bg-red-50 text-neutral-500 hover:text-red-600 border border-neutral-200 hover:border-red-200 transition-colors cursor-pointer"
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={sourcePreviewUrl}
-                          alt="ภาพรองเท้าต้นฉบับก่อนไดคัท"
-                          className="block w-full h-full object-contain p-2"
-                        />
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
 
-                        {isCuttingOut && (
-                          <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center text-white gap-2.5">
-                            <Loader2 className="w-8 h-8 animate-spin text-emerald-400" />
-                            <p className="text-xs sm:text-sm font-bold font-heading">
-                              {cutoutProgress || 'กำลังไดคัทพื้นหลัง...'}
-                            </p>
-                            <p className="text-[11px] text-white/75 max-w-xs">
-                              ประมวลผลด้วย AI บนเบราว์เซอร์โดยตรง (ครั้งแรกอาจใช้เวลา 5–15 วินาทีในการโหลดโมเดล)
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* AFTER Studio Canvas (kept mounted once cutout exists so export ref is always live) */}
-                  {hasCutout && (
-                    <div className="bg-white border border-neutral-900/25 rounded-none overflow-hidden flex flex-col">
-                      <div className="px-3 py-1.5 bg-[#111111] text-white flex items-center justify-between text-[10px] font-mono font-bold uppercase tracking-wider">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full border border-white/40 inline-block"
-                            style={{ backgroundColor: activePalette.swatchHex }}
+                {/* Pick From Post Gallery (1-Click) */}
+                {availableGallery.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <span className="block text-[10px] font-mono font-bold uppercase tracking-wider text-neutral-500">
+                      หรือเลือกรูปจากแกลเลอรีของโพสต์นี้ ({availableGallery.length} รูป)
+                    </span>
+                    <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-[124px] overflow-y-auto pr-0.5">
+                      {availableGallery.map((url, gIdx) => (
+                        <button
+                          key={`studio-gal-${url}-${gIdx}`}
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void loadRemoteUrlIntoSlot(clampedActiveSlotIdx, url)
+                          }
+                          title={`ใส่รูป #${gIdx + 1} ลงช่องที่ ${clampedActiveSlotIdx + 1}`}
+                          className="group relative aspect-square rounded-none overflow-hidden border border-neutral-200 hover:border-emerald-600 bg-neutral-100 cursor-pointer disabled:opacity-40"
+                        >
+                          <SafeImage
+                            src={url}
+                            alt={`แกลเลอรี #${gIdx + 1}`}
+                            loading="lazy"
+                            className="block w-full h-full object-cover group-hover:scale-105 transition-transform"
                           />
-                          AFTER • {activePalette.label}
-                        </span>
-                        <span className="text-emerald-400">STUDIO READY</span>
-                      </div>
-                      <div
-                        className={`relative w-full bg-neutral-50 overflow-hidden ${
-                          aspectRatio === '1:1' ? 'aspect-square' : 'aspect-[4/3]'
-                        }`}
-                      >
-                        <canvas
-                          ref={canvasRef}
-                          aria-label="ตัวอย่างภาพรองเท้าหลังไดคัทและเปลี่ยนพื้นหลังสตูดิโอ"
-                          className="block w-full h-full object-contain"
-                        />
-                      </div>
-                      {formatImageCredit(creditInput) && (
-                        <div className="px-3 py-1.5 bg-white border-t border-neutral-100">
-                          <p className="text-[11px] text-neutral-400 tracking-wide font-sans">
-                            {formatImageCredit(creditInput)}
-                          </p>
-                        </div>
-                      )}
+                          <span className="absolute bottom-0.5 right-0.5 px-1 bg-black/65 text-white text-[9px] font-mono font-bold">
+                            #{gIdx + 1}
+                          </span>
+                        </button>
+                      ))}
                     </div>
-                  )}
-                </div>
-              )}
-
-              {/* Quick source actions */}
-              {hasSource && (
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <button
-                    type="button"
-                    disabled={isCuttingOut || isUploading}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="min-h-[38px] px-3 bg-white hover:bg-neutral-100 disabled:opacity-40 border border-neutral-300 text-neutral-700 text-xs font-bold rounded-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading"
-                  >
-                    <UploadCloud className="w-3.5 h-3.5" />
-                    <span>เปลี่ยนไฟล์ภาพต้นทาง</span>
-                  </button>
-
-                  {sourceIsRemoteUrl && !hasCutout && (
-                    <span className="text-[11px] text-neutral-500">
-                      ใช้ภาพจากแกลเลอรีที่เลือกไว้
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* RIGHT (5 cols): Step-by-Step Studio Controls */}
-            <div className="lg:col-span-5 space-y-4 min-w-0">
-              {/* Step 1: Run AI Cutout */}
-              <div className="bg-white border border-neutral-200 rounded-sm p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-neutral-900 font-heading flex items-center gap-1.5">
-                    <span className="w-5 h-5 rounded-none bg-[#111111] text-white text-[10px] font-mono font-bold inline-flex items-center justify-center">
-                      1
-                    </span>
-                    <span>ไดคัทฉากหลังอัตโนมัติ (ฟรีบนเบราว์เซอร์)</span>
-                  </span>
-                  {hasCutout && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                      <CheckCircle className="w-3.5 h-3.5" />
-                      ไดคัทแล้ว
-                    </span>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  disabled={!hasSource || isCuttingOut || isUploading}
-                  onClick={() => void handleRunCutout()}
-                  autoFocus
-                  className="w-full min-h-[46px] px-4 rounded-sm bg-[#111111] hover:bg-emerald-700 disabled:bg-neutral-300 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading"
-                >
-                  {isCuttingOut ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>{cutoutProgress || 'กำลังไดคัท...'}</span>
-                    </>
-                  ) : hasCutout ? (
-                    <>
-                      <RefreshCw className="w-4 h-4" />
-                      <span>ไดคัทใหม่อีกครั้ง</span>
-                    </>
-                  ) : (
-                    <>
-                      <Scissors className="w-4 h-4" />
-                      <span>ไดคัทพื้นหลัง + ดูดสีรองเท้าอัตโนมัติ</span>
-                    </>
-                  )}
-                </button>
+                  </div>
+                )}
               </div>
 
-              {/* Step 2: Background Tone & Framing Controls */}
-              <div
-                className={`bg-white border border-neutral-200 rounded-sm p-4 space-y-4 transition-opacity ${
-                  hasCutout ? 'opacity-100' : 'opacity-55'
-                }`}
-              >
+              {/* Background & Border Color Palette */}
+              <div className="bg-white border border-neutral-200 rounded-sm p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-neutral-900 font-heading flex items-center gap-1.5">
-                    <span className="w-5 h-5 rounded-none bg-[#111111] text-white text-[10px] font-mono font-bold inline-flex items-center justify-center">
-                      2
-                    </span>
-                    <span>เลือกโทนพื้นหลังสตูดิโอและสัดส่วน</span>
+                  <span className="text-xs font-bold text-neutral-900 font-heading">
+                    โทนสีพื้นหลังสตูดิโอ / สีขอบกริด
                   </span>
                   <Palette className="w-4 h-4 text-neutral-400" />
                 </div>
 
-                {/* Preset Tone Buttons */}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                   {(
                     [
                       {
                         id: 'auto' as const,
                         label: 'Auto (สีรองเท้า)',
-                        swatch: autoPalette.swatchHex,
                         grad: `radial-gradient(circle, ${autoPalette.centerHex}, ${autoPalette.edgeHex})`,
                       },
                       {
                         id: 'warm-gray' as const,
                         label: 'Soft Warm Gray',
-                        swatch: STATIC_PRESETS['warm-gray'].swatchHex,
                         grad: `radial-gradient(circle, ${STATIC_PRESETS['warm-gray'].centerHex}, ${STATIC_PRESETS['warm-gray'].edgeHex})`,
                       },
                       {
                         id: 'cool-gray' as const,
                         label: 'Cool Studio Gray',
-                        swatch: STATIC_PRESETS['cool-gray'].swatchHex,
                         grad: `radial-gradient(circle, ${STATIC_PRESETS['cool-gray'].centerHex}, ${STATIC_PRESETS['cool-gray'].edgeHex})`,
                       },
                       {
                         id: 'dark-editorial' as const,
                         label: 'Dark Editorial',
-                        swatch: STATIC_PRESETS['dark-editorial'].swatchHex,
                         grad: `radial-gradient(circle, ${STATIC_PRESETS['dark-editorial'].centerHex}, ${STATIC_PRESETS['dark-editorial'].edgeHex})`,
+                      },
+                      {
+                        id: 'pure-white' as const,
+                        label: 'Pure White',
+                        grad: '#FFFFFF',
                       },
                     ]
                   ).map((preset) => {
@@ -1144,16 +1962,15 @@ export default function SneakerBgStudioModal({
                       <button
                         key={preset.id}
                         type="button"
-                        disabled={!hasCutout}
                         onClick={() => setPresetId(preset.id)}
-                        className={`min-h-[42px] px-2.5 py-2 rounded-sm border text-left flex items-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                        className={`min-h-[38px] px-2 py-1.5 rounded-sm border text-left flex items-center gap-1.5 transition-colors cursor-pointer ${
                           isActive
                             ? 'border-[#111111] bg-neutral-900 text-white'
                             : 'border-neutral-200 bg-neutral-50 hover:border-neutral-400 text-neutral-800'
                         }`}
                       >
                         <span
-                          className="w-5 h-5 rounded-none border border-black/15 shrink-0"
+                          className="w-4 h-4 rounded-none border border-black/20 shrink-0"
                           style={{ background: preset.grad }}
                         />
                         <span className="text-[11px] font-bold font-heading leading-tight truncate">
@@ -1162,133 +1979,69 @@ export default function SneakerBgStudioModal({
                       </button>
                     );
                   })}
-                </div>
 
-                {/* Custom Color Picker */}
-                <div className="flex items-center justify-between gap-3 pt-2 border-t border-neutral-100">
-                  <label className="text-xs font-bold text-neutral-700 font-heading flex items-center gap-2 cursor-pointer">
+                  {/* Color Picker Tile */}
+                  <label
+                    className={`min-h-[38px] px-2 py-1.5 rounded-sm border flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      presetId === 'custom'
+                        ? 'border-[#111111] bg-neutral-900 text-white'
+                        : 'border-neutral-200 bg-neutral-50 hover:border-neutral-400 text-neutral-800'
+                    }`}
+                  >
                     <input
                       type="color"
-                      disabled={!hasCutout}
                       value={customHex}
                       onChange={(e) => {
                         setCustomHex(e.target.value);
                         setPresetId('custom');
                       }}
-                      className="w-8 h-8 rounded-none border border-neutral-300 cursor-pointer bg-white p-0.5 disabled:cursor-not-allowed"
+                      className="w-4 h-4 rounded-none border-0 p-0 bg-transparent cursor-pointer shrink-0"
                     />
-                    <span>เลือกสีพื้นหลังเอง (Color Picker)</span>
-                  </label>
-                  <span className="text-[11px] font-mono uppercase text-neutral-500">
-                    {presetId === 'custom' ? customHex : activePalette.midHex}
-                  </span>
-                </div>
-
-                {/* Canvas Aspect Ratio + Sneaker Scale */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-neutral-100">
-                  <div className="space-y-1.5">
-                    <span className="block text-[11px] font-bold text-neutral-600 uppercase tracking-wider font-heading">
-                      ขนาดเฟรม Canvas
+                    <span className="text-[11px] font-bold font-heading truncate">
+                      เลือกสีเอง
                     </span>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        disabled={!hasCutout}
-                        onClick={() => setAspectRatio('4:3')}
-                        className={`min-h-[36px] px-2 rounded-sm border text-[11px] font-mono font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                          aspectRatio === '4:3'
-                            ? 'bg-[#111111] text-white border-[#111111]'
-                            : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
-                        }`}
-                      >
-                        <RectangleHorizontal className="w-3.5 h-3.5" />
-                        <span>4:3</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!hasCutout}
-                        onClick={() => setAspectRatio('1:1')}
-                        className={`min-h-[36px] px-2 rounded-sm border text-[11px] font-mono font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                          aspectRatio === '1:1'
-                            ? 'bg-[#111111] text-white border-[#111111]'
-                            : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
-                        }`}
-                      >
-                        <Square className="w-3.5 h-3.5" />
-                        <span>1:1</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-neutral-600 uppercase tracking-wider font-heading">
-                        ขนาดรองเท้าในเฟรม
-                      </span>
-                      <span className="font-mono font-bold text-neutral-800">{scalePct}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={68}
-                      max={86}
-                      step={1}
-                      disabled={!hasCutout}
-                      value={scalePct}
-                      onChange={(e) => setScalePct(Number(e.target.value))}
-                      className="w-full accent-[#059669] cursor-pointer disabled:cursor-not-allowed"
-                    />
-                  </div>
+                  </label>
                 </div>
               </div>
 
-              {/* Step 3: Magazine Credit (Plain text, NO watermark) + Upload to R2 */}
+              {/* Credit + Dual Export (Upload to R2 + Local Download) */}
               <div className="bg-white border border-neutral-200 rounded-sm p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-neutral-900 font-heading flex items-center gap-1.5">
-                    <span className="w-5 h-5 rounded-none bg-[#111111] text-white text-[10px] font-mono font-bold inline-flex items-center justify-center">
-                      3
-                    </span>
-                    <span>เครดิตภาพ (ไม่บังคับ) &amp; อัปโหลดขึ้น R2</span>
-                  </span>
-                </div>
-
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-1">
-                    <label className="text-[11px] font-semibold text-neutral-600">
-                      เครดิตภาพมาตรฐานใหม่ (ไม่มีลายน้ำบนภาพ)
+                    <label className="text-[11px] font-bold text-neutral-700 font-heading">
+                      เครดิตภาพ (มาตรฐาน Image/Images หรือ Photo/Photos • ไม่มีลายน้ำ)
                     </label>
-                    <div className="flex items-center gap-1">
-                      {(['Image: Brand', 'Photo: @', 'Image: Via Social Media'] as const).map(
-                        (preset) => (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => setCreditInput(preset)}
-                            className="px-1.5 py-0.5 rounded-xs bg-neutral-100 hover:bg-[#111111] text-neutral-600 hover:text-white text-[10px] font-mono font-semibold transition-colors cursor-pointer"
-                          >
-                            {preset}
-                          </button>
-                        )
-                      )}
+                    <div className="flex flex-wrap items-center gap-1">
+                      {creditPresets.map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setCreditInput(preset)}
+                          className="px-1.5 py-0.5 rounded-xs bg-neutral-100 hover:bg-[#111111] text-neutral-600 hover:text-white text-[10px] font-mono font-semibold transition-colors cursor-pointer"
+                        >
+                          {preset}
+                        </button>
+                      ))}
                     </div>
                   </div>
                   <input
                     type="text"
-                    placeholder="เช่น Image: Nike, Photo: @username (เว้นว่างได้)"
+                    placeholder="เช่น Images: Nike, Photos: @username, Image: Via Social Media (เว้นว่างได้)"
                     value={creditInput}
                     onChange={(e) => setCreditInput(e.target.value)}
-                    className="w-full min-h-[40px] bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-[#111111] rounded-sm px-3 text-xs text-neutral-800 outline-none placeholder:text-neutral-400 font-medium"
+                    className="w-full min-h-[38px] bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-[#111111] rounded-sm px-3 text-xs text-neutral-800 outline-none placeholder:text-neutral-400 font-medium"
                   />
                 </div>
 
+                {/* Export Path 1: Upload to Cloudflare R2 */}
                 <div className="flex flex-col gap-2 pt-1">
                   {canReplace ? (
                     <>
                       <button
                         type="button"
-                        disabled={!hasCutout || isUploading || isCuttingOut}
+                        disabled={filledVisibleSlotsCount === 0 || busy}
                         onClick={() => void handleUploadToR2('replace')}
-                        className="w-full min-h-[46px] px-4 rounded-sm bg-[#059669] hover:bg-[#047857] disabled:bg-neutral-300 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shadow-xs"
+                        className="w-full min-h-[44px] px-4 rounded-sm bg-[#059669] hover:bg-[#047857] disabled:bg-neutral-300 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shadow-xs"
                       >
                         {isUploading ? (
                           <>
@@ -1305,9 +2058,9 @@ export default function SneakerBgStudioModal({
 
                       <button
                         type="button"
-                        disabled={!hasCutout || isUploading || isCuttingOut}
+                        disabled={filledVisibleSlotsCount === 0 || busy}
                         onClick={() => void handleUploadToR2('add')}
-                        className="w-full min-h-[42px] px-4 rounded-sm bg-white hover:bg-neutral-900 disabled:opacity-40 text-neutral-800 hover:text-white border border-neutral-300 hover:border-neutral-900 text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading"
+                        className="w-full min-h-[40px] px-4 rounded-sm bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-300 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading"
                       >
                         <ImagePlus className="w-4 h-4" />
                         <span>อัปโหลดขึ้น R2 เป็นรูปใหม่เพิ่มในโพสต์</span>
@@ -1316,9 +2069,9 @@ export default function SneakerBgStudioModal({
                   ) : (
                     <button
                       type="button"
-                      disabled={!hasCutout || isUploading || isCuttingOut}
+                      disabled={filledVisibleSlotsCount === 0 || busy}
                       onClick={() => void handleUploadToR2('add')}
-                      className="w-full min-h-[46px] px-4 rounded-sm bg-[#059669] hover:bg-[#047857] disabled:bg-neutral-300 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shadow-xs"
+                      className="w-full min-h-[44px] px-4 rounded-sm bg-[#059669] hover:bg-[#047857] disabled:bg-neutral-300 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer font-heading shadow-xs"
                     >
                       {isUploading ? (
                         <>
@@ -1333,6 +2086,28 @@ export default function SneakerBgStudioModal({
                       )}
                     </button>
                   )}
+
+                  {/* Export Path 2: Download Locally (.webp / .png) for Facebook / IG */}
+                  <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-neutral-100">
+                    <button
+                      type="button"
+                      disabled={filledVisibleSlotsCount === 0 || busy}
+                      onClick={() => void handleDownloadLocal('webp')}
+                      className="min-h-[40px] px-3 rounded-sm bg-white hover:bg-neutral-100 disabled:opacity-40 text-neutral-800 border border-neutral-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>ดาวน์โหลด (.webp)</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={filledVisibleSlotsCount === 0 || busy}
+                      onClick={() => void handleDownloadLocal('png')}
+                      className="min-h-[40px] px-3 rounded-sm bg-white hover:bg-neutral-100 disabled:opacity-40 text-neutral-800 border border-neutral-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>ดาวน์โหลด (.png)</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

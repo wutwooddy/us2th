@@ -298,6 +298,7 @@ export default function ImageUploader({
           isOpen={studioOpen}
           onClose={() => setStudioOpen(false)}
           initialImageUrl={value.trim() || null}
+          galleryImages={value.trim() ? [value.trim()] : []}
           canReplace={Boolean(value.trim())}
           folder={folder}
           adminPassword={adminPassword}
