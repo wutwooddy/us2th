@@ -28,7 +28,7 @@ import {
   type ImageAlign,
   type ImageSize,
 } from '@/lib/markdownRenderer';
-import { normalizeCategoryTag } from '@/lib/articleUtils';
+import { formatImageCredit, normalizeCategoryTag } from '@/lib/articleUtils';
 import { compressImageToWebP } from '@/lib/imageCompressor';
 import SafeImage from '@/components/SafeImage';
 
@@ -42,6 +42,8 @@ interface MarkdownArticleEditorProps {
   category: string;
   readTime: string;
   coverImgUrl: string;
+  showImageCredit?: boolean;
+  imageCredit?: string | null;
   galleryImages?: string[];
   value: string;
   onChange: (nextValue: string) => void;
@@ -79,11 +81,19 @@ const TOOLBAR_ITEMS: Array<{
   { id: 'link', label: 'ลิงก์', title: 'แทรกลิงก์', icon: Link2 },
 ];
 
-function buildImageMarkdownToken(url: string, align: ImageAlign, size: ImageSize): string {
-  if (size === 'full') {
-    return `![image|full](${url})`;
-  }
-  return `![image|${align}-${size}](${url})`;
+function buildImageMarkdownToken(
+  url: string,
+  align: ImageAlign,
+  size: ImageSize,
+  caption = '',
+  credit = ''
+): string {
+  const cleanCaption = caption.trim();
+  const formattedCredit = formatImageCredit(credit);
+  const metaParts = [cleanCaption, formattedCredit].filter(Boolean);
+  const altPrefix = metaParts.length > 0 ? metaParts.join(' | ') : 'image';
+  const layoutSpec = size === 'full' ? 'full' : `${align}-${size}`;
+  return `![${altPrefix}|${layoutSpec}](${url})`;
 }
 
 const MarkdownArticleEditor = forwardRef<
@@ -96,6 +106,8 @@ const MarkdownArticleEditor = forwardRef<
     category,
     readTime,
     coverImgUrl,
+    showImageCredit = false,
+    imageCredit = null,
     galleryImages,
     value,
     onChange,
@@ -117,6 +129,10 @@ const MarkdownArticleEditor = forwardRef<
   const [pickSize, setPickSize] = useState<ImageSize>('md');
   const [pickAlign, setPickAlign] = useState<ImageAlign>('center');
   const [pickGridCols, setPickGridCols] = useState<2 | 3>(2);
+  const [pickCaption, setPickCaption] = useState('');
+  const [pickCredit, setPickCredit] = useState('');
+
+  const formattedCoverCredit = showImageCredit ? formatImageCredit(imageCredit) : '';
 
   const availableImages = useMemo(() => {
     const merged: string[] = [];
@@ -304,14 +320,24 @@ const MarkdownArticleEditor = forwardRef<
     if (activeSelectedUrls.length === 0) return;
 
     if (activeSelectedUrls.length === 1) {
-      const token = buildImageMarkdownToken(activeSelectedUrls[0], pickAlign, pickSize);
+      const token = buildImageMarkdownToken(
+        activeSelectedUrls[0],
+        pickAlign,
+        pickSize,
+        pickCaption,
+        pickCredit
+      );
       insertBlockText(token);
     } else {
+      const formattedGridCredit = formatImageCredit(pickCredit);
       const lines = activeSelectedUrls.map((u) => `![image](${u})`).join('\n');
-      insertBlockText(`:::grid ${pickGridCols}\n${lines}\n:::`);
+      const gridBody = formattedGridCredit ? `${lines}\n${formattedGridCredit}` : lines;
+      insertBlockText(`:::grid ${pickGridCols}\n${gridBody}\n:::`);
     }
 
     setSelectedUrls([]);
+    setPickCaption('');
+    setPickCredit('');
     setPickerOpen(false);
   };
 
@@ -674,13 +700,68 @@ const MarkdownArticleEditor = forwardRef<
                   </div>
                 )}
 
+                {/* Optional Editorial Caption & Credit (Photo: / Image:) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200/80">
+                  {activeSelectedUrls.length <= 1 && (
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-heading">
+                        คำบรรยายภาพ (Caption — ไม่บังคับ)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="เช่น ดีเทลพื้นยางและโลโก้รุ่นพิเศษ"
+                        value={pickCaption}
+                        onChange={(e) => setPickCaption(e.target.value)}
+                        className="w-full min-h-[38px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3 text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
+                      />
+                    </div>
+                  )}
+
+                  <div
+                    className={`space-y-1 ${
+                      activeSelectedUrls.length > 1 ? 'md:col-span-2' : ''
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider font-heading">
+                        เครดิตภาพ (Photo: / Image: — ไม่บังคับ)
+                      </label>
+                      <div className="flex items-center gap-1">
+                        {(
+                          [
+                            { label: 'Photo:', val: 'Photo: @' },
+                            { label: 'Image:', val: 'Image: ' },
+                            { label: 'Via Social Media', val: 'Image: Via Social Media' },
+                          ] as const
+                        ).map((p) => (
+                          <button
+                            key={p.label}
+                            type="button"
+                            onClick={() => setPickCredit(p.val)}
+                            className="px-1.5 py-0.5 rounded bg-white hover:bg-slate-900 text-slate-600 hover:text-white border border-slate-200 text-[10px] font-mono font-semibold transition-colors cursor-pointer"
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="เช่น Photo: @username, Image: Brand, Image: Via Social Media"
+                      value={pickCredit}
+                      onChange={(e) => setPickCredit(e.target.value)}
+                      className="w-full min-h-[38px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3 text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
+                    />
+                  </div>
+                </div>
+
                 {/* Confirm / Clear Action Row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
                   <span className="text-[11px] font-mono text-slate-500 truncate">
                     {activeSelectedUrls.length === 0
                       ? 'คลิกเลือกรูปด้านบนอย่างน้อย 1 รูป'
                       : activeSelectedUrls.length === 1
-                      ? `โค้ด: ![image|${pickSize === 'full' ? 'full' : `${pickAlign}-${pickSize}`}](...)`
+                      ? `โค้ด: ${buildImageMarkdownToken('...', pickAlign, pickSize, pickCaption, pickCredit)}`
                       : `โค้ด: :::grid ${pickGridCols} (${activeSelectedUrls.length} รูป)`}
                   </span>
 
@@ -742,7 +823,7 @@ const MarkdownArticleEditor = forwardRef<
             rows={16}
             required
             placeholder={
-              'ย่อหน้าแรกจะแสดงใหญ่ขึ้นแบบ Lead นิตยสารอัตโนมัติ...\n\nกด "เลือกรูปจากด้านบน" เพื่อแทรก 1 รูป (เล็ก/กลาง/ใหญ่ + ซ้าย/กลาง/ขวา) หรือเลือกหลายรูปวางเป็นตาราง Grid ได้เลย'
+              'ย่อหน้าแรกจะแสดงใหญ่ขึ้นแบบ Lead นิตยสารอัตโนมัติ...\n\nกด "เลือกรูปจากด้านบน" เพื่อแทรก 1 รูป (เล็ก/กลาง/ใหญ่ + ซ้าย/กลาง/ขวา) หรือเลือกหลายรูปวางเป็นตาราง Grid\n\nตัวอย่างใส่คำบรรยายและเครดิตภาพ:\n![ดีเทลรองเท้าคู่สีใหม่ | Photo: @username|full](https://...)\n![Image: Brand|left-md](https://...)\n![Image: Via Social Media|full](https://...)'
             }
             value={value}
             onChange={(e) => {
@@ -795,12 +876,19 @@ const MarkdownArticleEditor = forwardRef<
             </h2>
 
             {coverImgUrl.trim() && (
-              <div className="w-full aspect-[16/10] rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0]">
-                <SafeImage
-                  src={coverImgUrl}
-                  alt={title || 'Cover preview'}
-                  className="w-full h-full object-cover"
-                />
+              <div>
+                <div className="w-full aspect-[16/10] rounded-none overflow-hidden bg-neutral-50 border border-neutral-200/80">
+                  <SafeImage
+                    src={coverImgUrl}
+                    alt={title || 'Cover preview'}
+                    className="block w-full h-full object-cover"
+                  />
+                </div>
+                {formattedCoverCredit && (
+                  <p className="mt-2 text-[11px] text-neutral-400 tracking-wide font-sans text-left">
+                    {formattedCoverCredit}
+                  </p>
+                )}
               </div>
             )}
 

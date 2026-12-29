@@ -1,6 +1,12 @@
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import SafeImage from '@/components/SafeImage';
+import {
+  formatImageCredit,
+  hasImageCreditPrefix,
+  splitCaptionAndCredit,
+} from '@/lib/articleUtils';
 
 function isSafeHref(url: string): boolean {
   const trimmed = url.trim();
@@ -56,15 +62,24 @@ export type ImageAlign = 'center' | 'left' | 'right';
 export type ImageSize = 'sm' | 'md' | 'full';
 
 interface GridImageItem {
-  alt: string;
+  caption: string;
+  credit: string;
   src: string;
 }
 
 type EditorialBlock =
   | { type: 'h2'; text: string }
   | { type: 'h3'; text: string }
-  | { type: 'image'; alt: string; src: string; align: ImageAlign; size: ImageSize }
-  | { type: 'grid'; cols: 2 | 3; images: GridImageItem[] }
+  | {
+      type: 'image';
+      caption: string;
+      credit: string;
+      src: string;
+      align: ImageAlign;
+      size: ImageSize;
+    }
+  | { type: 'grid'; cols: 2 | 3; images: GridImageItem[]; credit?: string }
+  | { type: 'credit'; text: string }
   | { type: 'quote'; lines: string[] }
   | { type: 'note'; title: string; lines: string[] }
   | { type: 'cta'; title: string; lines: string[] }
@@ -78,24 +93,24 @@ const FENCE_CLOSE_REGEX = /^:::\s*$/;
 const UL_LINE_REGEX = /^([-*•])\s+(.*)$/;
 const OL_LINE_REGEX = /^\d+\.\s+(.*)$/;
 
-function cleanCaption(raw: string): string {
-  const trimmed = raw.trim();
-  return trimmed.toLowerCase() === 'image' ? '' : trimmed;
+function isStandaloneCreditLine(trimmed: string): boolean {
+  return trimmed.length > 0 && trimmed.length <= 140 && hasImageCreditPrefix(trimmed);
 }
 
 /**
- * Parses image alt + optional layout spec after '|':
+ * Parses image alt + optional credit + optional layout spec after '|':
  * Examples:
- * - ![image|full](url)        -> align: 'center', size: 'full'
- * - ![image|left](url)        -> align: 'left',   size: 'md'
- * - ![image|left-sm](url)     -> align: 'left',   size: 'sm'
- * - ![image|right-md](url)    -> align: 'right',  size: 'md'
- * - ![image|center-sm](url)   -> align: 'center', size: 'sm'
- * - ![image|center-md](url)   -> align: 'center', size: 'md'
- * - ![caption|sm](url)        -> align: 'center', size: 'sm'
+ * - ![image|full](url)                              -> align: 'center', size: 'full'
+ * - ![image|left](url)                              -> align: 'left',   size: 'md'
+ * - ![image|left-sm](url)                           -> align: 'left',   size: 'sm'
+ * - ![image|right-md](url)                          -> align: 'right',  size: 'md'
+ * - ![Caption | Photo: @username|left-md](url)      -> caption, credit, align: 'left', size: 'md'
+ * - ![Caption (Cr. Hypebeast)|full](url)            -> caption, credit: 'Image: Hypebeast', size: 'full'
+ * - ![Photo: @username|full](url)                   -> caption: '', credit: 'Photo: @username', size: 'full'
  */
 function parseImageMeta(rawAlt: string): {
-  alt: string;
+  caption: string;
+  credit: string;
   align: ImageAlign;
   size: ImageSize;
 } {
@@ -124,16 +139,20 @@ function parseImageMeta(rawAlt: string): {
       const resolvedSize: ImageSize =
         size ?? (align === 'left' || align === 'right' ? 'md' : 'full');
 
+      const { caption, credit } = splitCaptionAndCredit(parts.slice(0, -1).join(' | '));
       return {
-        alt: cleanCaption(parts.slice(0, -1).join(' | ')),
+        caption,
+        credit,
         align,
         size: resolvedSize,
       };
     }
   }
 
+  const { caption, credit } = splitCaptionAndCredit(rawAlt);
   return {
-    alt: cleanCaption(rawAlt),
+    caption,
+    credit,
     align: 'center',
     size: 'full',
   };
@@ -141,40 +160,44 @@ function parseImageMeta(rawAlt: string): {
 
 function getSingleImageClasses(align: ImageAlign, size: ImageSize): {
   figureClass: string;
+  frameClass: string;
   imgClass: string;
 } {
+  const baseFrame =
+    'w-full overflow-hidden rounded-none bg-neutral-50 border border-neutral-200/80';
+
   if (size === 'full') {
     return {
-      figureClass: 'clear-both my-5 w-full',
-      imgClass:
-        'w-full max-h-[540px] object-cover rounded-xl border border-[#E5E5E0] bg-[#F4F4F0]',
+      figureClass: 'clear-both my-6 w-full',
+      frameClass: baseFrame,
+      imgClass: 'block w-full max-h-[560px] object-cover',
     };
   }
 
   if (align === 'left') {
-    const widthClass = size === 'sm' ? 'md:w-[34%]' : 'md:w-[46%]';
+    const widthClass = size === 'sm' ? 'md:w-[36%]' : 'md:w-[46%]';
     return {
-      figureClass: `my-4 md:my-1.5 md:float-left ${widthClass} md:mr-6 md:mb-4`,
-      imgClass:
-        'w-full max-h-[420px] md:max-h-[340px] object-cover rounded-xl border border-[#E5E5E0] bg-[#F4F4F0] shadow-2xs',
+      figureClass: `w-full my-5 md:my-1.5 md:float-left md:clear-left ${widthClass} md:mr-6 md:mb-4`,
+      frameClass: baseFrame,
+      imgClass: 'block w-full max-h-[440px] md:max-h-[360px] object-cover',
     };
   }
 
   if (align === 'right') {
-    const widthClass = size === 'sm' ? 'md:w-[34%]' : 'md:w-[46%]';
+    const widthClass = size === 'sm' ? 'md:w-[36%]' : 'md:w-[46%]';
     return {
-      figureClass: `my-4 md:my-1.5 md:float-right ${widthClass} md:ml-6 md:mb-4`,
-      imgClass:
-        'w-full max-h-[420px] md:max-h-[340px] object-cover rounded-xl border border-[#E5E5E0] bg-[#F4F4F0] shadow-2xs',
+      figureClass: `w-full my-5 md:my-1.5 md:float-right md:clear-right ${widthClass} md:ml-6 md:mb-4`,
+      frameClass: baseFrame,
+      imgClass: 'block w-full max-h-[440px] md:max-h-[360px] object-cover',
     };
   }
 
-  // Center aligned (sm or md)
-  const centerWidthClass = size === 'sm' ? 'md:w-[48%]' : 'md:w-[72%]';
+  // Center aligned (sm or md) — full width on mobile, centered editorial column on desktop
+  const centerWidthClass = size === 'sm' ? 'md:w-[50%]' : 'md:w-[74%]';
   return {
-    figureClass: `clear-both my-5 w-full ${centerWidthClass} mx-auto`,
-    imgClass:
-      'w-full max-h-[460px] object-cover rounded-xl border border-[#E5E5E0] bg-[#F4F4F0] shadow-2xs',
+    figureClass: `clear-both my-6 w-full ${centerWidthClass} md:mx-auto`,
+    frameClass: baseFrame,
+    imgClass: 'block w-full max-h-[480px] object-cover',
   };
 }
 
@@ -183,6 +206,7 @@ function isSpecialLineStart(trimmed: string): boolean {
     trimmed.length === 0 ||
     STANDALONE_IMG_REGEX.test(trimmed) ||
     FENCE_OPEN_REGEX.test(trimmed) ||
+    isStandaloneCreditLine(trimmed) ||
     trimmed.startsWith('## ') ||
     trimmed.startsWith('### ') ||
     trimmed.startsWith('>') ||
@@ -228,26 +252,34 @@ function parseEditorialBlocks(content: string): EditorialBlock[] {
       if (kind === 'grid') {
         const parsedCols: 2 | 3 = /3/.test(headerArg) ? 3 : 2;
         const images: GridImageItem[] = [];
+        let gridCredit = '';
 
         for (const rawLine of bodyLines) {
           const line = rawLine.trim();
           if (!line) continue;
           const imgMatch = line.match(STANDALONE_IMG_REGEX);
           if (imgMatch) {
-            const { alt } = parseImageMeta(imgMatch[1]);
+            const { caption, credit } = parseImageMeta(imgMatch[1]);
             const src = imgMatch[2].trim();
             if (isSafeHref(src)) {
-              images.push({ alt, src });
+              images.push({ caption, credit, src });
             }
           } else if (isSafeHref(line)) {
-            images.push({ alt: '', src: line });
+            images.push({ caption: '', credit: '', src: line });
+          } else if (isStandaloneCreditLine(line)) {
+            gridCredit = formatImageCredit(line);
           }
         }
 
         if (images.length > 0) {
           const effectiveCols: 2 | 3 =
             headerArg ? parsedCols : images.length >= 3 ? 3 : 2;
-          blocks.push({ type: 'grid', cols: effectiveCols, images });
+          blocks.push({
+            type: 'grid',
+            cols: effectiveCols,
+            images,
+            ...(gridCredit ? { credit: gridCredit } : {}),
+          });
         }
         continue;
       }
@@ -256,11 +288,35 @@ function parseEditorialBlocks(content: string): EditorialBlock[] {
       continue;
     }
 
-    // 2. Standalone image (supports ![image|left-md](url), ![image|right-sm](url), ![image|full](url), etc.)
+    // 2. Standalone image (supports ![Caption | Photo: @user|left-md](url), ![image|full](url), etc.)
     const imgMatch = trimmed.match(STANDALONE_IMG_REGEX);
     if (imgMatch) {
-      const { alt, align, size } = parseImageMeta(imgMatch[1]);
-      blocks.push({ type: 'image', alt, src: imgMatch[2].trim(), align, size });
+      const { caption, credit, align, size } = parseImageMeta(imgMatch[1]);
+      blocks.push({
+        type: 'image',
+        caption,
+        credit,
+        src: imgMatch[2].trim(),
+        align,
+        size,
+      });
+      i += 1;
+      continue;
+    }
+
+    // 2b. Standalone credit line (e.g. legacy "Cr. Hypebeast" or "Photo: @username" right below an image)
+    if (isStandaloneCreditLine(trimmed)) {
+      const formattedCredit = formatImageCredit(trimmed);
+      if (formattedCredit) {
+        const prevBlock = blocks[blocks.length - 1];
+        if (prevBlock && prevBlock.type === 'image' && !prevBlock.credit) {
+          prevBlock.credit = formattedCredit;
+        } else if (prevBlock && prevBlock.type === 'grid' && !prevBlock.credit) {
+          prevBlock.credit = formattedCredit;
+        } else {
+          blocks.push({ type: 'credit', text: formattedCredit });
+        }
+      }
       i += 1;
       continue;
     }
@@ -337,38 +393,54 @@ function parseEditorialBlocks(content: string): EditorialBlock[] {
  * Shared magazine-grade Markdown block renderer used identically by BOTH /journal/[slug] and /cms Live Preview.
  * Supports:
  * - Lead first paragraph + airy reading rhythm
- * - Single images with size (sm/md/full) & alignment (center/left/right):
- *   e.g. ![image|left-md](url), ![image|right-sm](url), ![image|center-md](url), ![image|full](url)
- * - Multi-image responsive grid blocks (:::grid 2 ... ::: or :::grid 3 ... :::)
- * - Pull Quotes (> text)
- * - Notepad / Spec callout boxes (:::note ... :::)
- * - Inline Shop CTA blocks (:::cta ... :::)
- * - ## H2, ### H3, **bold**, unordered/ordered lists, and [links](url)
+ * - Crisp editorial images with size (sm/md/full), alignment (center/left/right), distinct Caption & Credit
+ *   e.g. ![Caption | Photo: @username|left-md](url), ![Image: Brand|full](url)
+ * - Automatic legacy `Cr.` conversion to clean magazine `Photo:` / `Image:` credits
+ * - Multi-image responsive grid blocks (:::grid 2 -> aspect-[4/3], :::grid 3 -> aspect-square)
+ * - SafeImage fallback to us2th-placeholder.svg on missing/broken image URLs
+ * - Pull Quotes (> text), Note boxes (:::note), Inline CTA blocks (:::cta), H2/H3, lists, bold & links
  */
 export function renderMarkdownBlocks(content: string): React.ReactNode[] {
   if (!content || !content.trim()) return [];
 
   const blocks = parseEditorialBlocks(content);
   let seenFirstParagraph = false;
+  let hasFloatedImage = false;
 
-  return blocks.map((block, index) => {
+  const rendered = blocks.map((block, index) => {
     switch (block.type) {
       case 'image': {
-        if (!isSafeHref(block.src)) return null;
-        const { figureClass, imgClass } = getSingleImageClasses(block.align, block.size);
+        const { figureClass, frameClass, imgClass } = getSingleImageClasses(
+          block.align,
+          block.size
+        );
+        if (block.size !== 'full' && (block.align === 'left' || block.align === 'right')) {
+          hasFloatedImage = true;
+        }
+        const safeSrc = isSafeHref(block.src) ? block.src : null;
 
         return (
           <figure key={index} className={figureClass}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={block.src}
-              alt={block.alt || 'US2TH editorial photo'}
-              loading="lazy"
-              className={imgClass}
-            />
-            {block.alt && (
-              <figcaption className="text-xs text-[#777777] mt-2 text-center font-sans">
-                {block.alt}
+            <div className={frameClass}>
+              <SafeImage
+                src={safeSrc}
+                alt={block.caption || block.credit || 'US2TH editorial photo'}
+                loading="lazy"
+                className={imgClass}
+              />
+            </div>
+            {(block.caption || block.credit) && (
+              <figcaption className="mt-2.5 flex flex-col gap-0.5 text-left">
+                {block.caption && (
+                  <span className="text-[13px] leading-snug font-medium text-neutral-700 font-sans break-words">
+                    {block.caption}
+                  </span>
+                )}
+                {block.credit && (
+                  <span className="text-[11px] leading-normal text-neutral-400 tracking-wide font-sans break-words">
+                    {block.credit}
+                  </span>
+                )}
               </figcaption>
             )}
           </figure>
@@ -378,39 +450,71 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
       case 'grid': {
         const gridColsClass =
           block.cols === 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2';
+        const aspectClass = block.cols === 3 ? 'aspect-square' : 'aspect-[4/3]';
 
         return (
-          <div
-            key={index}
-            className={`clear-both my-6 grid ${gridColsClass} gap-3`}
-          >
-            {block.images.map((item, imgIdx) => (
-              <figure key={imgIdx} className="m-0 min-w-0">
-                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-[#E5E5E0] bg-[#F4F4F0]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={item.src}
-                    alt={item.alt || `US2TH editorial grid photo ${imgIdx + 1}`}
-                    loading="lazy"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                {item.alt && (
-                  <figcaption className="text-[11px] text-[#777777] mt-1.5 text-center font-sans">
-                    {item.alt}
-                  </figcaption>
-                )}
-              </figure>
-            ))}
+          <div key={index} className="clear-both flow-root my-6 w-full">
+            <div className={`grid ${gridColsClass} gap-3 sm:gap-3.5 items-start w-full`}>
+              {block.images.map((item, imgIdx) => {
+                const safeSrc = isSafeHref(item.src) ? item.src : null;
+                return (
+                  <figure key={imgIdx} className="m-0 min-w-0 w-full">
+                    <div
+                      className={`relative ${aspectClass} w-full overflow-hidden rounded-none bg-neutral-50 border border-neutral-200/80`}
+                    >
+                      <SafeImage
+                        src={safeSrc}
+                        alt={
+                          item.caption ||
+                          item.credit ||
+                          `US2TH editorial grid photo ${imgIdx + 1}`
+                        }
+                        loading="lazy"
+                        className="block w-full h-full object-cover"
+                      />
+                    </div>
+                    {(item.caption || item.credit) && (
+                      <figcaption className="mt-2 flex flex-col gap-0.5 text-left">
+                        {item.caption && (
+                          <span className="text-xs leading-snug font-medium text-neutral-700 font-sans break-words">
+                            {item.caption}
+                          </span>
+                        )}
+                        {item.credit && (
+                          <span className="text-[11px] leading-normal text-neutral-400 tracking-wide font-sans break-words">
+                            {item.credit}
+                          </span>
+                        )}
+                      </figcaption>
+                    )}
+                  </figure>
+                );
+              })}
+            </div>
+            {block.credit && (
+              <p className="mt-2 text-[11px] leading-normal text-neutral-400 tracking-wide font-sans text-left break-words">
+                {block.credit}
+              </p>
+            )}
           </div>
         );
       }
+
+      case 'credit':
+        return (
+          <p
+            key={index}
+            className="clear-both text-[11px] leading-normal text-neutral-400 tracking-wide font-sans -mt-2 break-words"
+          >
+            {block.text}
+          </p>
+        );
 
       case 'h2':
         return (
           <h2
             key={index}
-            className="clear-both text-xl sm:text-2xl font-bold text-[#111111] font-heading leading-[1.35] pt-4 pb-0.5 break-words"
+            className="clear-both flow-root text-xl sm:text-2xl font-bold text-[#111111] font-heading leading-[1.35] pt-5 pb-0.5 break-words"
           >
             {renderInlineMarkdown(block.text, `h2-${index}`)}
           </h2>
@@ -420,7 +524,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
         return (
           <h3
             key={index}
-            className="clear-both text-lg sm:text-xl font-bold text-[#111111] font-heading leading-[1.4] pt-2.5 break-words"
+            className="clear-both flow-root text-lg sm:text-xl font-bold text-[#111111] font-heading leading-[1.4] pt-3 break-words"
           >
             {renderInlineMarkdown(block.text, `h3-${index}`)}
           </h3>
@@ -430,7 +534,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
         return (
           <blockquote
             key={index}
-            className="clear-both my-6 border-l-[3px] border-[#059669] bg-[#FBFBFA] pl-5 pr-4 py-4 rounded-r-xl text-lg sm:text-xl italic font-medium text-[#111111] leading-relaxed font-heading break-words"
+            className="clear-both flow-root my-6 border-l-[3px] border-[#059669] bg-[#FBFBFA] pl-5 pr-4 py-4 rounded-none text-lg sm:text-xl italic font-medium text-[#111111] leading-relaxed font-heading break-words"
           >
             {block.lines.map((line, lIdx) => (
               <React.Fragment key={lIdx}>
@@ -447,7 +551,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
         return (
           <aside
             key={index}
-            className="clear-both relative my-7 rounded-xl bg-[#FFFDF5] border border-[#EAE3C8] px-5 pt-6 pb-4 shadow-[0_3px_10px_rgba(17,17,17,0.05)] text-left"
+            className="clear-both flow-root relative my-7 rounded-sm bg-[#FFFDF5] border border-[#EAE3C8] px-5 pt-6 pb-4 shadow-[0_3px_10px_rgba(17,17,17,0.05)] text-left"
           >
             <span
               aria-hidden="true"
@@ -498,7 +602,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
         return (
           <div
             key={index}
-            className="clear-both my-6 rounded-2xl bg-zinc-950 text-white border border-zinc-800 px-5 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left"
+            className="clear-both flow-root my-6 rounded-sm bg-zinc-950 text-white border border-zinc-800 px-5 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left"
           >
             <div className="space-y-1 min-w-0">
               <span className="block text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-emerald-400">
@@ -511,7 +615,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
 
             <Link
               href="/#inquiry"
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors font-heading shrink-0 shadow-xs"
+              className="min-h-[44px] px-5 py-2.5 rounded-sm bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors font-heading shrink-0 shadow-xs"
             >
               <span>{ctaLabel}</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
@@ -524,7 +628,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
         return (
           <ul
             key={index}
-            className="list-disc pl-5 space-y-2 text-[#333333] text-[15px] sm:text-base lg:text-[17px] leading-relaxed font-sans"
+            className="flow-root list-disc pl-5 space-y-2 text-[#333333] text-[15px] sm:text-base lg:text-[17px] leading-relaxed font-sans"
           >
             {block.items.map((item, liIdx) => (
               <li key={liIdx} className="break-words">
@@ -538,7 +642,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
         return (
           <ol
             key={index}
-            className="list-decimal pl-5 space-y-2 text-[#333333] text-[15px] sm:text-base lg:text-[17px] leading-relaxed font-sans"
+            className="flow-root list-decimal pl-5 space-y-2 text-[#333333] text-[15px] sm:text-base lg:text-[17px] leading-relaxed font-sans"
           >
             {block.items.map((item, liIdx) => (
               <li key={liIdx} className="break-words">
@@ -572,4 +676,12 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
       }
     }
   });
+
+  if (hasFloatedImage) {
+    rendered.push(
+      <div key="editorial-float-clear" className="clear-both" aria-hidden="true" />
+    );
+  }
+
+  return rendered;
 }

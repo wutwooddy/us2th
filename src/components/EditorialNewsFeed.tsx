@@ -44,10 +44,8 @@ function HoverTintOverlay({ variant = 'emerald' }: { variant?: 'emerald' | 'dark
   return (
     <span
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-300 ${
-        variant === 'dark'
-          ? 'bg-emerald-500/30 mix-blend-multiply'
-          : 'bg-emerald-600/35 mix-blend-multiply'
+      className={`pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-500 ${
+        variant === 'dark' ? 'bg-white/[0.06]' : 'bg-black/[0.08]'
       }`}
     />
   );
@@ -269,11 +267,11 @@ export default function EditorialNewsFeed({
           onBlur={() => setIsPaused(false)}
           onTouchStart={handleHeroTouchStart}
           onTouchEnd={handleHeroTouchEnd}
-          className={`relative overflow-hidden rounded-2xl bg-[#111111] border border-[#E5E5E0] hover:border-[#111111]/40 transition-colors min-w-0 text-left ${
+          className={`relative overflow-hidden rounded-sm bg-[#111111] border border-neutral-200/90 hover:border-neutral-900/50 transition-colors min-w-0 text-left ${
             latestArticles.length > 0 ? 'lg:order-2 lg:col-span-7' : 'lg:col-span-12'
           }`}
         >
-          <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[460px] overflow-hidden bg-[#1A1A1A]">
+          <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[460px] overflow-hidden bg-neutral-900">
             {/* Slide Link Surface */}
             <Link
               key={currentHero.id}
@@ -285,11 +283,11 @@ export default function EditorialNewsFeed({
                 alt={currentHero.title}
                 fetchPriority={heroPriority && activeSlide === 0 ? 'high' : undefined}
                 loading={heroPriority && activeSlide === 0 ? undefined : 'eager'}
-                className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 group-active:scale-105"
+                className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
               />
 
-              {/* Hover / Active Editorial Color Tint */}
-              <HoverTintOverlay variant="emerald" />
+              {/* Hover / Active Editorial Sheen */}
+              <HoverTintOverlay variant="dark" />
 
               {/* Dark Bottom Gradient Overlay */}
               <div
@@ -299,12 +297,12 @@ export default function EditorialNewsFeed({
 
               {/* Top-Left Category & Highlight Badge */}
               <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-1.5 z-10 pr-24">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#059669] text-white text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-widest shadow-xs">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[#059669] text-white text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-widest shadow-xs">
                   <Flame className="w-3 h-3" />
                   {heroCategory}
                 </span>
                 {slideCount > 1 && (
-                  <span className="px-2 py-1 rounded-md bg-black/60 backdrop-blur-xs border border-white/15 text-white/90 text-[10px] font-mono font-semibold">
+                  <span className="px-2 py-1 rounded-none bg-black/65 backdrop-blur-xs border border-white/15 text-white/90 text-[10px] font-mono font-semibold">
                     {activeSlide + 1} / {slideCount}
                   </span>
                 )}
@@ -330,7 +328,7 @@ export default function EditorialNewsFeed({
                 </h3>
 
                 <div className="pt-1 flex items-center gap-3">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 group-hover:bg-[#059669] backdrop-blur-xs border border-white/20 group-hover:border-[#059669] text-white text-xs sm:text-sm font-bold transition-colors font-heading">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-white/15 group-hover:bg-[#059669] backdrop-blur-xs border border-white/25 group-hover:border-[#059669] text-white text-xs sm:text-sm font-bold transition-colors font-heading">
                     <span>อ่านต่อ</span>
                     <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
@@ -394,9 +392,9 @@ export default function EditorialNewsFeed({
         {latestArticles.length > 0 && (
           <aside
             aria-label="ข่าวล่าสุด"
-            className="lg:order-1 lg:col-span-5 lg:h-[460px] bg-white border border-[#E5E5E0] rounded-2xl p-4 flex flex-col justify-between gap-3 min-w-0 overflow-hidden"
+            className="lg:order-1 lg:col-span-5 lg:h-[460px] bg-white border border-neutral-200/90 rounded-sm p-4 flex flex-col justify-between gap-3 min-w-0 overflow-hidden"
           >
-            <div className="space-y-2 min-w-0">
+            <div className="space-y-2.5 min-w-0">
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#111111]/15">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -430,14 +428,14 @@ export default function EditorialNewsFeed({
               {sideLeadStory && (
                 <Link
                   href={`/journal/${sideLeadStory.slug}`}
-                  className="group flex items-center gap-3 pb-2 border-b border-[#EDEDE8] transition-colors min-w-0 text-left"
+                  className="group flex items-center gap-3 pb-2.5 border-b border-[#EDEDE8] transition-colors min-w-0 text-left"
                 >
-                  <div className="relative w-[100px] h-[68px] rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                  <div className="relative w-[104px] aspect-[4/3] rounded-none overflow-hidden bg-neutral-50 border border-neutral-200/80 shrink-0">
                     <SafeImage
                       src={sideLeadStory.img_url}
                       alt={sideLeadStory.title}
                       loading="lazy"
-                      className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                      className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
                     />
                     <HoverTintOverlay variant="emerald" />
                   </div>
@@ -471,12 +469,12 @@ export default function EditorialNewsFeed({
                       href={`/journal/${article.slug}`}
                       className="group flex flex-col gap-1.5 min-w-0 text-left"
                     >
-                      <div className="relative aspect-[16/10] lg:aspect-auto lg:h-[92px] w-full rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0]">
+                      <div className="relative aspect-[16/10] lg:aspect-auto lg:h-[92px] w-full rounded-none overflow-hidden bg-neutral-50 border border-neutral-200/80">
                         <SafeImage
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                          className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
                         />
                         <HoverTintOverlay variant="emerald" />
                       </div>
@@ -555,13 +553,13 @@ export default function EditorialNewsFeed({
                   href={`/journal/${item.slug}`}
                   className="group snap-start shrink-0 w-[118px] sm:w-auto flex flex-col items-center text-center gap-2.5 min-w-0"
                 >
-                  {/* Circular Editorial Frame with Ring + Color Tint on Hover/Active */}
-                  <div className="relative w-[104px] h-[104px] sm:w-[122px] sm:h-[122px] lg:w-[136px] lg:h-[136px] aspect-square rounded-full overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] ring-0 ring-offset-2 ring-offset-[#FBFBFA] group-hover:ring-2 group-hover:ring-emerald-500 group-active:ring-2 group-active:ring-emerald-500 transition-all duration-300 shadow-2xs">
+                  {/* Circular Editorial Frame with Ring + Smooth Hover Zoom */}
+                  <div className="relative w-[104px] h-[104px] sm:w-[122px] sm:h-[122px] lg:w-[136px] lg:h-[136px] aspect-square rounded-full overflow-hidden bg-neutral-50 border border-neutral-200 ring-0 ring-offset-2 ring-offset-[#FBFBFA] group-hover:ring-2 group-hover:ring-[#111111] group-active:ring-2 group-active:ring-[#111111] transition-all duration-300">
                     <SafeImage
                       src={item.img_url}
                       alt={item.title}
                       loading="lazy"
-                      className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                      className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
                     />
                     <HoverTintOverlay variant="emerald" />
                   </div>
@@ -620,7 +618,7 @@ export default function EditorialNewsFeed({
                   <Link
                     key={article.id}
                     href={`/journal/${article.slug}`}
-                    className="group snap-start shrink-0 w-[76vw] max-w-[290px] sm:w-auto sm:max-w-none flex flex-col justify-between bg-zinc-900/75 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/50 rounded-xl overflow-hidden transition-all text-left min-w-0"
+                    className="group snap-start shrink-0 w-[76vw] max-w-[290px] sm:w-auto sm:max-w-none flex flex-col justify-between bg-zinc-900/75 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/50 rounded-sm overflow-hidden transition-colors text-left min-w-0"
                   >
                     <div className="min-w-0">
                       <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-900">
@@ -628,14 +626,14 @@ export default function EditorialNewsFeed({
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                          className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
                         />
                         <HoverTintOverlay variant="dark" />
                         <div
                           aria-hidden="true"
                           className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"
                         />
-                        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-black/75 backdrop-blur-xs border border-white/10 text-emerald-400 text-[10px] font-mono font-bold uppercase tracking-wider">
+                        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-none bg-black/80 backdrop-blur-xs border border-white/10 text-emerald-400 text-[10px] font-mono font-bold uppercase tracking-wider">
                           {category}
                         </span>
                       </div>
@@ -695,17 +693,17 @@ export default function EditorialNewsFeed({
               {/* Left 7 cols: Wide Editorial Feature Card */}
               <Link
                 href={`/journal/${asymLeadFeature.slug}`}
-                className="lg:col-span-7 group flex flex-col bg-white border border-[#E5E5E0] hover:border-[#111111]/40 rounded-2xl overflow-hidden transition-colors text-left min-w-0"
+                className="lg:col-span-7 group flex flex-col bg-white border border-neutral-200/90 hover:border-neutral-900/50 rounded-sm overflow-hidden transition-colors text-left min-w-0"
               >
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#F4F4F0] border-b border-[#EDEDE8]">
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-neutral-50 border-b border-neutral-200/80">
                   <SafeImage
                     src={asymLeadFeature.img_url}
                     alt={asymLeadFeature.title}
                     loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                    className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
                   />
                   <HoverTintOverlay variant="emerald" />
-                  <span className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-md bg-[#111111] text-white text-[10px] font-mono font-bold uppercase tracking-wider">
+                  <span className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-none bg-[#111111] text-white text-[10px] font-mono font-bold uppercase tracking-wider">
                     {normalizeCategoryTag(asymLeadFeature.category)}
                   </span>
                 </div>
@@ -751,14 +749,14 @@ export default function EditorialNewsFeed({
                     <Link
                       key={article.id}
                       href={`/journal/${article.slug}`}
-                      className="group flex-1 bg-white border border-[#E5E5E0] hover:border-[#111111]/40 rounded-2xl p-3.5 sm:p-4 flex items-center gap-3.5 transition-colors text-left min-w-0"
+                      className="group flex-1 bg-white border border-neutral-200/90 hover:border-neutral-900/50 rounded-sm p-3.5 sm:p-4 flex items-center gap-3.5 transition-colors text-left min-w-0"
                     >
-                      <div className="relative w-24 h-20 sm:w-32 sm:h-28 rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                      <div className="relative w-28 sm:w-36 aspect-[4/3] rounded-none overflow-hidden bg-neutral-50 border border-neutral-200/80 shrink-0">
                         <SafeImage
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                          className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
                         />
                         <HoverTintOverlay variant="emerald" />
                       </div>
@@ -794,7 +792,7 @@ export default function EditorialNewsFeed({
 
           {/* 3B. Remaining Stories: Clean 3-Column Grid (Desktop) / Compact Horizontal Rows (Mobile) */}
           {asymGridRest.length > 0 && (
-            <div className="flex flex-col divide-y divide-[#E5E5E0] bg-white sm:bg-transparent border border-[#E5E5E0] sm:border-0 rounded-2xl sm:rounded-none px-3.5 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-4 lg:gap-5 sm:divide-y-0">
+            <div className="flex flex-col divide-y divide-neutral-200/80 bg-white sm:bg-transparent border border-neutral-200/90 sm:border-0 rounded-sm sm:rounded-none px-3.5 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-4 lg:gap-5 sm:divide-y-0">
               {asymGridRest.map((article) => {
                 const category = normalizeCategoryTag(article.category);
                 const dateLabel = formatThaiArticleDate(article.created_at, article.date);
@@ -807,12 +805,12 @@ export default function EditorialNewsFeed({
                   >
                     {/* Mobile (< sm): Compact Horizontal Row */}
                     <div className="flex sm:hidden items-center gap-3 min-w-0">
-                      <div className="relative w-[88px] h-[66px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                      <div className="relative w-[96px] aspect-[4/3] rounded-none overflow-hidden bg-neutral-50 border border-neutral-200/80 shrink-0">
                         <SafeImage
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-active:scale-105"
+                          className="block w-full h-full object-cover transition-transform duration-500 ease-out group-active:scale-[1.03]"
                         />
                         <HoverTintOverlay variant="emerald" />
                       </div>
@@ -831,13 +829,13 @@ export default function EditorialNewsFeed({
                     </div>
 
                     {/* Tablet & Desktop (sm+): Crisp Editorial Card */}
-                    <div className="hidden sm:flex flex-col h-full bg-white border border-[#E5E5E0] hover:border-[#111111]/35 rounded-xl overflow-hidden transition-colors">
-                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#F4F4F0] border-b border-[#EDEDE8]">
+                    <div className="hidden sm:flex flex-col h-full bg-white border border-neutral-200/90 hover:border-neutral-900/50 rounded-sm overflow-hidden transition-colors">
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-neutral-50 border-b border-neutral-200/80">
                         <SafeImage
                           src={article.img_url}
                           alt={article.title}
                           loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                          className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
                         />
                         <HoverTintOverlay variant="emerald" />
                       </div>

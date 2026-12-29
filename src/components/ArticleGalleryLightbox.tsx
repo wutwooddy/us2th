@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X, Expand } from 'lucide-react';
 import SafeImage, { US2TH_PLACEHOLDER_SRC } from '@/components/SafeImage';
+import { formatImageCredit } from '@/lib/articleUtils';
 
 interface ArticleGalleryLightboxProps {
   images: string[];
@@ -17,10 +18,7 @@ export default function ArticleGalleryLightbox({
   showImageCredit = false,
   imageCredit = null,
 }: ArticleGalleryLightboxProps) {
-  const cleanCredit =
-    showImageCredit && typeof imageCredit === 'string'
-      ? imageCredit.trim().replace(/^cr\.?\s*/i, '').trim()
-      : '';
+  const formattedCredit = showImageCredit ? formatImageCredit(imageCredit) : '';
   const validImages = useMemo(
     () =>
       Array.from(
@@ -170,17 +168,17 @@ export default function ArticleGalleryLightbox({
   if (validImages.length === 0) {
     return (
       <div className="mb-7">
-        <div className="w-full aspect-[16/10] relative rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0]">
+        <div className="w-full aspect-[16/10] relative rounded-none overflow-hidden bg-neutral-50 border border-neutral-200/80">
           <SafeImage
             src={US2TH_PLACEHOLDER_SRC}
             alt={title}
             fetchPriority="high"
-            className="w-full h-full object-cover"
+            className="block w-full h-full object-cover"
           />
         </div>
-        {cleanCredit && (
-          <p className="text-[11px] text-[#888888] mt-2 font-sans">
-            Cr. {cleanCredit}
+        {formattedCredit && (
+          <p className="text-[11px] text-neutral-400 tracking-wide mt-2 font-sans">
+            {formattedCredit}
           </p>
         )}
       </div>
@@ -198,14 +196,14 @@ export default function ArticleGalleryLightbox({
       type="button"
       onClick={() => openLightbox(index)}
       aria-label={`เปิดดูรูปที่ ${index + 1} จาก ${validImages.length} ของบทความ ${title}`}
-      className={`group relative overflow-hidden bg-[#F4F4F0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] cursor-pointer block w-full ${className}`}
+      className={`group relative overflow-hidden bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] cursor-pointer block w-full ${className}`}
     >
       <SafeImage
         src={src}
         alt={`${title} - ภาพที่ ${index + 1}`}
         fetchPriority={index === 0 ? 'high' : undefined}
         loading={index === 0 ? undefined : 'lazy'}
-        className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+        className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
       />
       {overlayCount && overlayCount > 0 ? (
         <div className="absolute inset-0 bg-black/60 group-hover:bg-black/50 transition-colors flex flex-col items-center justify-center text-white z-10">
@@ -219,7 +217,7 @@ export default function ArticleGalleryLightbox({
       ) : (
         <span
           aria-hidden="true"
-          className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-lg bg-black/55 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none"
+          className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-sm bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none"
         >
           <Expand className="w-4 h-4" />
         </span>
@@ -231,23 +229,23 @@ export default function ArticleGalleryLightbox({
 
   return (
     <>
-      {/* Facebook-style Responsive Collage Grid */}
+      {/* Editorial Multi-Image Collage Grid */}
       <div className="mb-7">
         {count === 1 && (
-          <div className="rounded-xl overflow-hidden border border-[#E5E5E0]">
+          <div className="rounded-none overflow-hidden border border-neutral-200/80 bg-neutral-50">
             {renderTile(validImages[0], 0, 'aspect-[16/10]')}
           </div>
         )}
 
         {count === 2 && (
-          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 rounded-xl overflow-hidden border border-[#E5E5E0] bg-[#E5E5E0]">
+          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 rounded-none overflow-hidden border border-neutral-200/80 bg-neutral-200/70">
             {renderTile(validImages[0], 0, 'aspect-[4/3] sm:aspect-square')}
             {renderTile(validImages[1], 1, 'aspect-[4/3] sm:aspect-square')}
           </div>
         )}
 
         {count === 3 && (
-          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 rounded-xl overflow-hidden border border-[#E5E5E0] bg-[#E5E5E0]">
+          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 rounded-none overflow-hidden border border-neutral-200/80 bg-neutral-200/70">
             {renderTile(validImages[0], 0, 'col-span-2 aspect-[16/10]')}
             {renderTile(validImages[1], 1, 'aspect-[4/3]')}
             {renderTile(validImages[2], 2, 'aspect-[4/3]')}
@@ -255,7 +253,7 @@ export default function ArticleGalleryLightbox({
         )}
 
         {count === 4 && (
-          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 rounded-xl overflow-hidden border border-[#E5E5E0] bg-[#E5E5E0]">
+          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 rounded-none overflow-hidden border border-neutral-200/80 bg-neutral-200/70">
             {validImages.slice(0, 4).map((src, idx) =>
               renderTile(src, idx, 'aspect-[4/3]')
             )}
@@ -263,7 +261,7 @@ export default function ArticleGalleryLightbox({
         )}
 
         {count >= 5 && (
-          <div className="space-y-1.5 sm:space-y-2 rounded-xl overflow-hidden border border-[#E5E5E0] bg-[#E5E5E0]">
+          <div className="space-y-1.5 sm:space-y-2 rounded-none overflow-hidden border border-neutral-200/80 bg-neutral-200/70">
             <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
               {renderTile(validImages[0], 0, 'aspect-[4/3]')}
               {renderTile(validImages[1], 1, 'aspect-[4/3]')}
@@ -281,15 +279,17 @@ export default function ArticleGalleryLightbox({
           </div>
         )}
 
-        {(count > 1 || cleanCredit) && (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans">
-            {cleanCredit ? (
-              <p className="text-[#888888]">Cr. {cleanCredit}</p>
+        {(count > 1 || formattedCredit) && (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-sans">
+            {formattedCredit ? (
+              <p className="text-[11px] text-neutral-400 tracking-wide">
+                {formattedCredit}
+              </p>
             ) : (
               <span />
             )}
             {count > 1 && (
-              <p className="text-[#666666] text-right">
+              <p className="text-[11px] text-neutral-500 text-right">
                 คลิกที่รูปภาพเพื่อขยายขนาดเต็มและเลื่อนดูทั้งหมด ({count} รูป)
               </p>
             )}

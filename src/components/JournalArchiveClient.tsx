@@ -38,35 +38,41 @@ export default function JournalArchiveClient({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      {/* Compact Category Filter Pills (wraps cleanly on mobile, 44px touch targets) */}
-      <div
-        role="tablist"
-        aria-label="หมวดหมู่บทความ US2TH Journal"
-        className="flex flex-wrap items-center gap-2 pb-3.5 border-b border-[#E5E5E0]"
-      >
-        {availableCategories.map((cat) => {
-          const isActive = selectedCategory === cat;
-          return (
-            <button
-              key={cat}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setSelectedCategory(cat)}
-              className={`min-h-[42px] px-3.5 py-1.5 rounded-full text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-                isActive
-                  ? 'bg-[#111111] text-white'
-                  : 'bg-white text-[#555555] border border-[#D4D4CE] hover:border-[#111111] hover:text-[#111111]'
-              }`}
-            >
-              {cat === 'ALL' ? `ALL (${articles.length})` : cat}
-            </button>
-          );
-        })}
+      {/* Crisp Editorial Category Filter Bar (wraps cleanly on mobile, 44px touch targets) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b-2 border-[#111111]">
+        <div
+          role="tablist"
+          aria-label="หมวดหมู่บทความ US2TH Journal"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {availableCategories.map((cat) => {
+            const isActive = selectedCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setSelectedCategory(cat)}
+                className={`min-h-[42px] px-3.5 py-1.5 rounded-sm text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#111111] text-white border border-[#111111]'
+                    : 'bg-white text-[#555555] border border-neutral-300 hover:border-[#111111] hover:text-[#111111]'
+                }`}
+              >
+                {cat === 'ALL' ? `ALL (${articles.length})` : cat}
+              </button>
+            );
+          })}
+        </div>
+
+        <span className="text-[11px] font-mono uppercase tracking-widest text-neutral-500">
+          {filteredArticles.length} STORIES
+        </span>
       </div>
 
       {filteredArticles.length === 0 ? (
-        <div className="py-12 text-center text-sm text-[#666666] bg-white border border-[#E5E5E0] rounded-2xl">
+        <div className="py-12 text-center text-sm text-[#666666] bg-white border border-neutral-200 rounded-sm">
           ยังไม่มีบทความในหมวดหมู่นี้
         </div>
       ) : (

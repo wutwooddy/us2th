@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { isPromotionExpired } from '@/lib/promotionUtils';
 import {
   ARTICLE_PLACEMENT_OPTIONS,
+  formatImageCredit,
   formatThaiArticleDate,
   normalizeArticlePlacement,
   normalizeArticleStatus,
@@ -181,6 +182,10 @@ function formatDealExpiry(endTime: string | null): { label: string; expired: boo
     label: expired ? `หมดอายุ ${formatted}` : `ถึง ${formatted}`,
     expired,
   };
+}
+
+function computeFutureIsoTime(hours: number): string {
+  return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 }
 
 export default function Us2thCmsPage() {
@@ -387,15 +392,22 @@ export default function Us2thCmsPage() {
     void fetchDeliveries(adminKeyOverride);
   }, [storedAdminKey, password, fetchInquiries, fetchReviews, fetchDeliveries]);
 
+  const hasRestoredSessionRef = useRef(false);
+
   useEffect(() => {
-    const session = sessionStorage.getItem('us2th_admin_session');
-    const savedKey = sessionStorage.getItem('us2th_admin_key') || '';
-    if (session === 'authorized') {
-      setIsAuthorized(true);
-      setStoredAdminKey(savedKey);
-      void fetchData(savedKey);
-    }
-    setCheckingAuth(false);
+    if (hasRestoredSessionRef.current) return;
+    hasRestoredSessionRef.current = true;
+    const timer = window.setTimeout(() => {
+      const session = sessionStorage.getItem('us2th_admin_session');
+      const savedKey = sessionStorage.getItem('us2th_admin_key') || '';
+      if (session === 'authorized') {
+        setIsAuthorized(true);
+        setStoredAdminKey(savedKey);
+        void fetchData(savedKey);
+      }
+      setCheckingAuth(false);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchData]);
 
   const resetDealForm = () => {
@@ -585,7 +597,7 @@ export default function Us2thCmsPage() {
       if (!activeAdminPassword) {
         throw new Error('กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อยืนยันสิทธิ์ก่อนต่อเวลาดีล');
       }
-      const nextEndTime = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
+      const nextEndTime = computeFutureIsoTime(hours);
       const res = await fetch('/api/cms/promotions', {
         method: 'PATCH',
         headers: {
@@ -2160,7 +2172,7 @@ export default function Us2thCmsPage() {
                     />
                   </div>
 
-                  {/* Optional Image Credit (Plain text only, NO link back) */}
+                  {/* Optional Image Credit (Magazine plain text Photo: / Image:, NO watermark, NO link) */}
                   <div className="md:col-span-12 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
@@ -2171,30 +2183,63 @@ export default function Us2thCmsPage() {
                           className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600 cursor-pointer"
                         />
                         <span className="text-xs sm:text-sm font-bold text-slate-900 font-heading">
-                          แสดงเครดิตรูปภาพ (Cr.)
+                          แสดงเครดิตรูปภาพ (Photo: / Image:)
                         </span>
                       </label>
                       <span className="text-[11px] text-slate-500">
-                        แสดงข้อความจางๆ ใต้รูปภาพเท่านั้น (ไม่มีลิงก์ออกไปเว็บอื่น)
+                        แสดงข้อความจางๆ ใต้ภาพสไตล์นิตยสาร (plain text ไม่มีลิงก์ ไม่มีลายน้ำ)
                       </span>
                     </div>
 
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-semibold text-slate-500 mr-1">
+                        เติมคำนำหน้าด่วน:
+                      </span>
+                      {(
+                        [
+                          { label: 'Photo: @username', value: 'Photo: @' },
+                          { label: 'Image: Brand', value: 'Image: ' },
+                          { label: 'Image: Via Social Media', value: 'Image: Via Social Media' },
+                        ] as const
+                      ).map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            setArtShowImageCredit(true);
+                            if (preset.value === 'Image: Via Social Media') {
+                              setArtImageCredit(preset.value);
+                            } else {
+                              const stripped = artImageCredit
+                                .trim()
+                                .replace(/^(?:photo\s*[:：]|image\s*[:：]|cr(?:\.|\s*[:：]|\s+)|credit\s*[:：]?)\s*/i, '')
+                                .replace(/^@+/, '');
+                              setArtImageCredit(
+                                stripped ? `${preset.value}${stripped}` : preset.value
+                              );
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-200 hover:border-slate-900 text-[11px] font-mono font-semibold transition-colors cursor-pointer"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                      <div className="relative flex-1 min-w-0">
-                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400 pointer-events-none">
-                          Cr.
-                        </span>
-                        <input
-                          type="text"
-                          placeholder="เช่น Hypebeast, Nike, SOMEWHERE (เว้นว่างได้)"
-                          value={artImageCredit}
-                          onChange={(e) => setArtImageCredit(e.target.value)}
-                          className="w-full min-h-[42px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl pl-11 pr-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
-                        />
-                      </div>
-                      {artShowImageCredit && artImageCredit.trim() && (
-                        <span className="text-xs text-slate-500 bg-white border border-slate-200 px-3 py-2 rounded-xl shrink-0">
-                          ตัวอย่าง: <span className="text-slate-400">Cr. {artImageCredit.trim().replace(/^cr\.?\s*/i, '')}</span>
+                      <input
+                        type="text"
+                        placeholder="เช่น Photo: @username, Image: Brand, Image: Via Social Media"
+                        value={artImageCredit}
+                        onChange={(e) => setArtImageCredit(e.target.value)}
+                        className="flex-1 min-w-0 min-h-[42px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 font-medium"
+                      />
+                      {artShowImageCredit && formatImageCredit(artImageCredit) && (
+                        <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 bg-white border border-slate-200 px-3 py-2 rounded-xl shrink-0">
+                          <span>แสดงจริง:</span>
+                          <span className="text-[11px] text-neutral-400 tracking-wide font-sans">
+                            {formatImageCredit(artImageCredit)}
+                          </span>
                         </span>
                       )}
                     </div>
@@ -2361,6 +2406,8 @@ export default function Us2thCmsPage() {
                   category={artCategory}
                   readTime={artReadTime}
                   coverImgUrl={artImgUrl}
+                  showImageCredit={artShowImageCredit}
+                  imageCredit={artImageCredit}
                   galleryImages={artGalleryImages}
                   value={artContent}
                   onChange={setArtContent}

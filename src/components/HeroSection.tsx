@@ -238,35 +238,35 @@ export default function HeroSection({
           {featuredStory && (
             <Link
               href={`/journal/${featuredStory.slug}`}
-              className="lg:col-span-7 group relative block overflow-hidden rounded-2xl bg-[#111111] border border-[#E5E5E0] hover:border-[#111111]/40 shadow-2xs hover:shadow-md transition-all min-w-0 text-left"
+              className="lg:col-span-7 group relative block overflow-hidden rounded-sm bg-[#111111] border border-neutral-200/90 hover:border-neutral-900/50 transition-colors min-w-0 text-left"
             >
-              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[460px] overflow-hidden bg-[#1A1A1A]">
+              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[460px] overflow-hidden bg-neutral-900">
                 <SafeImage
                   src={featuredStory.img_url}
                   alt={featuredStory.title}
                   fetchPriority="high"
-                  className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                  className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
                 />
 
-                {/* Hover / Active Editorial Color Tint */}
+                {/* Subtle Editorial Hover Sheen */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-emerald-600/35 mix-blend-multiply opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-300"
+                  className="pointer-events-none absolute inset-0 bg-white/[0.06] opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-500"
                 />
 
                 {/* Dark Bottom Gradient Overlay for High-Contrast White Typography */}
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/10"
+                  className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/40 to-black/10"
                 />
 
                 {/* Top Left Badges */}
                 <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-1.5 z-10">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#059669] text-white text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider shadow-xs">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[#059669] text-white text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider shadow-xs">
                     <Flame className="w-3 h-3" />
                     UPDATED TODAY
                   </span>
-                  <span className="px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-xs border border-white/15 text-white text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider">
+                  <span className="px-2.5 py-1 rounded-none bg-black/75 backdrop-blur-xs border border-white/15 text-white text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider">
                     {normalizeCategoryTag(featuredStory.category)}
                   </span>
                 </div>
@@ -289,7 +289,7 @@ export default function HeroSection({
                   </h2>
 
                   <div className="pt-1 flex items-center justify-between gap-3">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 group-hover:bg-[#059669] backdrop-blur-xs border border-white/20 group-hover:border-[#059669] text-white text-xs sm:text-sm font-bold font-heading transition-colors">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-white/15 group-hover:bg-[#059669] backdrop-blur-xs border border-white/25 group-hover:border-[#059669] text-white text-xs sm:text-sm font-bold font-heading transition-colors">
                       <span>อ่านต่อ</span>
                       <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                     </span>
@@ -330,7 +330,7 @@ export default function HeroSection({
                     return (
                       <div
                         key={deal.id}
-                        className="bg-white border border-[#D4D4CE] hover:border-[#111111]/40 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between gap-3.5 flex-1 transition-all min-w-0 text-left"
+                        className="group bg-white border border-neutral-200/90 hover:border-neutral-900/50 rounded-sm p-4 sm:p-5 flex flex-col justify-between gap-3.5 flex-1 transition-colors min-w-0 text-left"
                       >
                         <div
                           className={`flex gap-3.5 min-w-0 ${
@@ -338,18 +338,18 @@ export default function HeroSection({
                           }`}
                         >
                           <div
-                            className={`relative rounded-xl overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0 ${
-                              isSingle ? 'w-full aspect-[16/9] lg:h-[200px]' : 'w-24 h-24 sm:w-24 sm:h-24'
+                            className={`relative rounded-none overflow-hidden bg-neutral-50 border border-neutral-200/80 shrink-0 ${
+                              isSingle ? 'w-full aspect-[16/10] lg:h-[200px]' : 'w-28 aspect-[4/3]'
                             }`}
                           >
                             <SafeImage
                               src={deal.img_url}
                               alt={deal.title}
                               loading="lazy"
-                              className="w-full h-full object-cover"
+                              className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                             />
                             {countdown && isSingle && (
-                              <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#111111] text-white text-[11px] font-mono font-bold">
+                              <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[#111111] text-white text-[11px] font-mono font-bold">
                                 <Timer className="w-3.5 h-3.5 text-[#059669]" />
                                 {countdown}
                               </span>
@@ -416,7 +416,7 @@ export default function HeroSection({
               </>
             ) : (
               /* Fallback when no active Flash Sale deals today: Compact LATEST list + Adaptive Smart Tie-in */
-              <div className="bg-white border border-[#E5E5E0] rounded-2xl p-4 flex flex-col h-full justify-between gap-3 flex-1 min-w-0 overflow-hidden">
+              <div className="bg-white border border-neutral-200/90 rounded-sm p-4 flex flex-col h-full justify-between gap-3 flex-1 min-w-0 overflow-hidden">
                 <div className="min-w-0">
                   <div className="flex items-center justify-between gap-2 pb-2.5 mb-1 border-b border-[#111111]/15">
                     <div className="flex items-center gap-2 min-w-0">
@@ -447,16 +447,16 @@ export default function HeroSection({
                         href={`/journal/${story.slug}`}
                         className="group flex items-center gap-3 py-2 first:pt-2 last:pb-1 transition-colors min-w-0 text-left"
                       >
-                        <div className="relative w-[76px] h-[56px] rounded-lg overflow-hidden bg-[#F4F4F0] border border-[#E5E5E0] shrink-0">
+                        <div className="relative w-[84px] aspect-[4/3] rounded-none overflow-hidden bg-neutral-50 border border-neutral-200/80 shrink-0">
                           <SafeImage
                             src={story.img_url}
                             alt={story.title}
                             loading="lazy"
-                            className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105 group-active:scale-105"
+                            className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
                           />
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute inset-0 bg-emerald-600/35 mix-blend-multiply opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-300"
+                            className="pointer-events-none absolute inset-0 bg-black/[0.08] opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-500"
                           />
                         </div>
                         <div className="min-w-0 flex-1 space-y-0.5">
@@ -506,8 +506,8 @@ export default function HeroSection({
 
         {/* Compact 3-Pillar Trust Strip */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
-          <div className="bg-white border border-[#E5E5E0] px-4 py-3.5 rounded-xl flex items-center gap-3 text-left min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-[#ECFDF5] text-[#059669] flex items-center justify-center shrink-0">
+          <div className="bg-white border border-neutral-200/90 px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
+            <div className="w-9 h-9 rounded-sm bg-[#ECFDF5] text-[#059669] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -520,8 +520,8 @@ export default function HeroSection({
             </div>
           </div>
 
-          <div className="bg-white border border-[#E5E5E0] px-4 py-3.5 rounded-xl flex items-center gap-3 text-left min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-[#F4F4F0] text-[#111111] flex items-center justify-center font-mono font-black shrink-0">
+          <div className="bg-white border border-neutral-200/90 px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
+            <div className="w-9 h-9 rounded-sm bg-[#F4F4F0] text-[#111111] flex items-center justify-center font-mono font-black shrink-0">
               ฿
             </div>
             <div className="min-w-0">
@@ -534,8 +534,8 @@ export default function HeroSection({
             </div>
           </div>
 
-          <div className="bg-white border border-[#E5E5E0] px-4 py-3.5 rounded-xl flex items-center gap-3 text-left min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-[#F4F4F0] text-[#111111] flex items-center justify-center text-sm shrink-0">
+          <div className="bg-white border border-neutral-200/90 px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
+            <div className="w-9 h-9 rounded-sm bg-[#F4F4F0] text-[#111111] flex items-center justify-center text-sm shrink-0">
               ✈️
             </div>
             <div className="min-w-0">
