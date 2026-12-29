@@ -25,6 +25,15 @@ import {
 } from 'lucide-react';
 import SafeImage from '@/components/SafeImage';
 import SeamlessSplitPanel from '@/components/cms/SeamlessSplitPanel';
+import EditorialLayerControls from '@/components/cms/EditorialLayerControls';
+import {
+  createDefaultEditorialLayers,
+  drawBackTextLayer,
+  drawFilmGrainFinish,
+  drawSlotVignetteFinish,
+  drawStoryBackgroundLayer,
+  type EditorialLayerState,
+} from '@/lib/editorialStudioLayers';
 import { formatImageCredit } from '@/lib/articleUtils';
 import { formatFileSize } from '@/lib/imageCompressor';
 
@@ -502,14 +511,21 @@ function analyzeCutoutSneaker(img: HTMLImageElement): {
 }
 
 /**
- * Draws the Radial Studio Gradient inside any given rectangle.
+ * Draws the Radial Studio Gradient (or flat studio tone when Vignette is turned off) inside any rect.
  */
 function drawStudioBackdropRect(
   ctx: CanvasRenderingContext2D,
   rect: SlotRect,
-  palette: StudioPalette
+  palette: StudioPalette,
+  vignetteEnabled = true
 ) {
   const { x, y, w, h } = rect;
+  if (!vignetteEnabled) {
+    ctx.fillStyle = palette.isPureWhite ? '#FFFFFF' : palette.midHex;
+    ctx.fillRect(x, y, w, h);
+    return;
+  }
+
   const bgGrad = ctx.createRadialGradient(
     x + w * 0.5,
     y + h * 0.44,
@@ -537,7 +553,13 @@ function drawStudioBackdropRect(
 }
 
 /**
- * Draws a cutout sneaker centered inside a slot rectangle with realistic dual-layer Contact Shadow.
+ * Draws a cutout sneaker centered inside a slot rectangle with full Editorial Layer Stack:
+ * 1. Radial Studio Backdrop
+ * 2. Story Background Overlay (Zoom / Pan / Opacity / Blur / Grayscale / Blend / Color Tint)
+ * 3. Giant Magazine Headline Text BEHIND the sneaker
+ * 4. Dual-layer Contact Shadow beneath outsole
+ * 5. Crisp Cutout Sneaker Foreground
+ * 6. Subtle Slot Vignette when Story Background is active
  */
 function drawCutoutInRect(
   ctx: CanvasRenderingContext2D,
@@ -545,9 +567,17 @@ function drawCutoutInRect(
   cutoutImg: HTMLImageElement,
   bounds: CutoutBounds,
   palette: StudioPalette,
-  scalePct: number
+  scalePct: number,
+  layers: EditorialLayerState
 ) {
-  drawStudioBackdropRect(ctx, rect, palette);
+  // Layer 1: Base Studio Radial Gradient
+  drawStudioBackdropRect(ctx, rect, palette, layers.finish.vignetteEnabled);
+
+  // Layer 2: Story Background Overlay (behind Back Text & Sneaker)
+  drawStoryBackgroundLayer(ctx, rect, layers.story, palette);
+
+  // Layer 3: Giant Magazine Headline Text (between Story BG and Cutout Sneaker)
+  drawBackTextLayer(ctx, rect, layers.backText, palette);
 
   const { x, y, w, h } = rect;
   const targetW = w * (scalePct / 100);
@@ -559,65 +589,69 @@ function drawCutoutInRect(
   const drawX = x + (w - drawW) / 2;
   const drawY = y + (h - drawH) / 2 - h * 0.025;
 
-  const shadowCenterX = x + w * 0.5;
-  const shadowCenterY = drawY + drawH - Math.min(drawH * 0.02, 12);
-  const outerRadiusX = drawW * 0.44;
-  const innerRadiusX = drawW * 0.31;
+  // Layer 4: Realistic dual-layer horizontal Contact Shadow directly beneath outsole
+  if (layers.finish.contactShadowEnabled) {
+    const shadowCenterX = x + w * 0.5;
+    const shadowCenterY = drawY + drawH - Math.min(drawH * 0.02, 12);
+    const outerRadiusX = drawW * 0.44;
+    const innerRadiusX = drawW * 0.31;
 
-  // Outer ambient floor bounce shadow
-  ctx.save();
-  ctx.translate(shadowCenterX, shadowCenterY + 5);
-  ctx.scale(1, 0.13);
-  const outerShadow = ctx.createRadialGradient(
-    0,
-    0,
-    outerRadiusX * 0.08,
-    0,
-    0,
-    Math.max(1, outerRadiusX)
-  );
-  outerShadow.addColorStop(
-    0,
-    palette.isDark ? 'rgba(0, 0, 0, 0.58)' : 'rgba(15, 15, 18, 0.22)'
-  );
-  outerShadow.addColorStop(
-    0.55,
-    palette.isDark ? 'rgba(0, 0, 0, 0.24)' : 'rgba(15, 15, 18, 0.08)'
-  );
-  outerShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = outerShadow;
-  ctx.beginPath();
-  ctx.arc(0, 0, outerRadiusX, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+    // Outer ambient floor bounce shadow
+    ctx.save();
+    ctx.translate(shadowCenterX, shadowCenterY + 5);
+    ctx.scale(1, 0.13);
+    const outerShadow = ctx.createRadialGradient(
+      0,
+      0,
+      outerRadiusX * 0.08,
+      0,
+      0,
+      Math.max(1, outerRadiusX)
+    );
+    outerShadow.addColorStop(
+      0,
+      palette.isDark ? 'rgba(0, 0, 0, 0.58)' : 'rgba(15, 15, 18, 0.22)'
+    );
+    outerShadow.addColorStop(
+      0.55,
+      palette.isDark ? 'rgba(0, 0, 0, 0.24)' : 'rgba(15, 15, 18, 0.08)'
+    );
+    outerShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = outerShadow;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerRadiusX, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-  // Tight core contact shadow directly beneath sole
-  ctx.save();
-  ctx.translate(shadowCenterX, shadowCenterY + 1);
-  ctx.scale(1, 0.068);
-  const coreShadow = ctx.createRadialGradient(
-    0,
-    0,
-    innerRadiusX * 0.05,
-    0,
-    0,
-    Math.max(1, innerRadiusX)
-  );
-  coreShadow.addColorStop(
-    0,
-    palette.isDark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(10, 10, 12, 0.32)'
-  );
-  coreShadow.addColorStop(
-    0.6,
-    palette.isDark ? 'rgba(0, 0, 0, 0.28)' : 'rgba(10, 10, 12, 0.11)'
-  );
-  coreShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = coreShadow;
-  ctx.beginPath();
-  ctx.arc(0, 0, innerRadiusX, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+    // Tight core contact shadow directly beneath sole
+    ctx.save();
+    ctx.translate(shadowCenterX, shadowCenterY + 1);
+    ctx.scale(1, 0.068);
+    const coreShadow = ctx.createRadialGradient(
+      0,
+      0,
+      innerRadiusX * 0.05,
+      0,
+      0,
+      Math.max(1, innerRadiusX)
+    );
+    coreShadow.addColorStop(
+      0,
+      palette.isDark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(10, 10, 12, 0.32)'
+    );
+    coreShadow.addColorStop(
+      0.6,
+      palette.isDark ? 'rgba(0, 0, 0, 0.28)' : 'rgba(10, 10, 12, 0.11)'
+    );
+    coreShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = coreShadow;
+    ctx.beginPath();
+    ctx.arc(0, 0, innerRadiusX, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
+  // Layer 5: Crisp Cutout Sneaker Foreground
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(
@@ -631,6 +665,11 @@ function drawCutoutInRect(
     drawW,
     drawH
   );
+
+  // Layer 6: Subtle finishing Vignette when Story Background Overlay is present
+  if (layers.finish.vignetteEnabled && layers.story.imageElement && layers.story.opacity > 0) {
+    drawSlotVignetteFinish(ctx, rect, palette);
+  }
 }
 
 /**
@@ -681,6 +720,7 @@ function renderCompositeCanvas(
   gap: StudioGapPx,
   slots: StudioSlotState[],
   palette: StudioPalette,
+  layers: EditorialLayerState,
   showEmptyGuides: boolean
 ) {
   const width = 1200;
@@ -714,13 +754,14 @@ function renderCompositeCanvas(
         slot.cutoutImg,
         slot.cutoutBounds,
         palette,
-        slot.scalePct
+        slot.scalePct,
+        layers
       );
     } else if (slot && slot.sourceImg) {
       drawOriginalInRect(ctx, rect, slot.sourceImg, slot.fitMode, palette);
     } else {
       // Empty slot studio backdrop
-      drawStudioBackdropRect(ctx, rect, palette);
+      drawStudioBackdropRect(ctx, rect, palette, layers.finish.vignetteEnabled);
       if (showEmptyGuides) {
         ctx.strokeStyle = palette.isDark
           ? 'rgba(255, 255, 255, 0.16)'
@@ -744,6 +785,11 @@ function renderCompositeCanvas(
 
     ctx.restore();
   });
+
+  // Final Magazine Finish: Organic monochrome Film Grain unifying all layers
+  if (layers.finish.filmGrainEnabled && layers.finish.filmGrainAmount > 0) {
+    drawFilmGrainFinish(ctx, width, height, layers.finish.filmGrainAmount);
+  }
 }
 
 function loadImageElement(src: string): Promise<HTMLImageElement> {
@@ -830,6 +876,12 @@ export default function SneakerBgStudioModal({
 
   // Per-slot independent state (4 slots preserved across layout switches)
   const [slots, setSlots] = useState<StudioSlotState[]>(createInitialSlots);
+
+  // Editorial Layer Studio (Story Background Overlay, Back Text, Magazine Finish)
+  const [editorialLayers, setEditorialLayers] = useState<EditorialLayerState>(
+    createDefaultEditorialLayers
+  );
+  const storyLoadSeqRef = useRef(0);
 
   // Async export & drag state
   const [isUploading, setIsUploading] = useState(false);
@@ -1014,6 +1066,8 @@ export default function SneakerBgStudioModal({
         setGlobalError('');
         setCreditInput(initialCredit || '');
         setSlots(createInitialSlots());
+        setEditorialLayers(createDefaultEditorialLayers());
+        storyLoadSeqRef.current = 0;
 
         if (initialFile) {
           void loadLocalFileIntoSlot(0, initialFile);
@@ -1093,7 +1147,104 @@ export default function SneakerBgStudioModal({
     [slots, visibleSlotCount]
   );
 
-  // Re-render live preview Canvas whenever layout, gap, palette, aspect ratio, tab, or any slot updates
+  const handleUploadStoryFile = useCallback(
+    async (file: File) => {
+      if (!file.type.startsWith('image/')) {
+        setEditorialLayers((prev) => ({
+          ...prev,
+          story: { ...prev.story, error: 'กรุณาเลือกไฟล์รูปภาพ (JPG, PNG, WebP หรือ AVIF)' },
+        }));
+        return;
+      }
+
+      const seq = ++storyLoadSeqRef.current;
+      setEditorialLayers((prev) => ({
+        ...prev,
+        story: { ...prev.story, isLoading: true, error: '' },
+      }));
+
+      try {
+        const objUrl = trackObjectUrl(URL.createObjectURL(file));
+        const img = await loadImageElement(objUrl);
+        if (storyLoadSeqRef.current !== seq) return;
+        setEditorialLayers((prev) => ({
+          ...prev,
+          story: {
+            ...prev.story,
+            imageUrl: objUrl,
+            imageLabel: file.name,
+            imageElement: img,
+            isLoading: false,
+            error: '',
+          },
+        }));
+      } catch (err) {
+        if (storyLoadSeqRef.current !== seq) return;
+        setEditorialLayers((prev) => ({
+          ...prev,
+          story: {
+            ...prev.story,
+            isLoading: false,
+            error: err instanceof Error ? err.message : 'ไม่สามารถโหลดภาพฉากหลังซ้อนได้',
+          },
+        }));
+      }
+    },
+    [trackObjectUrl]
+  );
+
+  const handlePickStoryGalleryUrl = useCallback(
+    async (url: string, index: number) => {
+      const seq = ++storyLoadSeqRef.current;
+      setEditorialLayers((prev) => ({
+        ...prev,
+        story: { ...prev.story, isLoading: true, error: '' },
+      }));
+
+      try {
+        const res = await fetch(buildStudioFetchUrl(url));
+        if (!res.ok) {
+          let serverError = `โหลดรูปไม่สำเร็จ (HTTP ${res.status})`;
+          try {
+            const j = (await res.json()) as { error?: string };
+            if (j?.error) serverError = j.error;
+          } catch {
+            // keep fallback
+          }
+          throw new Error(serverError);
+        }
+        const blob = await res.blob();
+        const safeUrl = trackObjectUrl(URL.createObjectURL(blob));
+        const img = await loadImageElement(safeUrl);
+        if (storyLoadSeqRef.current !== seq) return;
+
+        setEditorialLayers((prev) => ({
+          ...prev,
+          story: {
+            ...prev.story,
+            imageUrl: safeUrl,
+            imageLabel: `แกลเลอรี #${index + 1}`,
+            imageElement: img,
+            isLoading: false,
+            error: '',
+          },
+        }));
+      } catch (err) {
+        if (storyLoadSeqRef.current !== seq) return;
+        setEditorialLayers((prev) => ({
+          ...prev,
+          story: {
+            ...prev.story,
+            isLoading: false,
+            error: err instanceof Error ? err.message : 'ไม่สามารถโหลดภาพฉากหลังซ้อนได้',
+          },
+        }));
+      }
+    },
+    [trackObjectUrl]
+  );
+
+  // Re-render live preview Canvas whenever layout, gap, palette, aspect ratio, layers, tab, or any slot updates
   useEffect(() => {
     if (workspaceTab !== 'studio') return;
     const canvas = canvasRef.current;
@@ -1105,9 +1256,19 @@ export default function SneakerBgStudioModal({
       gap,
       slots,
       activePalette,
+      editorialLayers,
       true
     );
-  }, [workspaceTab, layout, aspectRatio, gap, slots, activePalette, singleCompareMode]);
+  }, [
+    workspaceTab,
+    layout,
+    aspectRatio,
+    gap,
+    slots,
+    activePalette,
+    editorialLayers,
+    singleCompareMode,
+  ]);
 
   /**
    * Runs client-side AI background removal ONLY for the specified slot via dynamic import.
@@ -1256,10 +1417,11 @@ export default function SneakerBgStudioModal({
       gap,
       slots,
       activePalette,
+      editorialLayers,
       false
     );
     return exportCanvas;
-  }, [layout, aspectRatio, gap, slots, activePalette]);
+  }, [layout, aspectRatio, gap, slots, activePalette, editorialLayers]);
 
   const studioVersion = useMemo(() => {
     let sig = 0;
@@ -1269,8 +1431,32 @@ export default function SneakerBgStudioModal({
       if (s?.mode === 'cutout' && s?.cutoutImg) sig += (i + 1) * 100;
       sig += s?.scalePct || 0;
     }
-    return sig + gap + (aspectRatio === '1:1' ? 1 : 0) + activePalette.midHex.charCodeAt(1);
-  }, [slots, visibleSlotCount, gap, aspectRatio, activePalette]);
+    const layerSig =
+      (editorialLayers.story.imageElement ? 1000 : 0) +
+      Math.round(editorialLayers.story.zoom * 100) +
+      editorialLayers.story.panX +
+      editorialLayers.story.panY +
+      editorialLayers.story.opacity +
+      editorialLayers.story.blur +
+      editorialLayers.story.grayscale +
+      (editorialLayers.story.colorTint ? 3 : 0) +
+      editorialLayers.story.blendMode.length +
+      editorialLayers.backText.text.length * 17 +
+      editorialLayers.backText.fontSize +
+      editorialLayers.backText.opacity +
+      editorialLayers.backText.posY +
+      (editorialLayers.finish.filmGrainEnabled ? editorialLayers.finish.filmGrainAmount : 0) +
+      (editorialLayers.finish.vignetteEnabled ? 7 : 0) +
+      (editorialLayers.finish.contactShadowEnabled ? 11 : 0);
+
+    return (
+      sig +
+      layerSig +
+      gap +
+      (aspectRatio === '1:1' ? 1 : 0) +
+      activePalette.midHex.charCodeAt(1)
+    );
+  }, [slots, visibleSlotCount, editorialLayers, gap, aspectRatio, activePalette]);
 
   const handleUploadToR2 = async (mode: StudioOutputMode) => {
     if (filledVisibleSlotsCount === 0) {
@@ -2127,6 +2313,16 @@ export default function SneakerBgStudioModal({
                   </label>
                 </div>
               </div>
+
+              {/* Editorial Layer Studio (Story Background Overlay, Back Text, Magazine Finish) */}
+              <EditorialLayerControls
+                layers={editorialLayers}
+                onChange={setEditorialLayers}
+                galleryImages={availableGallery}
+                onPickStoryGalleryUrl={(url, idx) => void handlePickStoryGalleryUrl(url, idx)}
+                onUploadStoryFile={(file) => void handleUploadStoryFile(file)}
+                disabled={busy}
+              />
 
               {/* Credit + Dual Export (Upload to R2 + Local Download) */}
               <div className="bg-white border border-neutral-200 rounded-sm p-4 space-y-3">
