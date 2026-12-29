@@ -81,8 +81,15 @@ export default function MultiImageUploader({
   };
 
   const handleStudioComplete = (result: SneakerBgStudioResult) => {
-    const { url, mode, credit } = result;
-    if (
+    const { url, urls, mode, credit } = result;
+    if (Array.isArray(urls) && urls.length > 1) {
+      const merged = Array.from(new Set([...values, ...urls]));
+      onChange(merged);
+      setUploadStatus({
+        type: 'success',
+        text: `หั่นภาพต่อเนื่องและอัปโหลดครบ ${urls.length} ชิ้นขึ้นแกลเลอรี Cloudflare R2 สำเร็จแล้ว! (พร้อมวางต่อกันใน :::grid 2 หรือ :::grid 3)`,
+      });
+    } else if (
       mode === 'replace' &&
       studioState.targetIndex !== null &&
       studioState.targetIndex >= 0 &&

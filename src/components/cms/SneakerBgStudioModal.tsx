@@ -24,6 +24,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import SafeImage from '@/components/SafeImage';
+import SeamlessSplitPanel from '@/components/cms/SeamlessSplitPanel';
 import { formatImageCredit } from '@/lib/articleUtils';
 import { formatFileSize } from '@/lib/imageCompressor';
 
@@ -40,9 +41,12 @@ export type StudioPresetId =
   | 'custom';
 export type SlotRenderMode = 'original' | 'cutout';
 export type SlotFitMode = 'cover' | 'contain';
+export type StudioWorkspaceTab = 'studio' | 'split';
 
 export interface SneakerBgStudioResult {
   url: string;
+  /** Multiple uploaded URLs when exporting Seamless Split pieces to R2 gallery */
+  urls?: string[];
   mode: StudioOutputMode;
   credit?: string;
 }
@@ -813,6 +817,8 @@ export default function SneakerBgStudioModal({
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Global canvas studio settings
+  const [workspaceTab, setWorkspaceTab] = useState<StudioWorkspaceTab>('studio');
+  const [splitBusy, setSplitBusy] = useState(false);
   const [layout, setLayout] = useState<StudioLayoutId>('single');
   const [aspectRatio, setAspectRatio] = useState<StudioAspectRatio>('4:3');
   const [gap, setGap] = useState<StudioGapPx>(8);
@@ -997,6 +1003,8 @@ export default function SneakerBgStudioModal({
       const timer = window.setTimeout(() => {
         revokeAllObjectUrls();
         loadTokenRef.current = [0, 0, 0, 0];
+        setWorkspaceTab('studio');
+        setSplitBusy(false);
         setLayout('single');
         setAspectRatio('4:3');
         setGap(0);
@@ -1085,8 +1093,9 @@ export default function SneakerBgStudioModal({
     [slots, visibleSlotCount]
   );
 
-  // Re-render live preview Canvas whenever layout, gap, palette, aspect ratio, or any slot updates
+  // Re-render live preview Canvas whenever layout, gap, palette, aspect ratio, tab, or any slot updates
   useEffect(() => {
+    if (workspaceTab !== 'studio') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     renderCompositeCanvas(
@@ -1098,7 +1107,7 @@ export default function SneakerBgStudioModal({
       activePalette,
       true
     );
-  }, [layout, aspectRatio, gap, slots, activePalette, singleCompareMode]);
+  }, [workspaceTab, layout, aspectRatio, gap, slots, activePalette, singleCompareMode]);
 
   /**
    * Runs client-side AI background removal ONLY for the specified slot via dynamic import.
@@ -1238,7 +1247,7 @@ export default function SneakerBgStudioModal({
   /**
    * Builds a clean offscreen export canvas (without empty-slot dashed guides).
    */
-  const buildCleanExportCanvas = (): HTMLCanvasElement => {
+  const buildCleanExportCanvas = useCallback((): HTMLCanvasElement => {
     const exportCanvas = document.createElement('canvas');
     renderCompositeCanvas(
       exportCanvas,
@@ -1250,7 +1259,18 @@ export default function SneakerBgStudioModal({
       false
     );
     return exportCanvas;
-  };
+  }, [layout, aspectRatio, gap, slots, activePalette]);
+
+  const studioVersion = useMemo(() => {
+    let sig = 0;
+    for (let i = 0; i < visibleSlotCount; i++) {
+      const s = slots[i];
+      if (s?.sourceImg) sig += (i + 1) * 10;
+      if (s?.mode === 'cutout' && s?.cutoutImg) sig += (i + 1) * 100;
+      sig += s?.scalePct || 0;
+    }
+    return sig + gap + (aspectRatio === '1:1' ? 1 : 0) + activePalette.midHex.charCodeAt(1);
+  }, [slots, visibleSlotCount, gap, aspectRatio, activePalette]);
 
   const handleUploadToR2 = async (mode: StudioOutputMode) => {
     if (filledVisibleSlotsCount === 0) {
@@ -1343,7 +1363,7 @@ export default function SneakerBgStudioModal({
   };
 
   const handleCloseButton = () => {
-    if (anySlotCuttingOut || isUploading || isDownloading) return;
+    if (anySlotCuttingOut || isUploading || isDownloading || splitBusy) return;
     dialogRef.current?.close();
   };
 
@@ -1365,7 +1385,7 @@ export default function SneakerBgStudioModal({
       ? (['Images: Brand', 'Photos: @', 'Images: Via Social Media'] as const)
       : (['Image: Brand', 'Photo: @', 'Image: Via Social Media'] as const);
 
-  const busy = anySlotCuttingOut || isUploading || isDownloading;
+  const busy = anySlotCuttingOut || isUploading || isDownloading || splitBusy;
 
   return (
     <dialog
@@ -1401,8 +1421,77 @@ export default function SneakerBgStudioModal({
           </button>
         </div>
 
+        {/* Workspace Mode Tabs: Studio & Collage vs Seamless Split */}
+        <div className="px-4 sm:px-6 py-2.5 bg-zinc-900 border-b border-zinc-800 flex flex-wrap items-center gap-2 shrink-0">
+          <div role="tablist" aria-label="โหมดการทำงานของสตูดิโอ" className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'studio'}
+              disabled={busy}
+              onClick={() => setWorkspaceTab('studio')}
+              className={`min-h-[38px] px-3.5 rounded-sm text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading ${
+                workspaceTab === 'studio'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700 hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>แต่งพื้นหลัง / จัดกริด (Studio)</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'split'}
+              disabled={busy}
+              onClick={() => setWorkspaceTab('split')}
+              className={`min-h-[38px] px-3.5 rounded-sm text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading ${
+                workspaceTab === 'split'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700 hover:text-white'
+              }`}
+            >
+              <Scissors className="w-3.5 h-3.5" />
+              <span>หั่นภาพต่อเนื่อง (Seamless Split)</span>
+            </button>
+          </div>
+
+          <span className="hidden md:inline text-[11px] text-zinc-400 ml-auto font-sans">
+            {workspaceTab === 'studio'
+              ? 'ไดคัท / แต่งพื้นหลัง / จัดกริด Single · Split 2 · Editorial 3 · Grid 4'
+              : 'หั่นภาพใหญ่เป็น 2–4 ไฟล์เรียงลำดับสำหรับ Facebook Multi-Photo & Carousel'}
+          </span>
+        </div>
+
         {/* Scrollable Workspace */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#FBFBFA]">
+          {workspaceTab === 'split' ? (
+            <SeamlessSplitPanel
+              getStudioMasterCanvas={() =>
+                filledVisibleSlotsCount > 0 ? buildCleanExportCanvas() : null
+              }
+              hasStudioArtwork={filledVisibleSlotsCount > 0}
+              studioVersion={studioVersion}
+              galleryImages={availableGallery}
+              backdropHex={activePalette.borderHex}
+              folder={folder}
+              adminPassword={adminPassword}
+              creditInput={creditInput}
+              onCreditChange={setCreditInput}
+              onBusyChange={setSplitBusy}
+              onUploadBatchComplete={(uploadedUrls, credit) => {
+                onComplete({
+                  url: uploadedUrls[0],
+                  urls: uploadedUrls,
+                  mode: 'add',
+                  credit,
+                });
+                dialogRef.current?.close();
+              }}
+            />
+          ) : (
+          <>
           {globalError && (
             <div className="p-3 rounded-sm bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm font-semibold flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
@@ -2147,6 +2236,8 @@ export default function SneakerBgStudioModal({
               </div>
             </div>
           </div>
+          </>
+          )}
         </div>
       </div>
     </dialog>
