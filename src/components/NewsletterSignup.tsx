@@ -1,20 +1,27 @@
 'use client';
 
 import React, { useId, useState } from 'react';
+import Link from 'next/link';
 import {
   Mail,
   ArrowRight,
+  ArrowUpRight,
+  Check,
   CheckCircle2,
   AlertCircle,
   Loader2,
   Info,
+  MessageCircle,
 } from 'lucide-react';
+import { trackEvent } from '@/lib/analytics';
 
 export type NewsletterSignupVariant = 'default' | 'banner' | 'sidebar' | 'card';
 
 interface NewsletterSignupProps {
   /** Layout preset tailored to placement */
   variant?: NewsletterSignupVariant;
+  /** Enables 2-column Luxury Editorial layout inside variant="card" (ideal for lg:col-span-2 slots) */
+  wide?: boolean;
   /** Optional className for outer spacing or grid span control */
   className?: string;
 }
@@ -28,9 +35,15 @@ type SubmitStatus =
   | { kind: 'error'; message: string };
 
 const PDPA_NOTICE = 'คุณสามารถกดยกเลิกการรับข่าวสารได้ทุกเมื่อ';
+const DIGEST_HIGHLIGHTS = [
+  'คัดเฉพาะ 3–5 ข่าวเด่นรายสัปดาห์',
+  'ดีลของ Rare และรุ่นลิมิเต็ดก่อนใคร',
+  'ไม่ส่งถี่ ไม่สแปม อ่านจบใน 2 นาที',
+] as const;
 
 export default function NewsletterSignup({
   variant = 'default',
+  wide = false,
   className = '',
 }: NewsletterSignupProps) {
   const inputId = useId();
@@ -289,81 +302,218 @@ export default function NewsletterSignup({
   }
 
   // =========================================================================
-  // VARIANT 3: CARD (Full-height editorial card for filling /journal grids)
+  // VARIANT 3: CARD (Full-height editorial card for filling /journal & home grids)
   // =========================================================================
   if (variant === 'card') {
+    if (wide) {
+      return (
+        <section
+          aria-label="สมัครรับข่าวสาร US2TH Weekly Digest"
+          className={`h-auto sm:h-full flex flex-col justify-center rounded-sm bg-[#1A3A2B] text-white border border-[#142D21] p-5 sm:p-7 lg:p-8 text-left ${className}`}
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            {/* Left: Editorial Pitch + 3 Value Bullets */}
+            <div className="lg:col-span-7 space-y-3.5 min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-[#C5D1AB]">
+                <Mail className="w-3.5 h-3.5 shrink-0" />
+                <span>US2TH WEEKLY DIGEST</span>
+              </div>
+
+              <h4 className="text-xl sm:text-2xl font-bold !text-white font-heading leading-[1.3]">
+                รับสรุปข่าวสนีกเกอร์และดีลของ Rare ส่งตรงเข้าอีเมลทุกสัปดาห์
+              </h4>
+
+              <p className="text-xs sm:text-sm text-white/80 leading-relaxed font-sans">
+                ฉบับย่อสำหรับสายสะสม คัดเฉพาะดรอปสำคัญ รุ่นลิมิเต็ด และราคาเหมาจ่ายจบหน้าบ้านจากทีมงาน US2TH
+              </p>
+
+              <ul className="space-y-2 pt-1 text-xs sm:text-sm text-white/90 font-sans">
+                {DIGEST_HIGHLIGHTS.map((point) => (
+                  <li key={point} className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded-full bg-white/12 text-[#C5D1AB] inline-flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3 stroke-[2.5]" />
+                    </span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Right: Crisp Form + PDPA + Quick Concierge Links */}
+            <div className="lg:col-span-5 bg-white/[0.07] border border-white/15 rounded-sm p-4 sm:p-5 space-y-3.5 min-w-0">
+              <form onSubmit={handleSubmit} noValidate className="space-y-2.5">
+                <label htmlFor={inputId} className="block text-xs font-semibold text-white/90 font-heading">
+                  สมัครรับข่าวฟรี (สัปดาห์ละ 1 ฉบับ)
+                </label>
+                <input
+                  id={inputId}
+                  type="email"
+                  name="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  required
+                  disabled={submitting}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (status.kind !== 'idle') setStatus({ kind: 'idle' });
+                  }}
+                  placeholder="กรอกอีเมล เช่น name@example.com"
+                  className="w-full min-h-[44px] bg-[#FFFFFF] border border-white/20 focus:border-[#C5D1AB] rounded-md px-3.5 text-sm text-[#111111] placeholder-[#8A877E] outline-none transition-colors font-sans disabled:opacity-60"
+                />
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full min-h-[44px] px-5 bg-[#111111] hover:bg-black disabled:opacity-60 text-white text-sm font-semibold rounded-md inline-flex items-center justify-center gap-2 transition-all font-heading tracking-wide cursor-pointer tactile-btn"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                      <span>กำลังสมัคร...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>ติดตามข่าว</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </>
+                  )}
+                </button>
+                <p className="text-[11px] text-white/70 font-sans leading-relaxed">
+                  {PDPA_NOTICE}
+                </p>
+              </form>
+
+              {renderFeedback(true)}
+
+              <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs font-heading">
+                <Link
+                  href="/#inquiry"
+                  className="inline-flex items-center gap-1 text-[#C5D1AB] hover:text-white font-semibold transition-colors"
+                >
+                  <span>ฝากหาของ / เช็คราคา</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                </Link>
+                <a
+                  href="https://bit.ly/3FFICJz"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    trackEvent('click_social_contact', {
+                      channel: 'line_openchat',
+                      location: 'newsletter_card_wide',
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-white/85 hover:text-white font-medium transition-colors"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-[#C5D1AB] shrink-0" />
+                  <span>LINE OpenChat</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     return (
       <section
         aria-label="สมัครรับข่าวสาร US2TH Weekly Digest"
-        className={`h-full flex flex-col justify-between gap-5 rounded-sm bg-[#F5F4EF] border border-[#E5E2DA] p-5 sm:p-6 text-left ${className}`}
+        className={`h-auto sm:h-full flex flex-col justify-center gap-4 rounded-sm bg-[#F5F4EF] border border-[#E5E2DA] p-5 sm:p-6 text-left ${className}`}
       >
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2 border-b border-[#E5E2DA] pb-3">
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-[#E5E2DA] pb-2.5">
             <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#1A3A2B]">
               <Mail className="w-3.5 h-3.5 shrink-0" />
               <span>US2TH WEEKLY DIGEST</span>
             </span>
             <span className="text-[10px] font-mono uppercase tracking-wider text-[#666666]">
-              EDITORIAL PICK
+              FREE
             </span>
           </div>
 
-          <h4 className="text-lg sm:text-xl font-bold text-[#111111] font-heading leading-[1.35]">
-            ไม่พลาดทุกดรอปสำคัญ — รับสรุปข่าวสนีกเกอร์และดีลของแรร์ทางอีเมล
+          <h4 className="text-base sm:text-lg font-bold text-[#111111] font-heading leading-[1.35]">
+            ไม่พลาดทุกดรอปสำคัญ — รับสรุปข่าวสนีกเกอร์และดีลของแรร์
           </h4>
 
-          <p className="text-xs sm:text-sm text-[#666666] leading-relaxed font-sans">
-            อัปเดตรุ่นลิมิเต็ดเปิดตัวใหม่และดีลนำเข้าของแท้ 100% คัดสรรโดยทีมงาน US2TH ส่งตรงทุกสัปดาห์
-          </p>
+          <ul className="space-y-1.5 text-xs text-[#555555] font-sans">
+            {DIGEST_HIGHLIGHTS.map((point) => (
+              <li key={point} className="flex items-center gap-2">
+                <Check className="w-3.5 h-3.5 text-[#1A3A2B] shrink-0 stroke-[2.5]" />
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="space-y-2.5">
-          <form onSubmit={handleSubmit} noValidate className="space-y-2.5">
-            <div className="flex flex-col sm:flex-row gap-2">
-              <label htmlFor={inputId} className="sr-only">
-                อีเมลของคุณ
-              </label>
-              <input
-                id={inputId}
-                type="email"
-                name="email"
-                inputMode="email"
-                autoComplete="email"
-                required
-                disabled={submitting}
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (status.kind !== 'idle') setStatus({ kind: 'idle' });
-                }}
-                placeholder="name@example.com"
-                className="flex-1 min-w-0 min-h-[44px] bg-[#FFFFFF] border border-[#E5E2DA] focus:border-[#1A3A2B] rounded-md px-3.5 text-sm text-[#111111] placeholder-[#8A877E] outline-none transition-colors font-sans disabled:opacity-60"
-              />
-              <button
-                type="submit"
-                disabled={submitting}
-                className="min-h-[44px] px-5 bg-[#1A3A2B] hover:bg-[#132B20] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold rounded-md inline-flex items-center justify-center gap-1.5 transition-all font-heading tracking-wide shrink-0 cursor-pointer tactile-btn"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                    <span>กำลังสมัคร...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>ติดตามข่าว</span>
-                    <ArrowRight className="w-4 h-4 shrink-0" />
-                  </>
-                )}
-              </button>
-            </div>
-
+          <form onSubmit={handleSubmit} noValidate className="space-y-2">
+            <label htmlFor={inputId} className="sr-only">
+              อีเมลของคุณ
+            </label>
+            <input
+              id={inputId}
+              type="email"
+              name="email"
+              inputMode="email"
+              autoComplete="email"
+              required
+              disabled={submitting}
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (status.kind !== 'idle') setStatus({ kind: 'idle' });
+              }}
+              placeholder="name@example.com"
+              className="w-full min-h-[44px] bg-[#FFFFFF] border border-[#E5E2DA] focus:border-[#1A3A2B] rounded-md px-3.5 text-sm text-[#111111] placeholder-[#8A877E] outline-none transition-colors font-sans disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full min-h-[44px] px-5 bg-[#1A3A2B] hover:bg-[#132B20] disabled:opacity-60 text-white text-xs sm:text-sm font-semibold rounded-md inline-flex items-center justify-center gap-1.5 transition-all font-heading tracking-wide cursor-pointer tactile-btn"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  <span>กำลังสมัคร...</span>
+                </>
+              ) : (
+                <>
+                  <span>ติดตามข่าว</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </>
+              )}
+            </button>
             <p className="text-[11px] text-[#666666] font-sans leading-relaxed">
               {PDPA_NOTICE}
             </p>
           </form>
 
           {renderFeedback(true)}
+
+          <div className="pt-2.5 border-t border-[#E5E2DA] flex flex-wrap items-center justify-between gap-2 text-[11px] font-heading">
+            <Link
+              href="/#inquiry"
+              className="inline-flex items-center gap-1 text-[#111111] hover:text-[#1A3A2B] font-semibold transition-colors"
+            >
+              <span>ฝากหาของ</span>
+              <ArrowUpRight className="w-3 h-3 text-[#1A3A2B]" />
+            </Link>
+            <a
+              href="https://bit.ly/3FFICJz"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() =>
+                trackEvent('click_social_contact', {
+                  channel: 'line_openchat',
+                  location: 'newsletter_card_single',
+                })
+              }
+              className="inline-flex items-center gap-1 text-[#1A3A2B] hover:text-[#132B20] font-semibold transition-colors"
+            >
+              <MessageCircle className="w-3 h-3 shrink-0" />
+              <span>LINE OpenChat</span>
+            </a>
+          </div>
         </div>
       </section>
     );
