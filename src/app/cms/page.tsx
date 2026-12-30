@@ -34,6 +34,7 @@ import MarkdownArticleEditor, {
 } from '@/components/cms/MarkdownArticleEditor';
 import InquiriesTab from '@/components/cms/InquiriesTab';
 import ReviewsTab from '@/components/cms/ReviewsTab';
+import NewsletterTab, { type NewsletterTabSummary } from '@/components/cms/NewsletterTab';
 import R2StoragePanel, { type R2StorageSummary } from '@/components/cms/R2StoragePanel';
 import SafeImage from '@/components/SafeImage';
 import Link from 'next/link';
@@ -68,6 +69,7 @@ import {
   MessageCircle,
   Images,
   HardDrive,
+  Mail,
 } from 'lucide-react';
 
 interface Promotion {
@@ -197,9 +199,10 @@ export default function Us2thCmsPage() {
   const [authError, setAuthError] = useState('');
   const [checkingAuth, setCheckingAuth] = useState(true);
 
-  // Tabs: 'deals' | 'articles' | 'inquiries' | 'reviews' | 'media'
-  const [activeTab, setActiveTab] = useState<'deals' | 'articles' | 'inquiries' | 'reviews' | 'media'>('deals');
+  // Tabs: 'deals' | 'articles' | 'inquiries' | 'reviews' | 'newsletter' | 'media'
+  const [activeTab, setActiveTab] = useState<'deals' | 'articles' | 'inquiries' | 'reviews' | 'newsletter' | 'media'>('deals');
   const [r2Summary, setR2Summary] = useState<R2StorageSummary | null>(null);
+  const [newsletterSummary, setNewsletterSummary] = useState<NewsletterTabSummary | null>(null);
 
   // Toast feedback
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -1196,10 +1199,10 @@ export default function Us2thCmsPage() {
 
       {/* Main Content Container */}
       <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        {/* Mobile-First 5-Tab Navigation (1 col on mobile, 2 cols on sm, 5 cols on lg) */}
+        {/* Mobile-First 6-Tab Navigation (1 col on mobile, 2 cols on sm, 3 cols on lg, 6 cols on xl) */}
         <nav
           aria-label="เมนูจัดการคอนเทนต์"
-          className="bg-white border border-slate-200 rounded-2xl p-2 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"
+          className="bg-white border border-slate-200 rounded-2xl p-2 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2"
         >
           <button
             type="button"
@@ -1304,6 +1307,34 @@ export default function Us2thCmsPage() {
             >
               {visibleReviewsAndDeliveriesCount}/{reviews.length + deliveries.length}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('newsletter');
+              setDealSuccessMsg('');
+              setArtSuccessMsg('');
+            }}
+            className={`min-h-[48px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer font-heading ${
+              activeTab === 'newsletter'
+                ? 'bg-[#1A3A2B] text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 hover:text-slate-900'
+            }`}
+          >
+            <Mail className="w-4 h-4 shrink-0" />
+            <span>Newsletter</span>
+            {newsletterSummary && (
+              <span
+                className={`text-[11px] px-2 py-0.5 rounded-full font-mono ${
+                  activeTab === 'newsletter'
+                    ? 'bg-white/15 text-white'
+                    : 'bg-[#EEF2F0] text-[#1A3A2B] border border-[#1A3A2B]/20'
+                }`}
+              >
+                {newsletterSummary.active}
+              </span>
+            )}
           </button>
 
           <button
@@ -2790,7 +2821,18 @@ export default function Us2thCmsPage() {
         )}
 
         {/* ======================================================= */}
-        {/* TAB 5: CLOUDFLARE R2 STORAGE & MEDIA MANAGER            */}
+        {/* TAB 5: NEWSLETTER (US2TH WEEKLY DIGEST)                 */}
+        {/* ======================================================= */}
+        {activeTab === 'newsletter' && (
+          <NewsletterTab
+            adminPassword={activeAdminPassword}
+            onToast={showToast}
+            onSummaryChange={setNewsletterSummary}
+          />
+        )}
+
+        {/* ======================================================= */}
+        {/* TAB 6: CLOUDFLARE R2 STORAGE & MEDIA MANAGER            */}
         {/* ======================================================= */}
         {activeTab === 'media' && (
           <R2StoragePanel
