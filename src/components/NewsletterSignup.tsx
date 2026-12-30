@@ -119,7 +119,7 @@ export default function NewsletterSignup({
     if (status.kind === 'idle') return null;
 
     const sizeClass = compact
-      ? 'px-2.5 py-1.5 text-[11px] gap-1.5'
+      ? 'px-2.5 py-1.5 text-xs gap-1.5'
       : 'px-4 py-3 text-xs sm:text-sm gap-2.5';
     const iconSize = compact ? 'w-3.5 h-3.5' : 'w-4 h-4';
 
@@ -168,14 +168,14 @@ export default function NewsletterSignup({
         className={`rounded-sm bg-[#F5F4EF] border border-[#E5E2DA] p-3 text-left space-y-2 ${className}`}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-[#1A3A2B]">
-            <Mail className="w-3 h-3 shrink-0" />
+          <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#1A3A2B]">
+            <Mail className="w-3.5 h-3.5 shrink-0" />
             <span>WEEKLY DIGEST</span>
           </span>
-          <span className="text-[10px] font-mono text-[#666666]">FREE</span>
+          <span className="text-xs font-mono text-[#666666]">FREE</span>
         </div>
 
-        <p className="text-xs font-bold text-[#111111] leading-snug font-heading">
+        <p className="text-[13px] font-bold text-[#111111] leading-snug font-heading">
           สรุปข่าวสนีกเกอร์และดีลของแรร์ส่งเข้าอีเมลทุกสัปดาห์
         </p>
 
@@ -203,20 +203,20 @@ export default function NewsletterSignup({
             <button
               type="submit"
               disabled={submitting}
-              className="h-9 px-3 bg-[#1A3A2B] hover:bg-[#132B20] disabled:opacity-60 text-white text-[11px] font-semibold rounded-md inline-flex items-center justify-center gap-1 transition-colors font-heading shrink-0 cursor-pointer tactile-btn"
+              className="h-9 px-3 bg-[#1A3A2B] hover:bg-[#132B20] disabled:opacity-60 text-white text-xs font-semibold rounded-md inline-flex items-center justify-center gap-1 transition-colors font-heading shrink-0 cursor-pointer tactile-btn"
             >
               {submitting ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <>
                   <span>ติดตาม</span>
-                  <ArrowRight className="w-3 h-3 shrink-0" />
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </>
               )}
             </button>
           </div>
 
-          <p className="text-[10px] text-[#666666] leading-tight font-sans">
+          <p className="text-xs text-[#666666] leading-snug font-sans">
             {PDPA_NOTICE}
           </p>
         </form>
@@ -237,14 +237,14 @@ export default function NewsletterSignup({
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-8">
           <div className="space-y-1.5 max-w-xl min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-[0.2em] text-[#1A3A2B]">
+            <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-[0.18em] text-[#1A3A2B]">
               <Mail className="w-3.5 h-3.5 shrink-0" />
               <span>US2TH WEEKLY DIGEST</span>
             </span>
             <h3 className="text-lg sm:text-xl font-bold text-[#111111] font-heading leading-snug">
               รับสรุปข่าวสนีกเกอร์และดีลของแรร์ส่งตรงเข้าอีเมลทุกสัปดาห์
             </h3>
-            <p className="text-xs sm:text-sm text-[#666666] font-sans leading-relaxed">
+            <p className="text-[13px] sm:text-sm text-[#666666] font-sans leading-relaxed">
               คัดเฉพาะรุ่นน่าสะสม ดรอปสำคัญ และโปรโมชั่นราคาเหมาจ่ายจบหน้าบ้าน ไม่มีสแปม
             </p>
           </div>
@@ -289,7 +289,7 @@ export default function NewsletterSignup({
                   )}
                 </button>
               </div>
-              <p className="text-[11px] text-[#666666] font-sans">
+              <p className="text-xs text-[#666666] font-sans">
                 {PDPA_NOTICE}
               </p>
             </form>
@@ -533,7 +533,7 @@ export default function NewsletterSignup({
     >
       <div className="space-y-5">
         <div className="space-y-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-[0.2em] text-[#1A3A2B]">
+          <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold uppercase tracking-[0.18em] text-[#1A3A2B]">
             <Mail className="w-3.5 h-3.5 shrink-0" />
             <span>US2TH WEEKLY DIGEST</span>
           </span>

@@ -115,16 +115,16 @@ export default function SidebarTieIn({
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-[#C5D1AB]">
+        <span className="text-xs font-mono font-bold uppercase tracking-[0.14em] text-[#C5D1AB]">
           US2TH CONCIERGE
         </span>
-        <span className="text-[10px] text-[#A4A89B] font-sans">
+        <span className="text-xs text-[#A4A89B] font-sans">
           ราคาเหมาจ่ายจบหน้าบ้าน
         </span>
       </div>
 
       {!compact && (
-        <p className="text-xs font-bold text-[#F5F3EE] leading-snug font-heading">
+        <p className="text-[13px] font-bold text-[#F5F3EE] leading-snug font-heading">
           เจอคู่ที่ใช่หรือหาไซส์ใหญ่ไม่เจอ? ส่งลิงก์เช็คราคาฟรี
         </p>
       )}
@@ -132,7 +132,7 @@ export default function SidebarTieIn({
       <div className="flex items-center gap-1.5">
         <Link
           href="/#inquiry"
-          className="flex-1 min-h-[34px] px-2.5 rounded-lg bg-[var(--brand-olive)] hover:bg-[var(--brand-olive-hover)] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors font-heading"
+          className="flex-1 min-h-[36px] px-2.5 rounded-lg bg-[var(--brand-olive)] hover:bg-[var(--brand-olive-hover)] text-white text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors font-heading"
         >
           <span>ฝากหาของ / เช็คราคา</span>
           <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -149,7 +149,7 @@ export default function SidebarTieIn({
             })
           }
           title="เข้ากลุ่ม LINE OpenChat"
-          className="min-h-[34px] px-2.5 rounded-lg bg-[var(--surface-dark-card)] hover:bg-[#252B20] border border-white/10 text-[#F5F3EE] text-[11px] font-bold inline-flex items-center gap-1 transition-colors font-heading shrink-0"
+          className="min-h-[36px] px-2.5 rounded-lg bg-[var(--surface-dark-card)] hover:bg-[#252B20] border border-white/10 text-[#F5F3EE] text-xs font-bold inline-flex items-center gap-1 transition-colors font-heading shrink-0"
         >
           <MessageCircle className="w-3.5 h-3.5 text-[#C5D1AB]" />
           <span>OpenChat</span>
@@ -166,10 +166,10 @@ export default function SidebarTieIn({
             })
           }
           title="เพจ Facebook US2TH"
-          className="min-h-[34px] px-2 rounded-lg bg-[var(--surface-dark-card)] hover:bg-[#252B20] border border-white/10 text-[#F5F3EE] text-[11px] font-bold inline-flex items-center gap-0.5 transition-colors font-heading shrink-0"
+          className="min-h-[36px] px-2 rounded-lg bg-[var(--surface-dark-card)] hover:bg-[#252B20] border border-white/10 text-[#F5F3EE] text-xs font-bold inline-flex items-center gap-0.5 transition-colors font-heading shrink-0"
         >
           <span>FB</span>
-          <ArrowUpRight className="w-3 h-3 text-[#A4A89B]" />
+          <ArrowUpRight className="w-3.5 h-3.5 text-[#A4A89B]" />
         </a>
       </div>
     </div>
@@ -196,13 +196,13 @@ export default function SidebarTieIn({
       />
 
       <div className="absolute top-2 left-2.5 z-10">
-        <span className="px-2 py-0.5 rounded bg-[var(--surface-dark-olive)]/75 backdrop-blur-xs border border-white/15 text-[9px] font-mono font-bold uppercase tracking-wider text-[#C5D1AB]">
+        <span className="px-2 py-0.5 rounded bg-[var(--surface-dark-olive)]/75 backdrop-blur-xs border border-white/15 text-xs font-mono font-bold uppercase tracking-wider text-[#C5D1AB]">
           DELIVERY GALLERY
         </span>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 p-2.5 z-10 flex items-end justify-between gap-2">
-        <p className="text-[11px] font-bold text-[#F5F3EE] leading-snug font-heading truncate">
+        <p className="text-xs font-bold text-[#F5F3EE] leading-snug font-heading truncate">
           ของถึงมือจริง · อัปเดตเรื่อยๆ
         </p>
 
@@ -226,7 +226,7 @@ export default function SidebarTieIn({
     <Link
       href="/#testimonials"
       className={`group relative block rounded-xl bg-[#FFFDF5] border border-[#EAE3C8] shadow-[0_2px_8px_rgba(17,17,17,0.05)] hover:shadow-[0_6px_16px_rgba(17,17,17,0.09)] rotate-[-0.8deg] hover:rotate-0 transition-all duration-300 text-left ${
-        compact ? 'px-3 pt-4 pb-2.5' : 'px-3.5 pt-4 pb-3'
+        compact ? 'px-3.5 pt-3.5 pb-2.5' : 'px-3.5 pt-4 pb-3'
       }`}
     >
       <span
@@ -239,26 +239,26 @@ export default function SidebarTieIn({
           {[...Array(5)].map((_, i) => (
             <Star
               key={i}
-              className="w-2.5 h-2.5 fill-[#F59E0B] text-[#F59E0B]"
+              className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]"
             />
           ))}
         </div>
-        <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-[#8C7B48]">
+        <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#8C7B48]">
           REVIEW
         </span>
       </div>
 
-      <p className="text-[11px] sm:text-xs text-[#262626] leading-[1.5] line-clamp-2 font-sans break-words">
+      <p className="text-[13px] sm:text-sm text-[#262626] leading-snug line-clamp-2 font-sans break-words">
         &ldquo;{review.quote?.trim()}&rdquo;
       </p>
 
-      <div className="mt-2 pt-1.5 border-t border-black/[0.06] flex items-center justify-between text-[10px]">
+      <div className="mt-2 pt-1.5 border-t border-black/[0.06] flex items-center justify-between text-xs">
         <span className="font-bold text-[var(--ink-muted)] font-heading truncate">
           — {review.customer_name.trim().replace(/^—\s*/, '')}
         </span>
         <span className="inline-flex items-center gap-0.5 font-bold text-[var(--brand-olive)] shrink-0 font-heading">
           <span>รีวิว</span>
-          <ArrowUpRight className="w-3 h-3" />
+          <ArrowUpRight className="w-3.5 h-3.5" />
         </span>
       </div>
     </Link>
@@ -300,14 +300,14 @@ export default function SidebarTieIn({
                     {[...Array(5)].map((_, i) => (
                       <Star
                         key={i}
-                        className="w-2.5 h-2.5 fill-[#F59E0B] text-[#F59E0B]"
+                        className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]"
                       />
                     ))}
                   </div>
-                  <p className="text-[11px] text-[#262626] leading-[1.45] line-clamp-2 font-sans break-words">
+                  <p className="text-[13px] text-[#262626] leading-snug line-clamp-2 font-sans break-words">
                     &ldquo;{rev.quote?.trim()}&rdquo;
                   </p>
-                  <span className="block mt-1.5 text-[10px] font-bold text-[#444444] font-heading truncate">
+                  <span className="block mt-1.5 text-xs font-bold text-[#444444] font-heading truncate">
                     — {rev.customer_name.trim().replace(/^—\s*/, '')}
                   </span>
                 </Link>

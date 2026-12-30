@@ -194,14 +194,14 @@ export default function HeroSection({
         {/* Airy Luxury Editorial Positioning Strip + Primary CTAs */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#E5E2DA] pb-7 sm:pb-8">
           <div className="min-w-0 text-left space-y-2.5">
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-[#1A3A2B] uppercase tracking-[0.2em]">
+            <div className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-[#1A3A2B] uppercase tracking-[0.18em]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#1A3A2B]" />
               <span>US2TH DAILY EDITION • GLOBAL SOURCING</span>
             </div>
             <h1 className="text-2xl sm:text-3xl lg:text-[40px] font-bold tracking-tight text-[#111111] leading-[1.22] font-heading break-words">
               ข่าวสนีกเกอร์อัปเดตทุกวัน &amp; ดีลนำเข้าของแท้ 100%
             </h1>
-            <p className="text-sm sm:text-[15px] text-[#666666] max-w-2xl leading-[1.75] font-sans">
+            <p className="text-sm sm:text-base text-[#555555] max-w-2xl leading-relaxed font-sans">
               ฝากสั่งซื้อสนีกเกอร์ไซส์ใหญ่ สตรีทแวร์ และของสะสมจาก USA / JP / EU / UK ราคาเหมาจ่ายเบ็ดเสร็จ จบที่หน้าบ้าน ไม่มีบวกเพิ่ม
             </p>
           </div>
@@ -234,13 +234,13 @@ export default function HeroSection({
 
         {/* Dynamic Asymmetric Magazine Hero Grid (Left: Hero 7 cols | Right: Deals or LATEST + Tie-in 5 cols) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
-          {/* LEFT (7 cols): Featured Story Today (Fixed 460px on Desktop for symmetry) */}
+          {/* LEFT (7 cols): Featured Story Today (Balanced 492px on Desktop for symmetry) */}
           {featuredStory && (
             <Link
               href={`/journal/${featuredStory.slug}`}
               className="lg:col-span-7 group relative block overflow-hidden rounded-sm bg-[var(--surface-dark-olive)] border border-[var(--border-warm)] hover:border-[var(--brand-olive)] transition-colors min-w-0 text-left"
             >
-              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[460px] overflow-hidden bg-[var(--surface-dark-card)]">
+              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[492px] overflow-hidden bg-[var(--surface-dark-card)]">
                 <SafeImage
                   src={featuredStory.img_url}
                   alt={featuredStory.title}
@@ -262,18 +262,18 @@ export default function HeroSection({
 
                 {/* Top Left Badges */}
                 <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-1.5 z-10">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[var(--brand-olive)] text-white text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider shadow-xs">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[var(--brand-olive)] text-white text-xs font-mono font-bold uppercase tracking-wider shadow-xs">
                     <Flame className="w-3 h-3" />
                     UPDATED TODAY
                   </span>
-                  <span className="px-2.5 py-1 rounded-none bg-[#141712]/80 backdrop-blur-xs border border-white/15 text-[#F5F3EE] text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider">
+                  <span className="px-2.5 py-1 rounded-none bg-[#141712]/80 backdrop-blur-xs border border-white/15 text-[#F5F3EE] text-xs font-mono font-semibold uppercase tracking-wider">
                     {normalizeCategoryTag(featuredStory.category)}
                   </span>
                 </div>
 
                 {/* Bottom Overlay Title + Meta + Read CTA */}
                 <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 lg:p-7 z-10 flex flex-col gap-2.5">
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-[#F5F3EE]/85 font-sans">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#F5F3EE]/85 font-sans">
                     <span>{formatThaiArticleDate(featuredStory.created_at, featuredStory.date)}</span>
                     <span className="text-white/40" aria-hidden="true">
                       •
@@ -294,7 +294,7 @@ export default function HeroSection({
                       <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                     </span>
 
-                    <span className="hidden sm:inline text-[11px] font-mono font-semibold text-[#F5F3EE]/75 uppercase tracking-wider">
+                    <span className="hidden sm:inline text-xs font-mono font-semibold text-[#F5F3EE]/75 uppercase tracking-wider">
                       FEATURED STORY
                     </span>
                   </div>
@@ -303,8 +303,8 @@ export default function HeroSection({
             </Link>
           )}
 
-          {/* RIGHT (5 cols): Live Deal Highlight (1–2 active deals) OR LATEST + Smart Tie-in (matched 460px height) */}
-          <div className="lg:col-span-5 lg:h-[460px] flex flex-col gap-3 min-w-0">
+          {/* RIGHT (5 cols): Live Deal Highlight (1–2 active deals) OR LATEST + Smart Tie-in (matched 492px height) */}
+          <div className="lg:col-span-5 lg:h-[492px] flex flex-col gap-3 min-w-0">
             {activeHighlightDeals.length > 0 ? (
               <>
                 <div className="flex items-center justify-between gap-2 px-1">
@@ -349,7 +349,7 @@ export default function HeroSection({
                               className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                             />
                             {countdown && isSingle && (
-                              <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[var(--surface-dark-olive)] text-[#F5F3EE] text-[11px] font-mono font-bold">
+                              <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[var(--surface-dark-olive)] text-[#F5F3EE] text-xs font-mono font-bold">
                                 <Timer className="w-3.5 h-3.5 text-[#C5D1AB]" />
                                 {countdown}
                               </span>
@@ -358,7 +358,7 @@ export default function HeroSection({
 
                           <div className="min-w-0 flex-1 space-y-1.5">
                             {countdown && !isSingle && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--surface-dark-olive)] text-[#F5F3EE] text-[10px] font-mono font-bold">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--surface-dark-olive)] text-[#F5F3EE] text-xs font-mono font-bold">
                                 <Timer className="w-3 h-3 text-[#C5D1AB]" />
                                 {countdown}
                               </span>
@@ -460,7 +460,7 @@ export default function HeroSection({
                           />
                         </div>
                         <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px]">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
                             <span className="font-mono font-bold uppercase tracking-wider text-[var(--brand-olive)]">
                               {normalizeCategoryTag(story.category)}
                             </span>
@@ -469,7 +469,7 @@ export default function HeroSection({
                               {formatThaiArticleDate(story.created_at, story.date)}
                             </span>
                           </div>
-                          <h3 className="text-[13px] font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-[1.35] line-clamp-2 font-heading break-words">
+                          <h3 className="text-sm font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-snug line-clamp-2 font-heading break-words">
                             {story.title}
                           </h3>
                         </div>
@@ -512,10 +512,10 @@ export default function HeroSection({
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-tight">
+              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-snug">
                 การันตีของแท้ 100%
               </h3>
-              <p className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
+              <p className="text-[13px] text-[var(--ink-muted)] mt-0.5 leading-relaxed truncate">
                 คัดกรองผู้ขายเข้มงวด พบปลอมคืนเงินเต็มจำนวน
               </p>
             </div>
@@ -526,10 +526,10 @@ export default function HeroSection({
               ฿
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-tight">
+              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-snug">
                 ราคาเหมาจ่ายเบ็ดเสร็จ
               </h3>
-              <p className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
+              <p className="text-[13px] text-[var(--ink-muted)] mt-0.5 leading-relaxed truncate">
                 จบที่หน้าบ้านยอดเดียว ไม่มีบวกเพิ่มภายหลัง
               </p>
             </div>
@@ -540,10 +540,10 @@ export default function HeroSection({
               ✈️
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-tight">
+              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-snug">
                 สั่งได้ทั่วโลก (USA / JP / EU / UK)
               </h3>
-              <p className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
+              <p className="text-[13px] text-[var(--ink-muted)] mt-0.5 leading-relaxed truncate">
                 รอบบินตรงถึงไทยสม่ำเสมอ พร้อมอัปเดตสถานะ
               </p>
             </div>

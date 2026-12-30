@@ -65,13 +65,13 @@ export default function MagazineSection({
         {/* Crisp Editorial Masthead */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b-2 border-[var(--ink-primary)] pb-4">
           <div className="min-w-0 text-left">
-            <span className="block text-[11px] font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.18em] mb-1">
+            <span className="block text-xs font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.18em] mb-1">
               US2TH EDITORIAL
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)] font-heading">
               US2TH Journal
             </h2>
-            <p className="text-xs sm:text-sm text-[var(--ink-muted)] mt-1 max-w-xl leading-relaxed font-sans">
+            <p className="text-[13px] sm:text-sm text-[var(--ink-muted)] mt-1 max-w-xl leading-relaxed font-sans">
               อัปเดตข่าวสนีกเกอร์ รุ่นเปิดตัวใหม่ เทรนด์สตรีทแวร์ และคู่มือเลือกไซส์สำหรับนักสะสม
             </p>
           </div>
