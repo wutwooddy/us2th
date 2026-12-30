@@ -196,7 +196,7 @@ export default function ArticleGalleryLightbox({
       type="button"
       onClick={() => openLightbox(index)}
       aria-label={`เปิดดูรูปที่ ${index + 1} จาก ${validImages.length} ของบทความ ${title}`}
-      className={`group relative overflow-hidden bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] cursor-pointer block w-full ${className}`}
+      className={`group relative overflow-hidden bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-olive)] cursor-pointer block w-full ${className}`}
     >
       <SafeImage
         src={src}
@@ -375,7 +375,7 @@ export default function ArticleGalleryLightbox({
                         aria-label={`ไปยังรูปที่ ${idx + 1}`}
                         className={`w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${
                           isCurrent
-                            ? 'border-emerald-400 scale-105 opacity-100'
+                            ? 'border-[#C5D1AB] scale-105 opacity-100'
                             : 'border-white/20 opacity-55 hover:opacity-90'
                         }`}
                       >

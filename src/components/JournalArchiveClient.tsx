@@ -39,7 +39,7 @@ export default function JournalArchiveClient({
   return (
     <div className="space-y-5 sm:space-y-6">
       {/* Crisp Editorial Category Filter Bar (wraps cleanly on mobile, 44px touch targets) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b-2 border-[#111111]">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b-2 border-[var(--ink-primary)]">
         <div
           role="tablist"
           aria-label="หมวดหมู่บทความ US2TH Journal"
@@ -56,8 +56,8 @@ export default function JournalArchiveClient({
                 onClick={() => setSelectedCategory(cat)}
                 className={`min-h-[42px] px-3.5 py-1.5 rounded-sm text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#111111] text-white border border-[#111111]'
-                    : 'bg-white text-[#555555] border border-neutral-300 hover:border-[#111111] hover:text-[#111111]'
+                    ? 'bg-[var(--brand-olive)] text-white border border-[var(--brand-olive)]'
+                    : 'bg-[#FDFCF9] text-[var(--ink-muted)] border border-[var(--border-warm)] hover:border-[var(--brand-olive)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 {cat === 'ALL' ? `ALL (${articles.length})` : cat}
@@ -66,13 +66,13 @@ export default function JournalArchiveClient({
           })}
         </div>
 
-        <span className="text-[11px] font-mono uppercase tracking-widest text-neutral-500">
+        <span className="text-[11px] font-mono uppercase tracking-widest text-[var(--ink-muted)]">
           {filteredArticles.length} STORIES
         </span>
       </div>
 
       {filteredArticles.length === 0 ? (
-        <div className="py-12 text-center text-sm text-[#666666] bg-white border border-neutral-200 rounded-sm">
+        <div className="py-12 text-center text-sm text-[var(--ink-muted)] bg-[#FDFCF9] border border-[var(--border-warm)] rounded-sm">
           ยังไม่มีบทความในหมวดหมู่นี้
         </div>
       ) : (

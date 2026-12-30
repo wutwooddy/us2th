@@ -59,29 +59,29 @@ export default function MagazineSection({
   return (
     <section
       id="magazine"
-      className="w-full bg-[#FBFBFA] py-10 sm:py-14 lg:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#E5E5E0] text-[#111111] overflow-x-hidden"
+      className="w-full bg-[var(--surface-cream)] py-10 sm:py-14 lg:py-16 px-4 sm:px-6 lg:px-8 border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden"
     >
       <div className="max-w-[1400px] mx-auto space-y-6 sm:space-y-8">
         {/* Crisp Editorial Masthead */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b-2 border-[#111111] pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b-2 border-[var(--ink-primary)] pb-4">
           <div className="min-w-0 text-left">
-            <span className="block text-[11px] font-mono font-bold text-[#059669] uppercase tracking-[0.18em] mb-1">
+            <span className="block text-[11px] font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.18em] mb-1">
               US2TH EDITORIAL
             </span>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111111] font-heading">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)] font-heading">
               US2TH Journal
             </h2>
-            <p className="text-xs sm:text-sm text-[#555555] mt-1 max-w-xl leading-relaxed font-sans">
+            <p className="text-xs sm:text-sm text-[var(--ink-muted)] mt-1 max-w-xl leading-relaxed font-sans">
               อัปเดตข่าวสนีกเกอร์ รุ่นเปิดตัวใหม่ เทรนด์สตรีทแวร์ และคู่มือเลือกไซส์สำหรับนักสะสม
             </p>
           </div>
 
           <Link
             href="/journal"
-            className="min-h-[44px] px-4 py-2 inline-flex items-center justify-center sm:justify-start gap-1.5 text-xs sm:text-sm font-bold text-[#111111] bg-white hover:bg-[#111111] hover:text-white border border-neutral-300 hover:border-[#111111] rounded-sm transition-colors font-heading shrink-0 self-start sm:self-auto group"
+            className="min-h-[44px] px-4 py-2 inline-flex items-center justify-center sm:justify-start gap-1.5 text-xs sm:text-sm font-bold text-[var(--ink-primary)] bg-[#FDFCF9] hover:bg-[var(--brand-olive)] hover:text-white border border-[var(--border-warm)] hover:border-[var(--brand-olive)] rounded-sm transition-colors font-heading shrink-0 self-start sm:self-auto group"
           >
             <span>ดูบทความทั้งหมด</span>
-            <ArrowRight className="w-4 h-4 text-[#059669] group-hover:text-emerald-400 transition-colors" />
+            <ArrowRight className="w-4 h-4 text-[var(--brand-olive)] group-hover:text-white transition-colors" />
           </Link>
         </div>
 
@@ -96,10 +96,10 @@ export default function MagazineSection({
         />
 
         {/* Compact Footer Action Bar */}
-        <div className="pt-4 border-t border-neutral-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="pt-4 border-t border-[var(--border-warm)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <Link
             href="/journal"
-            className="min-h-[46px] px-5 bg-[#111111] hover:bg-[#222222] text-white text-xs sm:text-sm font-bold rounded-sm inline-flex items-center justify-center gap-2 transition-colors font-heading tactile-btn"
+            className="min-h-[46px] px-5 bg-[var(--brand-olive)] hover:bg-[var(--brand-olive-hover)] text-white text-xs sm:text-sm font-bold rounded-sm inline-flex items-center justify-center gap-2 transition-colors font-heading tactile-btn"
           >
             <span>อ่านบทความทั้งหมดใน US2TH Journal</span>
             <ArrowRight className="w-4 h-4" />
@@ -107,10 +107,10 @@ export default function MagazineSection({
 
           <Link
             href="/#inquiry"
-            className="min-h-[46px] px-4 bg-white hover:bg-[#ECFDF5] border border-neutral-300 hover:border-[#059669] text-[#111111] text-xs sm:text-sm font-semibold rounded-sm inline-flex items-center justify-center gap-2 transition-colors font-sans"
+            className="min-h-[46px] px-4 bg-[#FDFCF9] hover:bg-[var(--brand-olive-soft)] border border-[var(--border-warm)] hover:border-[var(--brand-olive)] text-[var(--ink-primary)] text-xs sm:text-sm font-semibold rounded-sm inline-flex items-center justify-center gap-2 transition-colors font-sans"
           >
             <span>เจอคู่ที่ใช่ในข่าว? ส่งลิงก์ฝากหาของ / เช็คราคาฟรี</span>
-            <ArrowRight className="w-4 h-4 text-[#059669] shrink-0" />
+            <ArrowRight className="w-4 h-4 text-[var(--brand-olive)] shrink-0" />
           </Link>
         </div>
       </div>

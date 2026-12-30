@@ -122,20 +122,20 @@ export default function TestimonialsSection({
   return (
     <section
       id="testimonials"
-      className="w-full bg-[#FBFBFA] py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#E5E5E0] text-[#111111] relative overflow-x-hidden"
+      className="w-full bg-[var(--surface-cream)] py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[var(--border-warm)] text-[var(--ink-primary)] relative overflow-x-hidden"
     >
       <div className="max-w-[1400px] mx-auto">
         {/* Casual, Minimal Header */}
-        <div className="flex items-baseline justify-between border-b border-[#E5E5E0] pb-3.5 mb-7 sm:mb-8 gap-3 text-left">
+        <div className="flex items-baseline justify-between border-b border-[var(--border-warm)] pb-3.5 mb-7 sm:mb-8 gap-3 text-left">
           <div className="flex items-baseline gap-2.5">
-            <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-[#111111] font-heading">
+            <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-[var(--ink-primary)] font-heading">
               REVIEWS
             </h2>
-            <span className="text-xs sm:text-sm font-medium text-[#666666] font-sans">
+            <span className="text-xs sm:text-sm font-medium text-[var(--ink-muted)] font-sans">
               รีวิวจากลูกค้า
             </span>
           </div>
-          <span className="text-[11px] font-mono font-semibold text-[#777777] uppercase tracking-wider">
+          <span className="text-[11px] font-mono font-semibold text-[var(--ink-muted)] uppercase tracking-wider">
             {listToRender.length} NOTES
           </span>
         </div>

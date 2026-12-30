@@ -109,21 +109,21 @@ export default function SidebarTieIn({
 
   const renderQuickActionBar = (compact = false) => (
     <div
-      className={`rounded-xl bg-zinc-950 text-white border border-zinc-800 text-left ${
+      className={`rounded-xl bg-[var(--surface-dark-olive)] text-[#F5F3EE] border border-[#2C3226] text-left ${
         compact ? 'p-3 space-y-2' : 'p-3.5 space-y-2.5'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-emerald-400">
+        <span className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-[#C5D1AB]">
           US2TH CONCIERGE
         </span>
-        <span className="text-[10px] text-zinc-400 font-sans">
+        <span className="text-[10px] text-[#A4A89B] font-sans">
           ราคาเหมาจ่ายจบหน้าบ้าน
         </span>
       </div>
 
       {!compact && (
-        <p className="text-xs font-bold text-white leading-snug font-heading">
+        <p className="text-xs font-bold text-[#F5F3EE] leading-snug font-heading">
           เจอคู่ที่ใช่หรือหาไซส์ใหญ่ไม่เจอ? ส่งลิงก์เช็คราคาฟรี
         </p>
       )}
@@ -131,7 +131,7 @@ export default function SidebarTieIn({
       <div className="flex items-center gap-1.5">
         <Link
           href="/#inquiry"
-          className="flex-1 min-h-[34px] px-2.5 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors font-heading"
+          className="flex-1 min-h-[34px] px-2.5 rounded-lg bg-[var(--brand-olive)] hover:bg-[var(--brand-olive-hover)] text-white text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors font-heading"
         >
           <span>ฝากหาของ / เช็คราคา</span>
           <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -148,9 +148,9 @@ export default function SidebarTieIn({
             })
           }
           title="เข้ากลุ่ม LINE OpenChat"
-          className="min-h-[34px] px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold inline-flex items-center gap-1 transition-colors font-heading shrink-0"
+          className="min-h-[34px] px-2.5 rounded-lg bg-[var(--surface-dark-card)] hover:bg-[#252B20] border border-white/10 text-[#F5F3EE] text-[11px] font-bold inline-flex items-center gap-1 transition-colors font-heading shrink-0"
         >
-          <MessageCircle className="w-3.5 h-3.5 text-[#06C755]" />
+          <MessageCircle className="w-3.5 h-3.5 text-[#C5D1AB]" />
           <span>OpenChat</span>
         </a>
 
@@ -165,10 +165,10 @@ export default function SidebarTieIn({
             })
           }
           title="เพจ Facebook US2TH"
-          className="min-h-[34px] px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-[11px] font-bold inline-flex items-center gap-0.5 transition-colors font-heading shrink-0"
+          className="min-h-[34px] px-2 rounded-lg bg-[var(--surface-dark-card)] hover:bg-[#252B20] border border-white/10 text-[#F5F3EE] text-[11px] font-bold inline-flex items-center gap-0.5 transition-colors font-heading shrink-0"
         >
           <span>FB</span>
-          <ArrowUpRight className="w-3 h-3 text-zinc-400" />
+          <ArrowUpRight className="w-3 h-3 text-[#A4A89B]" />
         </a>
       </div>
     </div>
@@ -177,7 +177,7 @@ export default function SidebarTieIn({
   const renderDeliverySlide = (tall = false) => (
     <Link
       href="/#showcase"
-      className={`group relative block rounded-xl overflow-hidden border border-[#E5E5E0] hover:border-[#111111]/40 bg-[#111111] w-full transition-colors text-left ${
+      className={`group relative block rounded-xl overflow-hidden border border-[var(--border-warm)] hover:border-[var(--brand-olive)] bg-[var(--surface-dark-olive)] w-full transition-colors text-left ${
         tall ? 'flex-1 min-h-[126px]' : 'h-[118px]'
       }`}
     >
@@ -191,17 +191,17 @@ export default function SidebarTieIn({
 
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"
+        className="absolute inset-0 bg-gradient-to-t from-[#141712]/80 via-[#141712]/20 to-transparent"
       />
 
       <div className="absolute top-2 left-2.5 z-10">
-        <span className="px-2 py-0.5 rounded bg-black/60 backdrop-blur-xs border border-white/15 text-[9px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+        <span className="px-2 py-0.5 rounded bg-[var(--surface-dark-olive)]/75 backdrop-blur-xs border border-white/15 text-[9px] font-mono font-bold uppercase tracking-wider text-[#C5D1AB]">
           DELIVERY GALLERY
         </span>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 p-2.5 z-10 flex items-end justify-between gap-2">
-        <p className="text-[11px] font-bold text-white leading-snug font-heading truncate">
+        <p className="text-[11px] font-bold text-[#F5F3EE] leading-snug font-heading truncate">
           ของถึงมือจริง · อัปเดตเรื่อยๆ
         </p>
 
@@ -211,7 +211,7 @@ export default function SidebarTieIn({
               key={slide.id}
               className={`h-1.5 rounded-full transition-all ${
                 idx === deliverySlideIdx % deliverySlides.length
-                  ? 'w-3.5 bg-emerald-400'
+                  ? 'w-3.5 bg-[#C5D1AB]'
                   : 'w-1.5 bg-white/45'
               }`}
             />
@@ -252,10 +252,10 @@ export default function SidebarTieIn({
       </p>
 
       <div className="mt-2 pt-1.5 border-t border-black/[0.06] flex items-center justify-between text-[10px]">
-        <span className="font-bold text-[#444444] font-heading truncate">
+        <span className="font-bold text-[var(--ink-muted)] font-heading truncate">
           — {review.customer_name.trim().replace(/^—\s*/, '')}
         </span>
-        <span className="inline-flex items-center gap-0.5 font-bold text-[#059669] shrink-0 font-heading">
+        <span className="inline-flex items-center gap-0.5 font-bold text-[var(--brand-olive)] shrink-0 font-heading">
           <span>รีวิว</span>
           <ArrowUpRight className="w-3 h-3" />
         </span>
@@ -268,8 +268,8 @@ export default function SidebarTieIn({
     <div
       className={`hidden lg:flex flex-col min-w-0 ${
         isExpandedDualMode
-          ? 'flex-1 justify-end gap-2.5 pt-2.5 border-t border-[#EDEDE8]'
-          : 'mt-auto pt-2.5 border-t border-[#EDEDE8]'
+          ? 'flex-1 justify-end gap-2.5 pt-2.5 border-t border-[var(--border-warm)]/75'
+          : 'mt-auto pt-2.5 border-t border-[var(--border-warm)]/75'
       }`}
     >
       {isExpandedDualMode ? (

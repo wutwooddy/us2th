@@ -81,7 +81,7 @@ export default async function JournalArchivePage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#FBFBFA] text-[#111111] font-sans antialiased overflow-x-hidden selection:bg-[#111111] selection:text-white">
+    <div className="flex flex-col min-h-screen bg-[var(--surface-cream)] text-[var(--ink-primary)] font-sans antialiased overflow-x-hidden selection:bg-[var(--brand-olive)] selection:text-[var(--surface-cream)]">
       <SafetyBanner />
       <Header />
 
@@ -89,28 +89,28 @@ export default async function JournalArchivePage() {
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <Link
             href="/"
-            className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-[#555555] hover:text-[#111111] transition-colors font-heading"
+            className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors font-heading"
           >
-            <ArrowLeft className="w-4 h-4 text-[#059669]" />
+            <ArrowLeft className="w-4 h-4 text-[var(--brand-olive)]" />
             <span>กลับหน้าหลักร้านค้า</span>
           </Link>
 
           <Link
             href="/#inquiry"
-            className="min-h-[44px] inline-flex items-center text-xs sm:text-sm font-bold text-[#059669] hover:text-[#047857] transition-colors font-heading"
+            className="min-h-[44px] inline-flex items-center text-xs sm:text-sm font-bold text-[var(--brand-olive)] hover:text-[var(--brand-olive-hover)] transition-colors font-heading"
           >
             ฝากหาของ / เช็คราคาฟรี →
           </Link>
         </div>
 
         <header className="mb-5 sm:mb-7">
-          <span className="block text-[11px] font-mono font-bold text-[#059669] uppercase tracking-[0.18em] mb-1">
+          <span className="block text-[11px] font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.18em] mb-1">
             US2TH EDITORIAL ARCHIVE
           </span>
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#111111] font-heading leading-[1.2] break-words">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[var(--ink-primary)] font-heading leading-[1.2] break-words">
             US2TH Journal
           </h1>
-          <p className="text-xs sm:text-sm text-[#555555] mt-1.5 max-w-2xl leading-relaxed font-sans">
+          <p className="text-xs sm:text-sm text-[var(--ink-muted)] mt-1.5 max-w-2xl leading-relaxed font-sans">
             คลังข่าวสนีกเกอร์ รุ่นลิมิเต็ดเปิดตัวใหม่ เทรนด์สตรีทแวร์ และคู่มือการฝากสั่งซื้อของแท้จากทั่วโลก
           </p>
         </header>

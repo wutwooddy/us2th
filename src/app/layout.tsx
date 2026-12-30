@@ -33,7 +33,7 @@ export default function RootLayout({
       lang="th"
       className={`${kanit.variable} ${sarabun.variable} scroll-smooth`}
     >
-      <body className="bg-[#FBFBFA] text-[#111111] antialiased selection:bg-[#111111] selection:text-white">
+      <body className="bg-[var(--surface-cream)] text-[var(--ink-primary)] antialiased selection:bg-[var(--brand-olive)] selection:text-[var(--surface-cream)]">
         {children}
         <AnalyticsProvider gaId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID} />
       </body>

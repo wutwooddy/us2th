@@ -19,8 +19,9 @@ import Footer from '@/components/Footer';
 export const revalidate = 60;
 
 export default async function Home() {
-  const nowMs = Date.now();
-  let initialPromotions: any[] = [];
+  let initialPromotions: NonNullable<
+    React.ComponentProps<typeof HeroSection>['initialPromotions']
+  > = [];
   let initialArticles: Article[] = [];
   let initialReviews: ReviewItem[] = [];
   let initialDeliveries: DeliveryItem[] = [];
@@ -56,7 +57,7 @@ export default async function Home() {
 
     if (!promosRes.error && promosRes.data) {
       initialPromotions = promosRes.data.filter(
-        (deal) => !isPromotionExpired(deal.end_time, nowMs)
+        (deal) => !isPromotionExpired(deal.end_time)
       );
     }
 
@@ -83,7 +84,7 @@ export default async function Home() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#FBFBFA] text-[#111111] font-sans overflow-x-hidden selection:bg-[#111111] selection:text-white antialiased">
+    <div className="flex flex-col min-h-screen bg-[var(--surface-cream)] text-[var(--ink-primary)] font-sans overflow-x-hidden selection:bg-[var(--brand-olive)] selection:text-[var(--surface-cream)] antialiased">
       {/* Official verification warning banner */}
       <SafetyBanner />
 

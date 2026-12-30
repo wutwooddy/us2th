@@ -218,20 +218,20 @@ export default function DeliveredGallery({
   return (
     <section
       id="showcase"
-      className="w-full bg-[#FBFBFA] py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[#E5E5E0] text-[#111111] relative overflow-x-hidden"
+      className="w-full bg-[var(--surface-cream)] py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-[var(--border-warm)] text-[var(--ink-primary)] relative overflow-x-hidden"
     >
       <div className="max-w-[1400px] mx-auto">
         {/* Casual, Modern Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-[#E5E5E0] pb-4 mb-5 sm:mb-6 gap-2 text-left">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-[var(--border-warm)] pb-4 mb-5 sm:mb-6 gap-2 text-left">
           <div>
-            <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-[#111111] font-heading">
+            <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-[var(--ink-primary)] font-heading">
               DELIVERY GALLERY
             </h2>
-            <p className="text-xs sm:text-sm text-[#666666] mt-1 font-sans">
+            <p className="text-xs sm:text-sm text-[var(--ink-muted)] mt-1 font-sans">
               รูปแพ็กจริง ส่งจริง อัปเดตเรื่อยๆ
             </p>
           </div>
-          <span className="text-[11px] font-mono font-semibold text-[#777777] uppercase tracking-wider">
+          <span className="text-[11px] font-mono font-semibold text-[var(--ink-muted)] uppercase tracking-wider">
             {photos.length} PHOTOS
           </span>
         </div>
@@ -244,7 +244,7 @@ export default function DeliveredGallery({
               type="button"
               onClick={() => openLightbox(idx)}
               aria-label={`เปิดดูรูปส่งมอบที่ ${idx + 1} จาก ${photos.length}`}
-              className="group relative aspect-square w-full overflow-hidden rounded-md sm:rounded-lg bg-[#F0F0EB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] cursor-pointer block"
+              className="group relative aspect-square w-full overflow-hidden rounded-md sm:rounded-lg bg-[#EAE7DF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-olive)] cursor-pointer block"
             >
               <SafeImage
                 src={item.image_url}
@@ -262,7 +262,7 @@ export default function DeliveredGallery({
             <button
               type="button"
               onClick={() => setVisibleCount((prev) => prev + LOAD_MORE_STEP)}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white hover:bg-[#111111] text-[#111111] hover:text-white border border-[#D4D4CE] hover:border-[#111111] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#FDFCF9] hover:bg-[var(--brand-olive)] text-[var(--ink-primary)] hover:text-white border border-[var(--border-warm)] hover:border-[var(--brand-olive)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading"
             >
               <Plus className="w-4 h-4" />
               <span>ดูเพิ่มเติม (+{remainingCount})</span>
@@ -349,7 +349,7 @@ export default function DeliveredGallery({
                         aria-label={`ไปยังรูปที่ ${idx + 1}`}
                         className={`w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${
                           isCurrent
-                            ? 'border-emerald-400 scale-105 opacity-100'
+                            ? 'border-[#C5D1AB] scale-105 opacity-100'
                             : 'border-white/20 opacity-55 hover:opacity-90'
                         }`}
                       >

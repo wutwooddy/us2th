@@ -189,19 +189,19 @@ export default function HeroSection({
   };
 
   return (
-    <section className="relative w-full bg-[#FBFBFA] border-b border-[#E5E5E0] text-[#111111] overflow-x-hidden pt-6 sm:pt-8 pb-12 sm:pb-16">
+    <section className="relative w-full bg-[var(--surface-cream)] border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden pt-6 sm:pt-8 pb-12 sm:pb-16">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
         {/* Compact Editorial Positioning Strip + Primary CTAs */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#E5E5E0] pb-5">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[var(--border-warm)] pb-5">
           <div className="min-w-0 text-left">
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono font-bold text-[#059669] uppercase tracking-[0.16em] mb-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#059669]" />
+            <div className="inline-flex items-center gap-2 text-[11px] font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.16em] mb-1.5">
+              <span className="w-2 h-2 rounded-full bg-[var(--brand-olive)]" />
               <span>US2TH DAILY EDITION • GLOBAL SOURCING</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#111111] leading-[1.25] font-heading break-words">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[var(--ink-primary)] leading-[1.25] font-heading break-words">
               ข่าวสนีกเกอร์อัปเดตทุกวัน &amp; ดีลนำเข้าของแท้ 100%
             </h1>
-            <p className="text-sm sm:text-base text-[#555555] mt-1.5 max-w-2xl leading-relaxed font-sans">
+            <p className="text-sm sm:text-base text-[var(--ink-muted)] mt-1.5 max-w-2xl leading-relaxed font-sans">
               ฝากสั่งซื้อสนีกเกอร์ไซส์ใหญ่ สตรีทแวร์ และของสะสมจาก USA / JP / EU / UK ราคาเหมาจ่ายเบ็ดเสร็จ จบที่หน้าบ้าน ไม่มีบวกเพิ่ม
             </p>
           </div>
@@ -209,7 +209,7 @@ export default function HeroSection({
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
             <a
               href="#inquiry"
-              className="min-h-[48px] px-5 bg-[#111111] hover:bg-[#222222] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading shadow-2xs tactile-btn"
+              className="min-h-[48px] px-5 bg-[var(--surface-dark-olive)] hover:bg-[#23281F] text-[#F5F3EE] text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading shadow-2xs tactile-btn"
             >
               <span>ฝากหาของ / เช็คราคาฟรี</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
@@ -224,7 +224,7 @@ export default function HeroSection({
                   location: 'hero_top',
                 })
               }
-              className="min-h-[48px] px-5 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading shadow-2xs tactile-btn"
+              className="min-h-[48px] px-5 bg-[var(--brand-olive)] hover:bg-[var(--brand-olive-hover)] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading shadow-2xs tactile-btn"
             >
               <MessageCircle className="w-4 h-4 shrink-0" />
               <span>ทักแชท LINE OA</span>
@@ -238,9 +238,9 @@ export default function HeroSection({
           {featuredStory && (
             <Link
               href={`/journal/${featuredStory.slug}`}
-              className="lg:col-span-7 group relative block overflow-hidden rounded-sm bg-[#111111] border border-neutral-200/90 hover:border-neutral-900/50 transition-colors min-w-0 text-left"
+              className="lg:col-span-7 group relative block overflow-hidden rounded-sm bg-[var(--surface-dark-olive)] border border-[var(--border-warm)] hover:border-[var(--brand-olive)] transition-colors min-w-0 text-left"
             >
-              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[460px] overflow-hidden bg-neutral-900">
+              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[460px] overflow-hidden bg-[var(--surface-dark-card)]">
                 <SafeImage
                   src={featuredStory.img_url}
                   alt={featuredStory.title}
@@ -257,44 +257,44 @@ export default function HeroSection({
                 {/* Dark Bottom Gradient Overlay for High-Contrast White Typography */}
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/40 to-black/10"
+                  className="absolute inset-0 bg-gradient-to-t from-[#141712]/90 via-[#141712]/42 to-[#141712]/10"
                 />
 
                 {/* Top Left Badges */}
                 <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-1.5 z-10">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[#059669] text-white text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider shadow-xs">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[var(--brand-olive)] text-white text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider shadow-xs">
                     <Flame className="w-3 h-3" />
                     UPDATED TODAY
                   </span>
-                  <span className="px-2.5 py-1 rounded-none bg-black/75 backdrop-blur-xs border border-white/15 text-white text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider">
+                  <span className="px-2.5 py-1 rounded-none bg-[#141712]/80 backdrop-blur-xs border border-white/15 text-[#F5F3EE] text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider">
                     {normalizeCategoryTag(featuredStory.category)}
                   </span>
                 </div>
 
                 {/* Bottom Overlay Title + Meta + Read CTA */}
                 <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 lg:p-7 z-10 flex flex-col gap-2.5">
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-white/85 font-sans">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs text-[#F5F3EE]/85 font-sans">
                     <span>{formatThaiArticleDate(featuredStory.created_at, featuredStory.date)}</span>
                     <span className="text-white/40" aria-hidden="true">
                       •
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                      <Clock className="w-3.5 h-3.5 text-[#C5D1AB]" />
                       {featuredStory.read_time || '4 min read'}
                     </span>
                   </div>
 
-                  <h2 className="text-lg sm:text-2xl lg:text-[28px] font-bold !text-white leading-[1.3] font-heading line-clamp-3 break-words">
+                  <h2 className="text-lg sm:text-2xl lg:text-[28px] font-bold !text-[#F5F3EE] leading-[1.3] font-heading line-clamp-3 break-words">
                     {featuredStory.title}
                   </h2>
 
                   <div className="pt-1 flex items-center justify-between gap-3">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-white/15 group-hover:bg-[#059669] backdrop-blur-xs border border-white/25 group-hover:border-[#059669] text-white text-xs sm:text-sm font-bold font-heading transition-colors">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-white/15 group-hover:bg-[var(--brand-olive)] backdrop-blur-xs border border-white/25 group-hover:border-[var(--brand-olive)] text-white text-xs sm:text-sm font-bold font-heading transition-colors">
                       <span>อ่านต่อ</span>
                       <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                     </span>
 
-                    <span className="hidden sm:inline text-[11px] font-mono font-semibold text-white/75 uppercase tracking-wider">
+                    <span className="hidden sm:inline text-[11px] font-mono font-semibold text-[#F5F3EE]/75 uppercase tracking-wider">
                       FEATURED STORY
                     </span>
                   </div>
@@ -308,13 +308,13 @@ export default function HeroSection({
             {activeHighlightDeals.length > 0 ? (
               <>
                 <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#111111] uppercase tracking-wider">
-                    <Zap className="w-4 h-4 text-[#059669]" />
+                  <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[var(--ink-primary)] uppercase tracking-wider">
+                    <Zap className="w-4 h-4 text-[var(--brand-olive)]" />
                     LIVE DEAL HIGHLIGHT
                   </span>
                   <a
                     href="#flashsale"
-                    className="text-xs font-bold text-[#059669] hover:text-[#047857] inline-flex items-center gap-1 font-heading"
+                    className="text-xs font-bold text-[var(--brand-olive)] hover:text-[var(--brand-olive-hover)] inline-flex items-center gap-1 font-heading"
                   >
                     <span>ดูดีลทั้งหมด</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -330,7 +330,7 @@ export default function HeroSection({
                     return (
                       <div
                         key={deal.id}
-                        className="group bg-white border border-neutral-200/90 hover:border-neutral-900/50 rounded-sm p-4 sm:p-5 flex flex-col justify-between gap-3.5 flex-1 transition-colors min-w-0 text-left"
+                        className="group bg-[#FDFCF9] border border-[var(--border-warm)] hover:border-[var(--brand-olive)] rounded-sm p-4 sm:p-5 flex flex-col justify-between gap-3.5 flex-1 transition-colors min-w-0 text-left"
                       >
                         <div
                           className={`flex gap-3.5 min-w-0 ${
@@ -338,7 +338,7 @@ export default function HeroSection({
                           }`}
                         >
                           <div
-                            className={`relative rounded-none overflow-hidden bg-neutral-50 border border-neutral-200/80 shrink-0 ${
+                            className={`relative rounded-none overflow-hidden bg-[var(--surface-cream)] border border-[var(--border-warm)] shrink-0 ${
                               isSingle ? 'w-full aspect-[16/10] lg:h-[200px]' : 'w-28 aspect-[4/3]'
                             }`}
                           >
@@ -349,8 +349,8 @@ export default function HeroSection({
                               className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                             />
                             {countdown && isSingle && (
-                              <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[#111111] text-white text-[11px] font-mono font-bold">
-                                <Timer className="w-3.5 h-3.5 text-[#059669]" />
+                              <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[var(--surface-dark-olive)] text-[#F5F3EE] text-[11px] font-mono font-bold">
+                                <Timer className="w-3.5 h-3.5 text-[#C5D1AB]" />
                                 {countdown}
                               </span>
                             )}
@@ -358,40 +358,40 @@ export default function HeroSection({
 
                           <div className="min-w-0 flex-1 space-y-1.5">
                             {countdown && !isSingle && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#111111] text-white text-[10px] font-mono font-bold">
-                                <Timer className="w-3 h-3 text-[#059669]" />
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--surface-dark-olive)] text-[#F5F3EE] text-[10px] font-mono font-bold">
+                                <Timer className="w-3 h-3 text-[#C5D1AB]" />
                                 {countdown}
                               </span>
                             )}
 
-                            <h3 className="text-sm sm:text-base font-bold text-[#111111] leading-snug line-clamp-2 font-heading break-words">
+                            <h3 className="text-sm sm:text-base font-bold text-[var(--ink-primary)] leading-snug line-clamp-2 font-heading break-words">
                               {deal.title}
                             </h3>
 
                             <div className="flex flex-wrap items-baseline gap-2">
-                              <span className="text-xl sm:text-2xl font-black text-[#111111] font-mono tracking-tight">
+                              <span className="text-xl sm:text-2xl font-black text-[var(--ink-primary)] font-mono tracking-tight">
                                 {formatPriceString(deal.deal_price)}
                               </span>
                               {deal.original_price && (
-                                <span className="text-xs sm:text-sm text-[#777777] line-through font-mono">
+                                <span className="text-xs sm:text-sm text-[var(--ink-muted)] line-through font-mono">
                                   {deal.original_price}
                                 </span>
                               )}
                             </div>
 
                             {deal.sizes && (
-                              <p className="text-xs text-[#555555] line-clamp-1 font-sans">
-                                <strong className="text-[#111111]">ไซส์:</strong> {deal.sizes}
+                              <p className="text-xs text-[var(--ink-muted)] line-clamp-1 font-sans">
+                                <strong className="text-[var(--ink-primary)]">ไซส์:</strong> {deal.sizes}
                               </p>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap gap-2 pt-2 border-t border-[#E5E5E0]">
+                        <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--border-warm)]">
                           <button
                             type="button"
                             onClick={() => handleOrderDeal(deal)}
-                            className="flex-1 min-h-[44px] px-4 bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all font-heading cursor-pointer tactile-btn"
+                            className="flex-1 min-h-[44px] px-4 bg-[var(--brand-olive)] hover:bg-[var(--brand-olive-hover)] text-white text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all font-heading cursor-pointer tactile-btn"
                           >
                             <span>ฝากสั่งซื้อดีลนี้</span>
                             <ArrowRight className="w-4 h-4 shrink-0" />
@@ -403,7 +403,7 @@ export default function HeroSection({
                                 setSizeChartBroken(false);
                                 setSizeChartModalUrl(sizeChartUrl);
                               }}
-                              className="min-h-[44px] px-3.5 bg-white hover:bg-[#F4F4F0] border border-[#D4D4CE] text-[#111111] text-xs font-bold rounded-xl transition-all cursor-pointer font-heading shrink-0"
+                              className="min-h-[44px] px-3.5 bg-[#FDFCF9] hover:bg-[var(--brand-olive-soft)] border border-[var(--border-warm)] text-[var(--ink-primary)] text-xs font-bold rounded-xl transition-all cursor-pointer font-heading shrink-0"
                             >
                               ตารางไซส์
                             </button>
@@ -416,38 +416,38 @@ export default function HeroSection({
               </>
             ) : (
               /* Fallback when no active Flash Sale deals today: Compact LATEST list + Adaptive Smart Tie-in */
-              <div className="bg-white border border-neutral-200/90 rounded-sm p-4 flex flex-col h-full justify-between gap-3 flex-1 min-w-0 overflow-hidden">
+              <div className="bg-[#FDFCF9] border border-[var(--border-warm)] rounded-sm p-4 flex flex-col h-full justify-between gap-3 flex-1 min-w-0 overflow-hidden">
                 <div className="min-w-0">
-                  <div className="flex items-center justify-between gap-2 pb-2.5 mb-1 border-b border-[#111111]/15">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 mb-1 border-b border-[var(--ink-primary)]/15">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className="w-2 h-2 rounded-full bg-[#059669] shrink-0"
+                        className="w-2 h-2 rounded-full bg-[var(--brand-olive)] shrink-0"
                         aria-hidden="true"
                       />
-                      <span className="text-xs font-mono font-bold text-[#111111] uppercase tracking-[0.16em]">
+                      <span className="text-xs font-mono font-bold text-[var(--ink-primary)] uppercase tracking-[0.16em]">
                         LATEST
                       </span>
-                      <span className="text-xs text-[#666666] font-sans truncate">
+                      <span className="text-xs text-[var(--ink-muted)] font-sans truncate">
                         ข่าวอัปเดตล่าสุด
                       </span>
                     </div>
                     <Link
                       href="/journal"
-                      className="text-xs font-bold text-[#059669] hover:text-[#047857] inline-flex items-center gap-0.5 font-heading shrink-0"
+                      className="text-xs font-bold text-[var(--brand-olive)] hover:text-[var(--brand-olive-hover)] inline-flex items-center gap-0.5 font-heading shrink-0"
                     >
                       <span>ทั้งหมด</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>
 
-                  <div className="divide-y divide-[#EDEDE8]">
+                  <div className="divide-y divide-[var(--border-warm)]/75">
                     {fallbackStories.map((story) => (
                       <Link
                         key={story.id}
                         href={`/journal/${story.slug}`}
                         className="group flex items-center gap-3 py-2 first:pt-2 last:pb-1 transition-colors min-w-0 text-left"
                       >
-                        <div className="relative w-[84px] aspect-[4/3] rounded-none overflow-hidden bg-neutral-50 border border-neutral-200/80 shrink-0">
+                        <div className="relative w-[84px] aspect-[4/3] rounded-none overflow-hidden bg-[var(--surface-cream)] border border-[var(--border-warm)] shrink-0">
                           <SafeImage
                             src={story.img_url}
                             alt={story.title}
@@ -461,15 +461,15 @@ export default function HeroSection({
                         </div>
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px]">
-                            <span className="font-mono font-bold uppercase tracking-wider text-[#059669]">
+                            <span className="font-mono font-bold uppercase tracking-wider text-[var(--brand-olive)]">
                               {normalizeCategoryTag(story.category)}
                             </span>
-                            <span className="text-[#CCCCCC]">•</span>
-                            <span className="text-[#666666] font-sans">
+                            <span className="text-[var(--border-warm)]">•</span>
+                            <span className="text-[var(--ink-muted)] font-sans">
                               {formatThaiArticleDate(story.created_at, story.date)}
                             </span>
                           </div>
-                          <h3 className="text-[13px] font-bold text-[#111111] group-hover:text-[#059669] transition-colors leading-[1.35] line-clamp-2 font-heading break-words">
+                          <h3 className="text-[13px] font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-[1.35] line-clamp-2 font-heading break-words">
                             {story.title}
                           </h3>
                         </div>
@@ -487,16 +487,16 @@ export default function HeroSection({
                 />
 
                 {/* Mobile-only compact journal footer */}
-                <div className="flex lg:hidden mt-3 pt-3 border-t border-[#EDEDE8] items-center justify-between gap-2 text-xs">
-                  <span className="text-[#666666] font-sans truncate">
+                <div className="flex lg:hidden mt-3 pt-3 border-t border-[var(--border-warm)]/75 items-center justify-between gap-2 text-xs">
+                  <span className="text-[var(--ink-muted)] font-sans truncate">
                     อัปเดตข่าวสนีกเกอร์และสตรีทแวร์ทุกเช้า
                   </span>
                   <Link
                     href="/journal"
-                    className="font-bold text-[#111111] hover:text-[#059669] inline-flex items-center gap-1 shrink-0 font-heading"
+                    className="font-bold text-[var(--ink-primary)] hover:text-[var(--brand-olive)] inline-flex items-center gap-1 shrink-0 font-heading"
                   >
                     <span>US2TH Journal</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-[#059669]" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-[var(--brand-olive)]" />
                   </Link>
                 </div>
               </div>
@@ -506,43 +506,43 @@ export default function HeroSection({
 
         {/* Compact 3-Pillar Trust Strip */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
-          <div className="bg-white border border-neutral-200/90 px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
-            <div className="w-9 h-9 rounded-sm bg-[#ECFDF5] text-[#059669] flex items-center justify-center shrink-0">
+          <div className="bg-[#FDFCF9] border border-[var(--border-warm)] px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
+            <div className="w-9 h-9 rounded-sm bg-[var(--brand-olive-soft)] text-[var(--brand-olive)] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[#111111] font-heading leading-tight">
+              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-tight">
                 การันตีของแท้ 100%
               </h3>
-              <p className="text-xs text-[#555555] mt-0.5 truncate">
+              <p className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
                 คัดกรองผู้ขายเข้มงวด พบปลอมคืนเงินเต็มจำนวน
               </p>
             </div>
           </div>
 
-          <div className="bg-white border border-neutral-200/90 px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
-            <div className="w-9 h-9 rounded-sm bg-[#F4F4F0] text-[#111111] flex items-center justify-center font-mono font-black shrink-0">
+          <div className="bg-[#FDFCF9] border border-[var(--border-warm)] px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
+            <div className="w-9 h-9 rounded-sm bg-[var(--surface-cream)] border border-[var(--border-warm)]/70 text-[var(--ink-primary)] flex items-center justify-center font-mono font-black shrink-0">
               ฿
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[#111111] font-heading leading-tight">
+              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-tight">
                 ราคาเหมาจ่ายเบ็ดเสร็จ
               </h3>
-              <p className="text-xs text-[#555555] mt-0.5 truncate">
+              <p className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
                 จบที่หน้าบ้านยอดเดียว ไม่มีบวกเพิ่มภายหลัง
               </p>
             </div>
           </div>
 
-          <div className="bg-white border border-neutral-200/90 px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
-            <div className="w-9 h-9 rounded-sm bg-[#F4F4F0] text-[#111111] flex items-center justify-center text-sm shrink-0">
+          <div className="bg-[#FDFCF9] border border-[var(--border-warm)] px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
+            <div className="w-9 h-9 rounded-sm bg-[var(--surface-cream)] border border-[var(--border-warm)]/70 text-[var(--ink-primary)] flex items-center justify-center text-sm shrink-0">
               ✈️
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[#111111] font-heading leading-tight">
+              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-tight">
                 สั่งได้ทั่วโลก (USA / JP / EU / UK)
               </h3>
-              <p className="text-xs text-[#555555] mt-0.5 truncate">
+              <p className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
                 รอบบินตรงถึงไทยสม่ำเสมอ พร้อมอัปเดตสถานะ
               </p>
             </div>
@@ -554,16 +554,16 @@ export default function HeroSection({
       {showDealModal && (
         <div
           onClick={() => setShowDealModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#141712]/65 backdrop-blur-xs"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-white border border-[#D4D4CE] p-6 sm:p-8 rounded-2xl shadow-xl relative text-left font-sans text-[#111111]"
+            className="w-full max-w-lg bg-[#FDFCF9] border border-[var(--border-warm)] p-6 sm:p-8 rounded-2xl shadow-xl relative text-left font-sans text-[var(--ink-primary)]"
           >
             <button
               type="button"
               onClick={() => setShowDealModal(false)}
-              className="absolute top-5 right-5 text-[#777777] hover:text-[#111111] p-1.5 transition-colors cursor-pointer"
+              className="absolute top-5 right-5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] p-1.5 transition-colors cursor-pointer"
               aria-label="ปิดหน้าต่าง"
             >
               <X className="w-5 h-5" />
@@ -571,24 +571,24 @@ export default function HeroSection({
 
             <div className="space-y-5">
               <div>
-                <span className="text-xs text-[#059669] font-bold uppercase tracking-wider block mb-1">
+                <span className="text-xs text-[var(--brand-olive)] font-bold uppercase tracking-wider block mb-1">
                   สั่งซื้อดีลพิเศษ
                 </span>
-                <h3 className="text-xl font-bold text-[#111111] font-heading">
+                <h3 className="text-xl font-bold text-[var(--ink-primary)] font-heading">
                   คัดลอกรายละเอียดดีลสำเร็จ
                 </h3>
               </div>
 
-              <p className="text-sm text-[#555555] leading-relaxed">
+              <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
                 ระบบได้คัดลอกข้อมูลดีลส่วนลดนี้ลงคลิปบอร์ดแล้ว ทักแชทคุยกับแอดมินเพื่อจองสั่งซื้อได้ทันทีครับ:
               </p>
 
-              <div className="bg-[#FBFBFA] border border-[#E5E5E0] p-4 rounded-xl text-sm space-y-1 font-sans">
-                <span className="text-[#777777] block font-medium">รายการดีล:</span>
-                <div className="text-[#111111] font-bold text-base break-words">
+              <div className="bg-[var(--surface-cream)] border border-[var(--border-warm)] p-4 rounded-xl text-sm space-y-1 font-sans">
+                <span className="text-[var(--ink-muted)] block font-medium">รายการดีล:</span>
+                <div className="text-[var(--ink-primary)] font-bold text-base break-words">
                   {orderedDealTitle}
                 </div>
-                <div className="text-[#059669] font-mono font-bold text-lg">
+                <div className="text-[var(--brand-olive)] font-mono font-bold text-lg">
                   {orderedDealPrice}
                 </div>
               </div>
@@ -599,7 +599,7 @@ export default function HeroSection({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setShowDealModal(false)}
-                  className="w-full h-12 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-2xs font-heading tracking-wide uppercase tactile-btn"
+                  className="w-full h-12 bg-[var(--brand-olive)] hover:bg-[var(--brand-olive-hover)] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-2xs font-heading tracking-wide uppercase tactile-btn"
                 >
                   <MessageCircle className="w-5 h-5" />
                   ส่งดีลสั่งซื้อทาง LINE OA
@@ -609,9 +609,9 @@ export default function HeroSection({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setShowDealModal(false)}
-                  className="w-full h-12 bg-white hover:bg-[#F4F4F0] border border-[#D4D4CE] text-[#111111] text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-all font-heading tracking-wide uppercase tactile-btn"
+                  className="w-full h-12 bg-[#FDFCF9] hover:bg-[var(--brand-olive-soft)] border border-[var(--border-warm)] text-[var(--ink-primary)] text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-all font-heading tracking-wide uppercase tactile-btn"
                 >
-                  <Send className="w-4 h-4 text-[#555555]" />
+                  <Send className="w-4 h-4 text-[var(--ink-muted)]" />
                   ส่งดีลสั่งซื้อทาง Messenger
                 </a>
               </div>
@@ -624,36 +624,36 @@ export default function HeroSection({
       {sizeChartModalUrl && (
         <div
           onClick={() => setSizeChartModalUrl(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#141712]/65 backdrop-blur-xs"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl bg-white border border-[#D4D4CE] rounded-2xl p-5 shadow-2xl relative"
+            className="w-full max-w-2xl bg-[#FDFCF9] border border-[var(--border-warm)] rounded-2xl p-5 shadow-2xl relative"
           >
-            <div className="flex items-center justify-between border-b border-[#E5E5E0] pb-3 mb-4">
-              <span className="text-sm font-bold text-[#111111] uppercase tracking-wider font-heading">
+            <div className="flex items-center justify-between border-b border-[var(--border-warm)] pb-3 mb-4">
+              <span className="text-sm font-bold text-[var(--ink-primary)] uppercase tracking-wider font-heading">
                 ตารางเทียบขนาดมาตรฐาน (SIZE CHART)
               </span>
               <button
                 type="button"
                 onClick={() => setSizeChartModalUrl(null)}
-                className="text-[#777777] hover:text-[#111111] p-1.5 transition-colors cursor-pointer"
+                className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)] p-1.5 transition-colors cursor-pointer"
                 aria-label="ปิดหน้าต่าง"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="w-full max-h-[75vh] overflow-auto rounded-xl bg-white border border-[#E5E5E0]">
+            <div className="w-full max-h-[75vh] overflow-auto rounded-xl bg-white border border-[var(--border-warm)]">
               {sizeChartBroken ? (
                 <div className="p-8 text-center space-y-3">
-                  <p className="text-sm font-semibold text-[#444444]">
+                  <p className="text-sm font-semibold text-[var(--ink-muted)]">
                     ไม่สามารถโหลดรูปตารางไซส์ได้ในขณะนี้
                   </p>
                   <a
                     href="https://lin.ee/ByS27YW"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-5 h-11 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-xl transition-all font-heading"
+                    className="inline-flex items-center gap-2 px-5 h-11 bg-[var(--brand-olive)] hover:bg-[var(--brand-olive-hover)] text-white text-sm font-bold rounded-xl transition-all font-heading"
                   >
                     <MessageCircle className="w-4 h-4" />
                     สอบถามไซส์กับแอดมินทาง LINE

@@ -6,7 +6,7 @@ import { trackEvent } from '@/lib/analytics';
 
 export default function StickyMobileBottomBar() {
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-white/95 backdrop-blur-md border-t border-[#D4D4CE] p-3 flex gap-3 font-heading shadow-lg">
+    <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-[var(--surface-cream)]/95 backdrop-blur-md border-t border-[var(--border-warm)] p-3 flex gap-3 font-heading shadow-lg">
       {/* LINE OA Button */}
       <a
         href="https://lin.ee/ByS27YW"
@@ -18,7 +18,7 @@ export default function StickyMobileBottomBar() {
             location: 'sticky_mobile_bar',
           })
         }
-        className="flex-1 h-12 bg-[#059669] hover:bg-[#047857] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 tactile-btn shadow-2xs tracking-wide"
+        className="flex-1 h-12 bg-[var(--brand-olive)] hover:bg-[var(--brand-olive-hover)] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 tactile-btn shadow-2xs tracking-wide"
       >
         <MessageCircle className="w-4 h-4" />
         <span>LINE OA</span>
@@ -35,9 +35,9 @@ export default function StickyMobileBottomBar() {
             location: 'sticky_mobile_bar',
           })
         }
-        className="flex-1 h-12 bg-[#F4F4F0] hover:bg-[#EAEAE5] border border-[#D4D4CE] text-[#111111] text-sm font-bold rounded-xl flex items-center justify-center gap-2 tactile-btn tracking-wide"
+        className="flex-1 h-12 bg-[#FDFCF9] hover:bg-[var(--brand-olive-soft)] border border-[var(--border-warm)] text-[var(--ink-primary)] text-sm font-bold rounded-xl flex items-center justify-center gap-2 tactile-btn tracking-wide"
       >
-        <Send className="w-4 h-4 text-[#555555]" />
+        <Send className="w-4 h-4 text-[var(--ink-muted)]" />
         <span>Messenger</span>
       </a>
     </div>

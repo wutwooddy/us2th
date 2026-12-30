@@ -179,7 +179,7 @@ export default async function ArticlePage({ params }: PageProps) {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#FBFBFA] text-[#111111] font-sans antialiased overflow-x-hidden selection:bg-[#111111] selection:text-white">
+    <div className="flex flex-col min-h-screen bg-[var(--surface-cream)] text-[var(--ink-primary)] font-sans antialiased overflow-x-hidden selection:bg-[var(--brand-olive)] selection:text-[var(--surface-cream)]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
@@ -197,40 +197,40 @@ export default async function ArticlePage({ params }: PageProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <Link
             href="/journal"
-            className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-[#555555] hover:text-[#111111] transition-colors font-heading"
+            className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors font-heading"
           >
-            <ArrowLeft className="w-4 h-4 text-[#059669]" />
+            <ArrowLeft className="w-4 h-4 text-[var(--brand-olive)]" />
             <span>บทความทั้งหมด</span>
           </Link>
 
           <Link
             href="/#flashsale"
-            className="min-h-[44px] inline-flex items-center text-xs sm:text-sm font-bold text-[#059669] hover:text-[#047857] transition-colors font-heading"
+            className="min-h-[44px] inline-flex items-center text-xs sm:text-sm font-bold text-[var(--brand-olive)] hover:text-[var(--brand-olive-hover)] transition-colors font-heading"
           >
             ดูดีลพิเศษวันนี้ →
           </Link>
         </div>
 
-        <article className="bg-white border border-neutral-200/90 p-5 sm:p-8 lg:p-10 rounded-sm min-w-0">
+        <article className="bg-[#FDFCF9] border border-[var(--border-warm)] p-5 sm:p-8 lg:p-10 rounded-sm min-w-0">
           {/* Article Header Metadata */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm mb-5">
-            <span className="bg-[#111111] text-white px-2.5 py-1 rounded-none text-[11px] font-mono font-semibold uppercase tracking-widest">
+            <span className="bg-[var(--brand-olive)] text-white px-2.5 py-1 rounded-none text-[11px] font-mono font-semibold uppercase tracking-widest">
               {normalizedCategory}
             </span>
             {formattedDate && (
-              <span className="text-[#666666] inline-flex items-center gap-1.5 font-sans">
-                <Calendar className="w-3.5 h-3.5 text-[#666666]" />
+              <span className="text-[var(--ink-muted)] inline-flex items-center gap-1.5 font-sans">
+                <Calendar className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
                 {formattedDate}
               </span>
             )}
-            <span className="text-[#666666] inline-flex items-center gap-1.5 font-sans">
-              <Clock className="w-3.5 h-3.5 text-[#666666]" />
+            <span className="text-[var(--ink-muted)] inline-flex items-center gap-1.5 font-sans">
+              <Clock className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
               {article.read_time || '4 min read'}
             </span>
           </div>
 
           {/* Article Title */}
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#111111] leading-[1.35] mb-6 font-heading break-words">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[var(--ink-primary)] leading-[1.35] mb-6 font-heading break-words">
             {article.title}
           </h1>
 
@@ -244,7 +244,7 @@ export default async function ArticlePage({ params }: PageProps) {
 
           {/* Excerpt Lead */}
           {article.excerpt && (
-            <div className="border-l-2 border-[#059669] bg-[#FBFBFA] px-4 sm:px-5 py-3.5 rounded-none text-[#444444] text-[15px] sm:text-base leading-[1.75] mb-7 font-sans break-words">
+            <div className="border-l-2 border-[var(--brand-olive)] bg-[var(--surface-cream)] px-4 sm:px-5 py-3.5 rounded-none text-[#3D4138] text-[15px] sm:text-base leading-[1.75] mb-7 font-sans break-words">
               {article.excerpt}
             </div>
           )}
@@ -256,11 +256,11 @@ export default async function ArticlePage({ params }: PageProps) {
 
           {/* Article Hashtags (if present) */}
           {articleTags.length > 0 && (
-            <div className="mt-7 pt-5 border-t border-[#E5E5E0] flex flex-wrap gap-2">
+            <div className="mt-7 pt-5 border-t border-[var(--border-warm)] flex flex-wrap gap-2">
               {articleTags.map((tag) => (
                 <span
                   key={tag}
-                  className="px-3 py-1 rounded-full bg-[#F4F4F0] border border-[#E5E5E0] text-xs font-semibold text-[#444444] font-sans"
+                  className="px-3 py-1 rounded-full bg-[var(--brand-olive-soft)] border border-[var(--border-warm)] text-xs font-semibold text-[var(--brand-olive)] font-sans"
                 >
                   #{tag}
                 </span>
@@ -272,27 +272,27 @@ export default async function ArticlePage({ params }: PageProps) {
           {shouldShowReleaseSpecs && (
             <section
               aria-label="ข้อมูลรุ่นสินค้า"
-              className="mt-8 sm:mt-10 rounded-sm border border-neutral-200 bg-[#FBFBFA] overflow-hidden"
+              className="mt-8 sm:mt-10 rounded-sm border border-[var(--border-warm)] bg-[var(--surface-cream)] overflow-hidden"
             >
-              <div className="px-4 sm:px-6 py-3.5 bg-[#111111] text-white flex items-center justify-between gap-2">
+              <div className="px-4 sm:px-6 py-3.5 bg-[var(--surface-dark-olive)] text-[#F5F3EE] flex items-center justify-between gap-2">
                 <span className="text-xs sm:text-sm font-bold font-heading tracking-wide">
                   ข้อมูลรุ่นสินค้า (Release Specs)
                 </span>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-400">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#C5D1AB]">
                   SPEC SHEET
                 </span>
               </div>
-              <dl className="divide-y divide-[#E5E5E0]">
+              <dl className="divide-y divide-[var(--border-warm)]">
                 {specRows.map((row) => (
                   <div
                     key={row.label}
                     className="px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4"
                   >
-                    <dt className="text-xs sm:text-sm font-semibold text-[#666666] font-heading">
+                    <dt className="text-xs sm:text-sm font-semibold text-[var(--ink-muted)] font-heading">
                       {row.label}
                     </dt>
                     <dd
-                      className={`text-sm sm:text-[15px] font-bold text-[#111111] break-words sm:text-right ${
+                      className={`text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] break-words sm:text-right ${
                         row.mono ? 'font-mono' : 'font-sans'
                       }`}
                     >
