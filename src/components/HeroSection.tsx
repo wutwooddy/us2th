@@ -189,27 +189,27 @@ export default function HeroSection({
   };
 
   return (
-    <section className="relative w-full bg-[var(--surface-cream)] border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden pt-6 sm:pt-8 pb-12 sm:pb-16">
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
-        {/* Compact Editorial Positioning Strip + Primary CTAs */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[var(--border-warm)] pb-5">
-          <div className="min-w-0 text-left">
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.16em] mb-1.5">
-              <span className="w-2 h-2 rounded-full bg-[var(--brand-olive)]" />
+    <section className="relative w-full bg-[var(--surface-cream)] border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden pt-9 sm:pt-12 pb-14 sm:pb-20">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
+        {/* Airy Luxury Editorial Positioning Strip + Primary CTAs */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#E5E2DA] pb-7 sm:pb-8">
+          <div className="min-w-0 text-left space-y-2.5">
+            <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-[#1A3A2B] uppercase tracking-[0.2em]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#1A3A2B]" />
               <span>US2TH DAILY EDITION • GLOBAL SOURCING</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[var(--ink-primary)] leading-[1.25] font-heading break-words">
+            <h1 className="text-2xl sm:text-3xl lg:text-[40px] font-bold tracking-tight text-[#111111] leading-[1.22] font-heading break-words">
               ข่าวสนีกเกอร์อัปเดตทุกวัน &amp; ดีลนำเข้าของแท้ 100%
             </h1>
-            <p className="text-sm sm:text-base text-[var(--ink-muted)] mt-1.5 max-w-2xl leading-relaxed font-sans">
+            <p className="text-sm sm:text-[15px] text-[#666666] max-w-2xl leading-[1.75] font-sans">
               ฝากสั่งซื้อสนีกเกอร์ไซส์ใหญ่ สตรีทแวร์ และของสะสมจาก USA / JP / EU / UK ราคาเหมาจ่ายเบ็ดเสร็จ จบที่หน้าบ้าน ไม่มีบวกเพิ่ม
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
             <a
               href="#inquiry"
-              className="min-h-[48px] px-5 bg-[var(--surface-dark-olive)] hover:bg-[#23281F] text-[#F5F3EE] text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading shadow-2xs tactile-btn"
+              className="min-h-[48px] px-6 bg-[#151715] hover:bg-[#000000] text-white text-sm font-semibold rounded-md flex items-center justify-center gap-2 transition-all font-heading tracking-wide tactile-btn"
             >
               <span>ฝากหาของ / เช็คราคาฟรี</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
@@ -224,7 +224,7 @@ export default function HeroSection({
                   location: 'hero_top',
                 })
               }
-              className="min-h-[48px] px-5 bg-[var(--brand-olive)] hover:bg-[var(--brand-olive-hover)] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all font-heading shadow-2xs tactile-btn"
+              className="min-h-[48px] px-6 bg-[#1A3A2B] hover:bg-[#132B20] text-white text-sm font-semibold rounded-md flex items-center justify-center gap-2 transition-all font-heading tracking-wide tactile-btn"
             >
               <MessageCircle className="w-4 h-4 shrink-0" />
               <span>ทักแชท LINE OA</span>
@@ -233,7 +233,7 @@ export default function HeroSection({
         </div>
 
         {/* Dynamic Asymmetric Magazine Hero Grid (Left: Hero 7 cols | Right: Deals or LATEST + Tie-in 5 cols) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
           {/* LEFT (7 cols): Featured Story Today (Fixed 460px on Desktop for symmetry) */}
           {featuredStory && (
             <Link
