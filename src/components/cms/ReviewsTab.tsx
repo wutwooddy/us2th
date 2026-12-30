@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
   Save,
@@ -22,6 +22,9 @@ import {
   GripVertical,
   ChevronLeft,
   ChevronRight,
+  ArrowUpToLine,
+  RotateCcw,
+  Check,
 } from 'lucide-react';
 import type { ReviewRecord } from '@/app/api/cms/reviews/route';
 import type { DeliveryRecord } from '@/app/api/cms/deliveries/route';
@@ -99,24 +102,85 @@ export default function ReviewsTab({
   } | null>(null);
   const [delBusyId, setDelBusyId] = useState<number | null>(null);
   const [delFilter, setDelFilter] = useState<'all' | 'visible' | 'hidden' | 'pinned'>('all');
-  const [optimisticOrder, setOptimisticOrder] = useState<{
+  const [draftOrder, setDraftOrder] = useState<{
     base: DeliveryRecord[];
     list: DeliveryRecord[];
   } | null>(null);
+  const [selectedDeliveryIds, setSelectedDeliveryIds] = useState<number[]>([]);
   const [draggedDeliveryId, setDraggedDeliveryId] = useState<number | null>(null);
   const [dragOverDeliveryId, setDragOverDeliveryId] = useState<number | null>(null);
   const [delSavingOrder, setDelSavingOrder] = useState(false);
-  const [delOrderDirty, setDelOrderDirty] = useState(false);
   const [delOrderError, setDelOrderError] = useState<string | null>(null);
   const [delSortOrderMissingLocal, setDelSortOrderMissingLocal] = useState(false);
 
+  const deliveryGridRef = useRef<HTMLDivElement>(null);
+  const dragPointerYRef = useRef<number | null>(null);
+  const lastLiveSwapTargetRef = useRef<number | null>(null);
+  const lastLiveSwapAtRef = useRef<number>(0);
+
   const orderedDeliveries = useMemo(
-    () =>
-      optimisticOrder && optimisticOrder.base === deliveries
-        ? optimisticOrder.list
-        : deliveries,
-    [optimisticOrder, deliveries]
+    () => (draftOrder && draftOrder.base === deliveries ? draftOrder.list : deliveries),
+    [draftOrder, deliveries]
   );
+
+  const hasUnsavedOrder = useMemo(() => {
+    if (orderedDeliveries.length !== deliveries.length) return false;
+    return orderedDeliveries.some((item, idx) => item.id !== deliveries[idx]?.id);
+  }, [orderedDeliveries, deliveries]);
+
+  const validSelectedIds = useMemo(() => {
+    if (selectedDeliveryIds.length === 0) return [];
+    const existingIds = new Set(orderedDeliveries.map((d) => d.id));
+    return selectedDeliveryIds.filter((id) => existingIds.has(id));
+  }, [selectedDeliveryIds, orderedDeliveries]);
+
+  const selectedRankMap = useMemo(() => {
+    const map = new Map<number, number>();
+    validSelectedIds.forEach((id, idx) => {
+      map.set(id, idx + 1);
+    });
+    return map;
+  }, [validSelectedIds]);
+
+  // Smooth viewport edge auto-scroll while dragging a Delivery Gallery card
+  useEffect(() => {
+    if (draggedDeliveryId === null) {
+      dragPointerYRef.current = null;
+      return;
+    }
+
+    const EDGE_ZONE_PX = 110;
+    const MAX_SCROLL_STEP = 18;
+    let rafId = 0;
+
+    const handleWindowDragOver = (e: DragEvent) => {
+      dragPointerYRef.current = e.clientY;
+    };
+
+    const tickScroll = () => {
+      const y = dragPointerYRef.current;
+      if (y !== null) {
+        const vh = window.innerHeight;
+        if (y < EDGE_ZONE_PX) {
+          const ratio = (EDGE_ZONE_PX - y) / EDGE_ZONE_PX;
+          window.scrollBy(0, -Math.max(4, Math.round(ratio * MAX_SCROLL_STEP)));
+        } else if (y > vh - EDGE_ZONE_PX) {
+          const ratio = (y - (vh - EDGE_ZONE_PX)) / EDGE_ZONE_PX;
+          window.scrollBy(0, Math.max(4, Math.round(ratio * MAX_SCROLL_STEP)));
+        }
+      }
+      rafId = window.requestAnimationFrame(tickScroll);
+    };
+
+    window.addEventListener('dragover', handleWindowDragOver, { passive: true });
+    rafId = window.requestAnimationFrame(tickScroll);
+
+    return () => {
+      window.removeEventListener('dragover', handleWindowDragOver);
+      window.cancelAnimationFrame(rafId);
+      dragPointerYRef.current = null;
+    };
+  }, [draggedDeliveryId]);
 
   // --- Computed counts & filters: Reviews ---
   const revCounts = useMemo(() => {
@@ -496,6 +560,15 @@ export default function ReviewsTab({
     }
   };
 
+  const applyDraftDeliveryOrder = (nextList: DeliveryRecord[]) => {
+    const normalized = nextList.map((item, idx) => ({
+      ...item,
+      sort_order: idx + 1,
+    }));
+    setDraftOrder({ base: deliveries, list: normalized });
+    setDelOrderError(null);
+  };
+
   const persistDeliveryOrder = async (nextList: DeliveryRecord[]) => {
     if (!adminPassword || nextList.length === 0) return;
     setDelSavingOrder(true);
@@ -516,19 +589,24 @@ export default function ReviewsTab({
         }
         throw new Error(data.error || 'ไม่สามารถบันทึกลำดับรูปได้');
       }
-      setDelOrderDirty(false);
       setDelSortOrderMissingLocal(false);
       setDelOrderError(null);
-      onToast(`บันทึกลำดับรูป Delivery Gallery (${nextList.length} รูป) และอัปเดตหน้าแรกแล้ว!`);
+      setSelectedDeliveryIds([]);
+      onToast(`บันทึกลำดับรูป Delivery Gallery (${nextList.length} รูป) และอัปเดตหน้าเว็บจริงแล้ว!`);
       onRefreshDeliveries();
     } catch (err) {
-      setDelOrderDirty(true);
       setDelOrderError(
         err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการบันทึกลำดับรูป'
       );
     } finally {
       setDelSavingOrder(false);
     }
+  };
+
+  const handleCancelDeliveryOrder = () => {
+    setDraftOrder(null);
+    setDelOrderError(null);
+    onToast('ยกเลิกการจัดลำดับและคืนค่าเดิมแล้ว');
   };
 
   const reorderDeliveriesByIds = (sourceId: number, targetId: number) => {
@@ -540,14 +618,7 @@ export default function ReviewsTab({
     const nextList = [...orderedDeliveries];
     const [moved] = nextList.splice(fromIdx, 1);
     nextList.splice(toIdx, 0, moved);
-    const withUpdatedOrder = nextList.map((item, idx) => ({
-      ...item,
-      sort_order: idx + 1,
-    }));
-
-    setOptimisticOrder({ base: deliveries, list: withUpdatedOrder });
-    setDelOrderDirty(true);
-    void persistDeliveryOrder(withUpdatedOrder);
+    applyDraftDeliveryOrder(nextList);
   };
 
   const handleNudgeDelivery = (itemId: number, direction: -1 | 1) => {
@@ -557,6 +628,39 @@ export default function ReviewsTab({
     if (visibleIdx === -1 || targetIdx < 0 || targetIdx >= filteredDeliveries.length) return;
     const targetItem = filteredDeliveries[targetIdx];
     reorderDeliveriesByIds(itemId, targetItem.id);
+  };
+
+  const handleMoveDeliveryToFirst = (itemId: number) => {
+    if (delSavingOrder || delBusyId !== null) return;
+    const fromIdx = orderedDeliveries.findIndex((item) => item.id === itemId);
+    if (fromIdx <= 0) return;
+
+    const nextList = [...orderedDeliveries];
+    const [moved] = nextList.splice(fromIdx, 1);
+    nextList.unshift(moved);
+    applyDraftDeliveryOrder(nextList);
+  };
+
+  const handleToggleSelectDelivery = (itemId: number) => {
+    setSelectedDeliveryIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
+    );
+  };
+
+  const handleMoveSelectedToTop = () => {
+    if (validSelectedIds.length === 0 || delSavingOrder) return;
+    const byId = new Map(orderedDeliveries.map((item) => [item.id, item]));
+    const selectedSet = new Set(validSelectedIds);
+
+    const movedItems: DeliveryRecord[] = [];
+    for (const id of validSelectedIds) {
+      const found = byId.get(id);
+      if (found) movedItems.push(found);
+    }
+    const remainingItems = orderedDeliveries.filter((item) => !selectedSet.has(item.id));
+    applyDraftDeliveryOrder([...movedItems, ...remainingItems]);
+    setSelectedDeliveryIds([]);
+    deliveryGridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleDeliveryCardDragStart = (
@@ -569,6 +673,9 @@ export default function ReviewsTab({
     }
     setDraggedDeliveryId(itemId);
     setDragOverDeliveryId(null);
+    lastLiveSwapTargetRef.current = null;
+    lastLiveSwapAtRef.current = 0;
+    dragPointerYRef.current = e.clientY;
     e.dataTransfer.effectAllowed = 'move';
     try {
       e.dataTransfer.setData('text/plain', String(itemId));
@@ -584,8 +691,23 @@ export default function ReviewsTab({
     if (draggedDeliveryId === null) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
+    dragPointerYRef.current = e.clientY;
+
     if (dragOverDeliveryId !== targetId) {
       setDragOverDeliveryId(targetId);
+    }
+
+    // Live-shift cards in real time while dragging (with a brief debounce to prevent jitter)
+    if (draggedDeliveryId !== targetId) {
+      const now = e.timeStamp;
+      if (
+        lastLiveSwapTargetRef.current !== targetId ||
+        now - lastLiveSwapAtRef.current > 180
+      ) {
+        lastLiveSwapTargetRef.current = targetId;
+        lastLiveSwapAtRef.current = now;
+        reorderDeliveriesByIds(draggedDeliveryId, targetId);
+      }
     }
   };
 
@@ -599,6 +721,7 @@ export default function ReviewsTab({
     const sourceId = draggedDeliveryId;
     setDraggedDeliveryId(null);
     setDragOverDeliveryId(null);
+    lastLiveSwapTargetRef.current = null;
     if (sourceId !== targetId) {
       reorderDeliveriesByIds(sourceId, targetId);
     }
@@ -607,6 +730,8 @@ export default function ReviewsTab({
   const handleDeliveryCardDragEnd = () => {
     setDraggedDeliveryId(null);
     setDragOverDeliveryId(null);
+    lastLiveSwapTargetRef.current = null;
+    dragPointerYRef.current = null;
   };
 
   return (
@@ -1260,14 +1385,25 @@ export default function ReviewsTab({
             </div>
           </div>
 
-          {/* Bottom: Visual Photo Grid with Drag & Drop Reordering + Quick Pin / Hide / Delete */}
-          <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5 min-w-0">
+          {/* Bottom: Visual Photo Grid with Draft Mode Drag & Drop Reordering + Multi-Select + Sticky Save Bar */}
+          <div
+            ref={deliveryGridRef}
+            className={`bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5 min-w-0 scroll-mt-24 ${
+              hasUnsavedOrder || validSelectedIds.length > 0 ? 'pb-24 sm:pb-24' : ''
+            }`}
+          >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base sm:text-lg font-bold text-slate-900 font-heading">
                     รูปใน Delivery Gallery ทั้งหมด ({filteredDeliveries.length})
                   </h2>
+                  {hasUnsavedOrder && !delSavingOrder && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-xs font-bold font-heading">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                      ยังไม่บันทึกลำดับ
+                    </span>
+                  )}
                   {delSavingOrder && (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#EEF2F0] border border-[#1A3A2B]/25 text-[#1A3A2B] text-xs font-bold font-heading">
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1276,22 +1412,11 @@ export default function ReviewsTab({
                   )}
                 </div>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  คลิกลากสลับตำแหน่งการ์ดรูปภาพเพื่อจัดลำดับการแสดงผลหน้าเว็บจริงได้ทันที (#1 จะโชว์เป็นรูปแรกสุด)
+                  ลากสลับตำแหน่ง กด <strong className="text-slate-700">↑1</strong> เพื่อดันขึ้นหน้าสุด หรือติ๊กเลือกหลายรูปแล้วย้ายทีเดียว จากนั้นกด <strong className="text-[#1A3A2B]">บันทึกลำดับ</strong> ครั้งเดียวจบ
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {delOrderDirty && !delSavingOrder && (
-                  <button
-                    type="button"
-                    onClick={() => void persistDeliveryOrder(orderedDeliveries)}
-                    className="min-h-[42px] px-4 rounded-xl bg-[#1A3A2B] hover:bg-[#132B20] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading shadow-xs"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>บันทึกลำดับ</span>
-                  </button>
-                )}
-
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
                   {[
                     { id: 'all' as const, label: `ทั้งหมด (${delCounts.all})` },
@@ -1373,6 +1498,8 @@ export default function ReviewsTab({
                     draggedDeliveryId !== null &&
                     draggedDeliveryId !== item.id &&
                     dragOverDeliveryId === item.id;
+                  const selectedRank = selectedRankMap.get(item.id) ?? null;
+                  const isSelected = selectedRank !== null;
 
                   return (
                     <div
@@ -1390,25 +1517,51 @@ export default function ReviewsTab({
                       onDragEnd={handleDeliveryCardDragEnd}
                       className={`group rounded-2xl overflow-hidden border bg-white flex flex-col transition-all duration-150 select-none ${
                         isDragging
-                          ? 'opacity-45 scale-[0.97] border-dashed border-[#1A3A2B] shadow-none'
+                          ? 'opacity-40 scale-[0.96] border-dashed border-[#1A3A2B] ring-2 ring-[#1A3A2B]/30 shadow-none'
                           : isDropTarget
                           ? 'border-[#1A3A2B] ring-2 ring-[#1A3A2B] shadow-lg scale-[1.02] bg-[#EEF2F0]/40'
+                          : isSelected
+                          ? 'border-[#1A3A2B] ring-2 ring-[#1A3A2B]/70 shadow-md bg-[#EEF2F0]/25'
                           : item.is_pinned
                           ? 'border-amber-400 ring-1 ring-amber-400/20 hover:border-[#1A3A2B]/60'
                           : 'border-slate-200 hover:border-[#1A3A2B]/50 hover:shadow-sm'
                       }`}
                     >
-                      {/* Top Drag Handle & Order Number Strip */}
+                      {/* Top Drag Handle, Multi-Select Checkbox, Order Number & ↑1 / < > Controls */}
                       <div
                         title="คลิกลากเพื่อสลับลำดับรูป"
                         className={`px-2 py-1.5 border-b flex items-center justify-between gap-1 cursor-grab active:cursor-grabbing ${
-                          isDropTarget
+                          isSelected || isDropTarget
                             ? 'bg-[#EEF2F0] border-[#1A3A2B]/30'
                             : 'bg-[#FAFAFA] border-slate-100'
                         }`}
                       >
                         <div className="flex items-center gap-1 min-w-0">
-                          <GripVertical className="w-4 h-4 text-slate-400 group-hover:text-[#1A3A2B] shrink-0 transition-colors" />
+                          <button
+                            type="button"
+                            disabled={delSavingOrder || isBusy}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleSelectDelivery(item.id);
+                            }}
+                            aria-label={
+                              isSelected
+                                ? `ยกเลิกเลือกรูป #${globalPos}`
+                                : `เลือกรูป #${globalPos} เพื่อย้ายพร้อมกัน`
+                            }
+                            aria-pressed={isSelected}
+                            title={isSelected ? 'ยกเลิกเลือก' : 'ติ๊กเลือกเพื่อย้ายขึ้นบนสุดพร้อมกัน'}
+                            className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#1A3A2B] border-[#1A3A2B] text-white'
+                                : 'bg-white border-slate-300 hover:border-[#1A3A2B] text-transparent'
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          </button>
+
+                          <GripVertical className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#1A3A2B] shrink-0 transition-colors" />
+
                           <span
                             className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold leading-none ${
                               globalPos === 1
@@ -1420,15 +1573,31 @@ export default function ReviewsTab({
                           </span>
                         </div>
 
-                        {/* Subtle 1-click nudge arrows (handy on mobile/touch) */}
+                        {/* Quick Jump ↑1 + 1-click nudge arrows */}
                         <div className="flex items-center gap-0.5 shrink-0">
                           <button
                             type="button"
+                            disabled={globalPos === 1 || delSavingOrder || isBusy}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleMoveDeliveryToFirst(item.id);
+                            }}
+                            title="ย้ายขึ้นอันดับ #1 ทันที"
+                            aria-label={`ย้ายรูป #${globalPos} ขึ้นอันดับ 1`}
+                            className="h-6 px-1.5 rounded-md text-[10px] font-mono font-bold text-[#1A3A2B] bg-[#EEF2F0] hover:bg-[#1A3A2B] hover:text-white disabled:opacity-25 disabled:bg-transparent disabled:text-slate-400 inline-flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            ↑1
+                          </button>
+                          <button
+                            type="button"
                             disabled={visibleIdx === 0 || delSavingOrder || isBusy}
-                            onClick={() => handleNudgeDelivery(item.id, -1)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleNudgeDelivery(item.id, -1);
+                            }}
                             title="เลื่อนไปข้างหน้า 1 ตำแหน่ง"
                             aria-label={`เลื่อนรูปที่ #${globalPos} ไปข้างหน้า`}
-                            className="w-6 h-6 rounded-md text-slate-500 hover:text-[#1A3A2B] hover:bg-slate-200/70 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer"
+                            className="w-5 h-6 rounded-md text-slate-500 hover:text-[#1A3A2B] hover:bg-slate-200/70 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer"
                           >
                             <ChevronLeft className="w-3.5 h-3.5" />
                           </button>
@@ -1439,10 +1608,13 @@ export default function ReviewsTab({
                               delSavingOrder ||
                               isBusy
                             }
-                            onClick={() => handleNudgeDelivery(item.id, 1)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleNudgeDelivery(item.id, 1);
+                            }}
                             title="เลื่อนไปข้างหลัง 1 ตำแหน่ง"
                             aria-label={`เลื่อนรูปที่ #${globalPos} ไปข้างหลัง`}
-                            className="w-6 h-6 rounded-md text-slate-500 hover:text-[#1A3A2B] hover:bg-slate-200/70 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer"
+                            className="w-5 h-6 rounded-md text-slate-500 hover:text-[#1A3A2B] hover:bg-slate-200/70 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer"
                           >
                             <ChevronRight className="w-3.5 h-3.5" />
                           </button>
@@ -1463,7 +1635,16 @@ export default function ReviewsTab({
                         {isDropTarget && (
                           <div className="absolute inset-0 bg-[#1A3A2B]/20 flex items-center justify-center pointer-events-none">
                             <span className="px-2.5 py-1 rounded-full bg-[#1A3A2B] text-white text-[11px] font-bold font-heading shadow-md">
-                              วางที่นี่ (#{globalPos})
+                              สลับมาตำแหน่ง #{globalPos}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Selected order badge */}
+                        {isSelected && (
+                          <div className="absolute top-2 right-2 pointer-events-none">
+                            <span className="px-2 py-0.5 rounded-full bg-[#1A3A2B] text-white text-[10px] font-mono font-bold shadow-sm">
+                              เลือก #{selectedRank}
                             </span>
                           </div>
                         )}
@@ -1546,6 +1727,85 @@ export default function ReviewsTab({
               </div>
             )}
           </div>
+
+          {/* Sticky Bottom Action Bar (Multi-select Move to Top + Manual Batch Save / Cancel) */}
+          {(hasUnsavedOrder || validSelectedIds.length > 0) && (
+            <div
+              role="region"
+              aria-label="แถบเครื่องมือจัดลำดับรูป Delivery Gallery"
+              className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] max-w-4xl bg-[#111111]/95 backdrop-blur-md text-white border border-white/15 rounded-2xl shadow-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              {/* Left: Selection Actions / Unsaved Status */}
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                {validSelectedIds.length > 0 && (
+                  <>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-xs font-mono font-bold text-white shrink-0">
+                      เลือกแล้ว {validSelectedIds.length} รูป
+                    </span>
+                    <button
+                      type="button"
+                      disabled={delSavingOrder}
+                      onClick={handleMoveSelectedToTop}
+                      className="min-h-[40px] px-3.5 rounded-xl bg-[#1A3A2B] hover:bg-[#244E3A] border border-white/15 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading shrink-0 disabled:opacity-50"
+                    >
+                      <ArrowUpToLine className="w-4 h-4 shrink-0" />
+                      <span>ย้ายที่เลือกขึ้นบนสุด</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={delSavingOrder}
+                      onClick={() => setSelectedDeliveryIds([])}
+                      className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white/85 hover:text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer font-heading shrink-0 disabled:opacity-50"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>ล้างที่เลือก</span>
+                    </button>
+                  </>
+                )}
+
+                {hasUnsavedOrder && validSelectedIds.length === 0 && (
+                  <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-white/90">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
+                    <span>มีการปรับลำดับใหม่ (ยังไม่บันทึกลงหน้าเว็บจริง)</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Right: Batch Save & Cancel */}
+              {hasUnsavedOrder && (
+                <div className="flex items-center gap-2 shrink-0 justify-end">
+                  <button
+                    type="button"
+                    disabled={delSavingOrder}
+                    onClick={handleCancelDeliveryOrder}
+                    className="min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white/90 hover:text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading disabled:opacity-50"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>ยกเลิกการเรียง</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={delSavingOrder}
+                    onClick={() => void persistDeliveryOrder(orderedDeliveries)}
+                    className="min-h-[42px] px-5 rounded-xl bg-[#1A3A2B] hover:bg-[#244E3A] border border-emerald-400/30 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer font-heading shadow-md disabled:opacity-50"
+                  >
+                    {delSavingOrder ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>กำลังบันทึก...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4" />
+                        <span>บันทึกลำดับ</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
