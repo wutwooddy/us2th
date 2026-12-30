@@ -212,28 +212,30 @@ export default async function ArticlePage({ params }: PageProps) {
           </Link>
         </div>
 
-        <article className="bg-[#FDFCF9] border border-[var(--border-warm)] p-5 sm:p-8 lg:p-10 rounded-sm min-w-0">
+        <article className="bg-[#FFFFFF] sm:bg-[#FAF9F6] p-5 sm:p-9 lg:p-12 rounded-sm min-w-0">
           {/* Article Header Metadata */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm mb-5">
-            <span className="bg-[var(--brand-olive)] text-white px-2.5 py-1 rounded-none text-[11px] font-mono font-semibold uppercase tracking-widest">
-              {normalizedCategory}
-            </span>
-            {formattedDate && (
-              <span className="text-[var(--ink-muted)] inline-flex items-center gap-1.5 font-sans">
-                <Calendar className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-                {formattedDate}
+          <div className="max-w-[70ch] mx-auto">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm mb-5">
+              <span className="bg-[var(--brand-olive)] text-white px-2.5 py-1 rounded-none text-xs font-mono font-semibold uppercase tracking-widest">
+                {normalizedCategory}
               </span>
-            )}
-            <span className="text-[var(--ink-muted)] inline-flex items-center gap-1.5 font-sans">
-              <Clock className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
-              {article.read_time || '4 min read'}
-            </span>
-          </div>
+              {formattedDate && (
+                <span className="text-[var(--ink-muted)] inline-flex items-center gap-1.5 font-sans">
+                  <Calendar className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                  {formattedDate}
+                </span>
+              )}
+              <span className="text-[var(--ink-muted)] inline-flex items-center gap-1.5 font-sans">
+                <Clock className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+                {article.read_time || '4 min read'}
+              </span>
+            </div>
 
-          {/* Article Title */}
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[var(--ink-primary)] leading-[1.35] mb-6 font-heading break-words">
-            {article.title}
-          </h1>
+            {/* Article Title */}
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[var(--ink-primary)] leading-[1.38] mb-7 font-heading break-words">
+              {article.title}
+            </h1>
+          </div>
 
           {/* Featured Image / Facebook-Style Multi-Image Gallery + Lightbox */}
           <ArticleGalleryLightbox
@@ -243,73 +245,76 @@ export default async function ArticlePage({ params }: PageProps) {
             imageCredit={article.image_credit || null}
           />
 
-          {/* Excerpt Lead */}
-          {article.excerpt && (
-            <div className="border-l-2 border-[var(--brand-olive)] bg-[var(--surface-cream)] px-4 sm:px-5 py-3.5 rounded-none text-[#3D4138] text-[15px] sm:text-base leading-[1.75] mb-7 font-sans break-words">
-              {article.excerpt}
-            </div>
-          )}
-
-          {/* Content Body (flow-root ensures floated left/right images clear cleanly) */}
-          <div className="flow-root space-y-5">
-            {renderMarkdownBlocks(article.content || '')}
-          </div>
-
-          {/* Article Hashtags (if present) */}
-          {articleTags.length > 0 && (
-            <div className="mt-7 pt-5 border-t border-[var(--border-warm)] flex flex-wrap gap-2">
-              {articleTags.map((tag) => (
-                <span
-                  key={tag}
-                  className="px-3 py-1 rounded-full bg-[var(--brand-olive-soft)] border border-[var(--border-warm)] text-xs font-semibold text-[var(--brand-olive)] font-sans"
-                >
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {/* Optional Toggleable Release Specs Table */}
-          {shouldShowReleaseSpecs && (
-            <section
-              aria-label="ข้อมูลรุ่นสินค้า"
-              className="mt-8 sm:mt-10 rounded-sm border border-[var(--border-warm)] bg-[var(--surface-cream)] overflow-hidden"
-            >
-              <div className="px-4 sm:px-6 py-3.5 bg-[var(--surface-dark-olive)] text-[#F5F3EE] flex items-center justify-between gap-2">
-                <span className="text-xs sm:text-sm font-bold font-heading tracking-wide">
-                  ข้อมูลรุ่นสินค้า (Release Specs)
-                </span>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-[#C5D1AB]">
-                  SPEC SHEET
-                </span>
+          {/* Optimal Editorial Reading Measure (max-w-[70ch]) */}
+          <div className="max-w-[70ch] mx-auto">
+            {/* Excerpt Lead */}
+            {article.excerpt && (
+              <div className="border-l-2 border-[var(--brand-olive)] bg-[var(--surface-cream)] px-5 py-4 rounded-none text-[#3D4138] text-base sm:text-[17px] leading-[1.8] mb-8 font-sans break-words">
+                {article.excerpt}
               </div>
-              <dl className="divide-y divide-[var(--border-warm)]">
-                {specRows.map((row) => (
-                  <div
-                    key={row.label}
-                    className="px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4"
-                  >
-                    <dt className="text-xs sm:text-sm font-semibold text-[var(--ink-muted)] font-heading">
-                      {row.label}
-                    </dt>
-                    <dd
-                      className={`text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] break-words sm:text-right ${
-                        row.mono ? 'font-mono' : 'font-sans'
-                      }`}
-                    >
-                      {row.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
+            )}
 
-          {/* Automatic US2TH Conversion CTA Block */}
-          <ArticleCtaBlock
-            articleTitle={article.title}
-            modelName={article.model_name}
-          />
+            {/* Content Body (flow-root ensures floated left/right images clear cleanly) */}
+            <div className="flow-root space-y-6 text-base sm:text-[17px] leading-[1.8]">
+              {renderMarkdownBlocks(article.content || '')}
+            </div>
+
+            {/* Article Hashtags (if present) */}
+            {articleTags.length > 0 && (
+              <div className="mt-8 pt-6 border-t border-[var(--border-warm)] flex flex-wrap gap-2">
+                {articleTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-3 py-1 rounded-full bg-[var(--brand-olive-soft)] text-xs font-semibold text-[var(--brand-olive)] font-sans"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Optional Toggleable Release Specs Table */}
+            {shouldShowReleaseSpecs && (
+              <section
+                aria-label="ข้อมูลรุ่นสินค้า"
+                className="mt-8 sm:mt-10 rounded-sm border border-[var(--border-warm)] bg-[var(--surface-cream)] overflow-hidden"
+              >
+                <div className="px-4 sm:px-6 py-3.5 bg-[var(--surface-dark-olive)] text-[#F5F3EE] flex items-center justify-between gap-2">
+                  <span className="text-xs sm:text-sm font-bold font-heading tracking-wide">
+                    ข้อมูลรุ่นสินค้า (Release Specs)
+                  </span>
+                  <span className="text-xs font-mono uppercase tracking-widest text-[#C5D1AB]">
+                    SPEC SHEET
+                  </span>
+                </div>
+                <dl className="divide-y divide-[var(--border-warm)]">
+                  {specRows.map((row) => (
+                    <div
+                      key={row.label}
+                      className="px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4"
+                    >
+                      <dt className="text-xs sm:text-sm font-semibold text-[var(--ink-muted)] font-heading">
+                        {row.label}
+                      </dt>
+                      <dd
+                        className={`text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] break-words sm:text-right ${
+                          row.mono ? 'font-mono' : 'font-sans'
+                        }`}
+                      >
+                        {row.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+
+            {/* Automatic US2TH Conversion CTA Block */}
+            <ArticleCtaBlock
+              articleTitle={article.title}
+              modelName={article.model_name}
+            />
+          </div>
         </article>
 
         {/* US2TH Weekly Digest Newsletter Opt-in (PDPA Compliant) */}

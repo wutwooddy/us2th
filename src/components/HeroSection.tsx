@@ -233,14 +233,14 @@ export default function HeroSection({
         </div>
 
         {/* Dynamic Asymmetric Magazine Hero Grid (Left: Hero 7 cols | Right: Deals or LATEST + Tie-in 5 cols) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
-          {/* LEFT (7 cols): Featured Story Today (Balanced 492px on Desktop for symmetry) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+          {/* LEFT (7 cols): Featured Story Today (Balanced 520px on Desktop for symmetry) */}
           {featuredStory && (
             <Link
               href={`/journal/${featuredStory.slug}`}
-              className="lg:col-span-7 group relative block overflow-hidden rounded-sm bg-[var(--surface-dark-olive)] border border-[var(--border-warm)] hover:border-[var(--brand-olive)] transition-colors min-w-0 text-left"
+              className="lg:col-span-7 group relative block overflow-hidden rounded-sm bg-[var(--surface-dark-olive)] min-w-0 text-left"
             >
-              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[492px] overflow-hidden bg-[var(--surface-dark-card)]">
+              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[520px] overflow-hidden bg-[var(--surface-dark-card)]">
                 <SafeImage
                   src={featuredStory.img_url}
                   alt={featuredStory.title}
@@ -303,8 +303,8 @@ export default function HeroSection({
             </Link>
           )}
 
-          {/* RIGHT (5 cols): Live Deal Highlight (1–2 active deals) OR LATEST + Smart Tie-in (matched 492px height) */}
-          <div className="lg:col-span-5 lg:h-[492px] flex flex-col gap-3 min-w-0">
+          {/* RIGHT (5 cols): Live Deal Highlight (1–2 active deals) OR LATEST + Smart Tie-in (matched 520px height) */}
+          <div className="lg:col-span-5 lg:h-[520px] flex flex-col gap-3 min-w-0">
             {activeHighlightDeals.length > 0 ? (
               <>
                 <div className="flex items-center justify-between gap-2 px-1">
@@ -330,16 +330,16 @@ export default function HeroSection({
                     return (
                       <div
                         key={deal.id}
-                        className="group bg-[#FDFCF9] border border-[var(--border-warm)] hover:border-[var(--brand-olive)] rounded-sm p-4 sm:p-5 flex flex-col justify-between gap-3.5 flex-1 transition-colors min-w-0 text-left"
+                        className="group bg-[#FAF9F6] rounded-sm p-4 sm:p-5 flex flex-col justify-between gap-3.5 flex-1 transition-colors min-w-0 text-left"
                       >
                         <div
-                          className={`flex gap-3.5 min-w-0 ${
+                          className={`flex gap-4 min-w-0 ${
                             isSingle ? 'flex-col' : 'flex-row items-start'
                           }`}
                         >
                           <div
-                            className={`relative rounded-none overflow-hidden bg-[var(--surface-cream)] border border-[var(--border-warm)] shrink-0 ${
-                              isSingle ? 'w-full aspect-[16/10] lg:h-[200px]' : 'w-28 aspect-[4/3]'
+                            className={`relative rounded-none overflow-hidden bg-[var(--surface-cream)] shrink-0 ${
+                              isSingle ? 'w-full aspect-[16/10] lg:h-[208px]' : 'w-28 aspect-[4/3]'
                             }`}
                           >
                             <SafeImage
@@ -416,9 +416,9 @@ export default function HeroSection({
               </>
             ) : (
               /* Fallback when no active Flash Sale deals today: Compact LATEST list + Adaptive Smart Tie-in */
-              <div className="bg-[#FDFCF9] border border-[var(--border-warm)] rounded-sm p-4 flex flex-col h-full justify-between gap-3 flex-1 min-w-0 overflow-hidden">
+              <div className="bg-[#FAF9F6] rounded-sm p-5 flex flex-col h-full justify-between gap-3.5 flex-1 min-w-0 overflow-hidden">
                 <div className="min-w-0">
-                  <div className="flex items-center justify-between gap-2 pb-2.5 mb-1 border-b border-[var(--ink-primary)]/15">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 mb-1 border-b border-[var(--ink-primary)]/12">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className="w-2 h-2 rounded-full bg-[var(--brand-olive)] shrink-0"
@@ -440,14 +440,14 @@ export default function HeroSection({
                     </Link>
                   </div>
 
-                  <div className="divide-y divide-[var(--border-warm)]/75">
+                  <div className="divide-y divide-[var(--border-warm)]/65">
                     {fallbackStories.map((story) => (
                       <Link
                         key={story.id}
                         href={`/journal/${story.slug}`}
-                        className="group flex items-center gap-3 py-2 first:pt-2 last:pb-1 transition-colors min-w-0 text-left"
+                        className="group flex items-center gap-3.5 py-2.5 first:pt-2.5 last:pb-1 transition-colors min-w-0 text-left"
                       >
-                        <div className="relative w-[84px] aspect-[4/3] rounded-none overflow-hidden bg-[var(--surface-cream)] border border-[var(--border-warm)] shrink-0">
+                        <div className="relative w-[88px] aspect-[4/3] rounded-none overflow-hidden bg-[var(--surface-cream)] shrink-0">
                           <SafeImage
                             src={story.img_url}
                             alt={story.title}
@@ -459,7 +459,7 @@ export default function HeroSection({
                             className="pointer-events-none absolute inset-0 bg-black/[0.08] opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-500"
                           />
                         </div>
-                        <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
                             <span className="font-mono font-bold uppercase tracking-wider text-[var(--brand-olive)]">
                               {normalizeCategoryTag(story.category)}
@@ -469,7 +469,7 @@ export default function HeroSection({
                               {formatThaiArticleDate(story.created_at, story.date)}
                             </span>
                           </div>
-                          <h3 className="text-sm font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-snug line-clamp-2 font-heading break-words">
+                          <h3 className="text-[15px] sm:text-base font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-[1.45] line-clamp-2 font-heading break-words">
                             {story.title}
                           </h3>
                         </div>
@@ -505,14 +505,14 @@ export default function HeroSection({
           </div>
         </div>
 
-        {/* Compact 3-Pillar Trust Strip */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
-          <div className="bg-[#FDFCF9] border border-[var(--border-warm)] px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
+        {/* Airy 3-Pillar Trust Strip (Soft warm surface, no heavy border boxes) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 pt-2">
+          <div className="bg-[#FAF9F6] px-5 py-4 rounded-sm flex items-center gap-3.5 text-left min-w-0">
             <div className="w-9 h-9 rounded-sm bg-[var(--brand-olive-soft)] text-[var(--brand-olive)] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-snug">
+              <h3 className="text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] font-heading leading-snug">
                 การันตีของแท้ 100%
               </h3>
               <p className="text-[13px] text-[var(--ink-muted)] mt-0.5 leading-relaxed truncate">
@@ -521,12 +521,12 @@ export default function HeroSection({
             </div>
           </div>
 
-          <div className="bg-[#FDFCF9] border border-[var(--border-warm)] px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
-            <div className="w-9 h-9 rounded-sm bg-[var(--surface-cream)] border border-[var(--border-warm)]/70 text-[var(--ink-primary)] flex items-center justify-center font-mono font-black shrink-0">
+          <div className="bg-[#FAF9F6] px-5 py-4 rounded-sm flex items-center gap-3.5 text-left min-w-0">
+            <div className="w-9 h-9 rounded-sm bg-white text-[var(--ink-primary)] flex items-center justify-center font-mono font-black shrink-0">
               ฿
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-snug">
+              <h3 className="text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] font-heading leading-snug">
                 ราคาเหมาจ่ายเบ็ดเสร็จ
               </h3>
               <p className="text-[13px] text-[var(--ink-muted)] mt-0.5 leading-relaxed truncate">
@@ -535,12 +535,12 @@ export default function HeroSection({
             </div>
           </div>
 
-          <div className="bg-[#FDFCF9] border border-[var(--border-warm)] px-4 py-3.5 rounded-sm flex items-center gap-3 text-left min-w-0">
-            <div className="w-9 h-9 rounded-sm bg-[var(--surface-cream)] border border-[var(--border-warm)]/70 text-[var(--ink-primary)] flex items-center justify-center text-sm shrink-0">
+          <div className="bg-[#FAF9F6] px-5 py-4 rounded-sm flex items-center gap-3.5 text-left min-w-0">
+            <div className="w-9 h-9 rounded-sm bg-white text-[var(--ink-primary)] flex items-center justify-center text-sm shrink-0">
               ✈️
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-[var(--ink-primary)] font-heading leading-snug">
+              <h3 className="text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] font-heading leading-snug">
                 สั่งได้ทั่วโลก (USA / JP / EU / UK)
               </h3>
               <p className="text-[13px] text-[var(--ink-muted)] mt-0.5 leading-relaxed truncate">

@@ -37,13 +37,13 @@ export default function JournalArchiveClient({
   }, [articles, selectedCategory]);
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="space-y-7 sm:space-y-9">
       {/* Crisp Editorial Category Filter Bar (wraps cleanly on mobile, 44px touch targets) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b-2 border-[var(--ink-primary)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--ink-primary)]/15">
         <div
           role="tablist"
           aria-label="หมวดหมู่บทความ US2TH Journal"
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex flex-wrap items-center gap-2"
         >
           {availableCategories.map((cat) => {
             const isActive = selectedCategory === cat;
@@ -54,10 +54,10 @@ export default function JournalArchiveClient({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setSelectedCategory(cat)}
-                className={`min-h-[42px] px-3.5 py-1.5 rounded-sm text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                className={`min-h-[42px] px-4 py-1.5 rounded-sm text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[var(--brand-olive)] text-white border border-[var(--brand-olive)]'
-                    : 'bg-[#FDFCF9] text-[var(--ink-muted)] border border-[var(--border-warm)] hover:border-[var(--brand-olive)] hover:text-[var(--ink-primary)]'
+                    ? 'bg-[var(--brand-olive)] text-white'
+                    : 'bg-[#FAF9F6] text-[var(--ink-muted)] hover:bg-[var(--brand-olive-soft)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 {cat === 'ALL' ? `ALL (${articles.length})` : cat}
@@ -66,13 +66,13 @@ export default function JournalArchiveClient({
           })}
         </div>
 
-        <span className="text-[11px] font-mono uppercase tracking-widest text-[var(--ink-muted)]">
+        <span className="text-xs font-mono uppercase tracking-widest text-[var(--ink-muted)]">
           {filteredArticles.length} STORIES
         </span>
       </div>
 
       {filteredArticles.length === 0 ? (
-        <div className="py-12 text-center text-sm text-[var(--ink-muted)] bg-[#FDFCF9] border border-[var(--border-warm)] rounded-sm">
+        <div className="py-12 text-center text-sm text-[var(--ink-muted)] bg-[#FAF9F6] rounded-sm">
           ยังไม่มีบทความในหมวดหมู่นี้
         </div>
       ) : (

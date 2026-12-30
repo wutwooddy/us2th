@@ -130,6 +130,11 @@ dialog::backdrop {
   backdrop-filter: blur(6px);
 }
 
+.cookie-dialog::backdrop {
+  background-color: rgba(17, 17, 17, 0.55);
+  backdrop-filter: blur(3px);
+}
+
 /* Accessible reduced motion override */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -59,26 +59,26 @@ export default function MagazineSection({
   return (
     <section
       id="magazine"
-      className="w-full bg-[var(--surface-cream)] py-10 sm:py-14 lg:py-16 px-4 sm:px-6 lg:px-8 border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden"
+      className="w-full bg-[var(--surface-cream)] py-14 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-8 border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden"
     >
-      <div className="max-w-[1400px] mx-auto space-y-6 sm:space-y-8">
+      <div className="max-w-[1400px] mx-auto space-y-8 sm:space-y-10">
         {/* Crisp Editorial Masthead */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b-2 border-[var(--ink-primary)] pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--ink-primary)]/15 pb-5">
           <div className="min-w-0 text-left">
-            <span className="block text-xs font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.18em] mb-1">
+            <span className="block text-xs font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.18em] mb-1.5">
               US2TH EDITORIAL
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)] font-heading">
               US2TH Journal
             </h2>
-            <p className="text-[13px] sm:text-sm text-[var(--ink-muted)] mt-1 max-w-xl leading-relaxed font-sans">
+            <p className="text-sm sm:text-[15px] text-[var(--ink-muted)] mt-1.5 max-w-xl leading-relaxed font-sans">
               อัปเดตข่าวสนีกเกอร์ รุ่นเปิดตัวใหม่ เทรนด์สตรีทแวร์ และคู่มือเลือกไซส์สำหรับนักสะสม
             </p>
           </div>
 
           <Link
             href="/journal"
-            className="min-h-[44px] px-4 py-2 inline-flex items-center justify-center sm:justify-start gap-1.5 text-xs sm:text-sm font-bold text-[var(--ink-primary)] bg-[#FDFCF9] hover:bg-[var(--brand-olive)] hover:text-white border border-[var(--border-warm)] hover:border-[var(--brand-olive)] rounded-sm transition-colors font-heading shrink-0 self-start sm:self-auto group"
+            className="min-h-[44px] px-4 py-2 inline-flex items-center justify-center sm:justify-start gap-1.5 text-xs sm:text-sm font-bold text-[var(--ink-primary)] bg-[#FAF9F6] hover:bg-[var(--brand-olive)] hover:text-white rounded-sm transition-colors font-heading shrink-0 self-start sm:self-auto group"
           >
             <span>ดูบทความทั้งหมด</span>
             <ArrowRight className="w-4 h-4 text-[var(--brand-olive)] group-hover:text-white transition-colors" />

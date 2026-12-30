@@ -514,7 +514,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
         return (
           <h2
             key={index}
-            className="clear-both flow-root text-xl sm:text-2xl font-bold text-[var(--ink-primary)] font-heading leading-[1.35] pt-5 pb-0.5 break-words"
+            className="clear-both flow-root text-xl sm:text-2xl font-bold text-[var(--ink-primary)] font-heading leading-[1.45] pt-6 pb-1 break-words"
           >
             {renderInlineMarkdown(block.text, `h2-${index}`)}
           </h2>
@@ -524,7 +524,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
         return (
           <h3
             key={index}
-            className="clear-both flow-root text-lg sm:text-xl font-bold text-[var(--ink-primary)] font-heading leading-[1.4] pt-3 break-words"
+            className="clear-both flow-root text-lg sm:text-xl font-bold text-[var(--ink-primary)] font-heading leading-[1.5] pt-4 break-words"
           >
             {renderInlineMarkdown(block.text, `h3-${index}`)}
           </h3>
@@ -534,7 +534,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
         return (
           <blockquote
             key={index}
-            className="clear-both flow-root my-6 border-l-[3px] border-[var(--brand-olive)] bg-[var(--surface-cream)] pl-5 pr-4 py-4 rounded-none text-lg sm:text-xl italic font-medium text-[var(--ink-primary)] leading-relaxed font-heading break-words"
+            className="clear-both flow-root my-7 border-l-[3px] border-[var(--brand-olive)] bg-[var(--surface-cream)] pl-5 pr-4 py-4 rounded-none text-lg sm:text-xl italic font-medium text-[var(--ink-primary)] leading-[1.7] font-heading break-words"
           >
             {block.lines.map((line, lIdx) => (
               <React.Fragment key={lIdx}>
@@ -628,7 +628,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
         return (
           <ul
             key={index}
-            className="flow-root list-disc pl-5 space-y-2 text-[#353930] text-[15px] sm:text-base lg:text-[17px] leading-relaxed font-sans"
+            className="flow-root list-disc pl-5 space-y-2.5 text-[#353930] text-base sm:text-[17px] leading-[1.8] font-sans"
           >
             {block.items.map((item, liIdx) => (
               <li key={liIdx} className="break-words">
@@ -642,7 +642,7 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
         return (
           <ol
             key={index}
-            className="flow-root list-decimal pl-5 space-y-2 text-[#353930] text-[15px] sm:text-base lg:text-[17px] leading-relaxed font-sans"
+            className="flow-root list-decimal pl-5 space-y-2.5 text-[#353930] text-base sm:text-[17px] leading-[1.8] font-sans"
           >
             {block.items.map((item, liIdx) => (
               <li key={liIdx} className="break-words">
@@ -661,8 +661,8 @@ export function renderMarkdownBlocks(content: string): React.ReactNode[] {
             key={index}
             className={
               isLead
-                ? 'text-[var(--ink-primary)] text-[17px] sm:text-[18px] lg:text-[19px] leading-relaxed font-normal font-sans break-words'
-                : 'text-[#353930] text-[15px] sm:text-base lg:text-[17px] leading-relaxed font-sans break-words'
+                ? 'text-[var(--ink-primary)] text-[17px] sm:text-[18px] leading-[1.8] font-normal font-sans break-words'
+                : 'text-[#353930] text-base sm:text-[17px] leading-[1.8] font-sans break-words'
             }
           >
             {block.lines.map((line, lineIdx) => (

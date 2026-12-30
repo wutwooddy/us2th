@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Kanit, Sarabun } from "next/font/google";
 import AnalyticsProvider from "@/components/AnalyticsProvider";
+import CookieConsentBanner from "@/components/CookieConsentBanner";
 import "./globals.css";
 
 const kanit = Kanit({
@@ -45,6 +46,7 @@ export default function RootLayout({
     >
       <body className="bg-[var(--surface-cream)] text-[var(--ink-primary)] antialiased selection:bg-[var(--brand-olive)] selection:text-[var(--surface-cream)]">
         {children}
+        <CookieConsentBanner />
         <AnalyticsProvider gaId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID} />
       </body>
     </html>
