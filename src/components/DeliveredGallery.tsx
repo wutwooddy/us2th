@@ -13,6 +13,7 @@ export interface DeliveryItem {
   image_url: string | null;
   is_visible?: boolean;
   is_pinned?: boolean;
+  sort_order?: number | null;
   created_at?: string | null;
 }
 
@@ -76,9 +77,24 @@ export default function DeliveredGallery({
   initialDeliveries?: DeliveryItem[];
 }) {
   const photos = useMemo(() => {
-    const live = (initialDeliveries || []).filter(
-      (item) => item.is_visible !== false && Boolean(item.image_url?.trim())
-    );
+    const live = (initialDeliveries || [])
+      .filter((item) => item.is_visible !== false && Boolean(item.image_url?.trim()))
+      .slice()
+      .sort((a, b) => {
+        const orderA =
+          typeof a.sort_order === 'number' && Number.isFinite(a.sort_order)
+            ? a.sort_order
+            : Number.MAX_SAFE_INTEGER;
+        const orderB =
+          typeof b.sort_order === 'number' && Number.isFinite(b.sort_order)
+            ? b.sort_order
+            : Number.MAX_SAFE_INTEGER;
+        if (orderA !== orderB) return orderA - orderB;
+
+        const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
+        return (Number.isNaN(timeB) ? 0 : timeB) - (Number.isNaN(timeA) ? 0 : timeA);
+      });
     return live.length > 0 ? live : defaultDeliveredItems;
   }, [initialDeliveries]);
 

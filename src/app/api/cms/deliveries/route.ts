@@ -14,6 +14,7 @@ export interface DeliveryRecord {
   image_url: string | null;
   is_visible: boolean;
   is_pinned: boolean;
+  sort_order?: number | null;
   created_at: string;
 }
 
@@ -32,35 +33,73 @@ function isMissingTableError(error: { code?: string; message?: string } | null):
   );
 }
 
+function isMissingSortOrderColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === '42703' ||
+    error.code === 'PGRST204' ||
+    /sort_order/i.test(error.message || '')
+  );
+}
+
 export async function GET(request: NextRequest) {
   if (!isAuthorized(request)) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
-    const { data, error } = await supabaseAdmin
+    const primaryRes = await supabaseAdmin
       .from('deliveries')
       .select('*')
-      .order('is_pinned', { ascending: false })
+      .order('sort_order', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: false })
       .limit(200);
 
-    if (error) {
-      if (isMissingTableError(error)) {
-        return NextResponse.json({
-          success: true,
-          deliveries: [],
-          tableMissing: true,
-        });
-      }
-      return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    if (!primaryRes.error) {
+      return NextResponse.json({
+        success: true,
+        deliveries: (primaryRes.data || []) as DeliveryRecord[],
+        tableMissing: false,
+        sortOrderColumnMissing: false,
+      });
     }
 
-    return NextResponse.json({
-      success: true,
-      deliveries: (data || []) as DeliveryRecord[],
-      tableMissing: false,
-    });
+    if (isMissingTableError(primaryRes.error)) {
+      return NextResponse.json({
+        success: true,
+        deliveries: [],
+        tableMissing: true,
+        sortOrderColumnMissing: false,
+      });
+    }
+
+    if (isMissingSortOrderColumnError(primaryRes.error)) {
+      const fallbackRes = await supabaseAdmin
+        .from('deliveries')
+        .select('*')
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(200);
+
+      if (fallbackRes.error) {
+        return NextResponse.json(
+          { success: false, error: fallbackRes.error.message },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        deliveries: (fallbackRes.data || []) as DeliveryRecord[],
+        tableMissing: false,
+        sortOrderColumnMissing: true,
+      });
+    }
+
+    return NextResponse.json(
+      { success: false, error: primaryRes.error.message },
+      { status: 500 }
+    );
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'ไม่สามารถโหลดรูปส่งมอบได้';
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
@@ -135,6 +174,7 @@ export async function POST(request: NextRequest) {
     }
 
     revalidatePath('/');
+    revalidatePath('/journal');
     return NextResponse.json({
       success: true,
       count: data?.length ?? rows.length,
@@ -153,7 +193,69 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as Partial<DeliveryRecord> & { id?: number };
+    const body = (await request.json()) as Partial<DeliveryRecord> & {
+      id?: number;
+      orderedIds?: number[];
+    };
+
+    // Batch Drag-and-Drop Reorder Mode: { orderedIds: [id1, id2, ...] }
+    if (Array.isArray(body.orderedIds)) {
+      const uniqueOrderedIds = Array.from(
+        new Set(
+          body.orderedIds.filter(
+            (id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0
+          )
+        )
+      );
+
+      if (uniqueOrderedIds.length === 0) {
+        return NextResponse.json(
+          { success: false, error: 'ไม่พบรายการลำดับรูปที่ต้องการบันทึก' },
+          { status: 400 }
+        );
+      }
+
+      const CHUNK_SIZE = 10;
+      for (let i = 0; i < uniqueOrderedIds.length; i += CHUNK_SIZE) {
+        const chunk = uniqueOrderedIds.slice(i, i + CHUNK_SIZE);
+        const results = await Promise.all(
+          chunk.map((id, offset) =>
+            supabaseAdmin
+              .from('deliveries')
+              .update({ sort_order: i + offset + 1 })
+              .eq('id', id)
+          )
+        );
+
+        const failed = results.find((r) => r.error);
+        if (failed?.error) {
+          if (isMissingSortOrderColumnError(failed.error)) {
+            return NextResponse.json(
+              {
+                success: false,
+                sortOrderColumnMissing: true,
+                error:
+                  'ยังไม่ได้เพิ่มคอลัมน์ sort_order ในตาราง landing.deliveries กรุณารันคำสั่ง SQL เพิ่มคอลัมน์ใน Supabase ก่อนบันทึกลำดับ',
+              },
+              { status: 400 }
+            );
+          }
+          return NextResponse.json(
+            { success: false, error: failed.error.message },
+            { status: 500 }
+          );
+        }
+      }
+
+      revalidatePath('/');
+      revalidatePath('/journal');
+      return NextResponse.json({
+        success: true,
+        updatedCount: uniqueOrderedIds.length,
+      });
+    }
+
+    // Single-Item Update Mode
     if (!body.id) {
       return NextResponse.json(
         { success: false, error: 'ไม่พบรหัสรายการที่ต้องการแก้ไข' },
@@ -171,6 +273,9 @@ export async function PATCH(request: NextRequest) {
     }
     if (body.is_visible !== undefined) updatePayload.is_visible = Boolean(body.is_visible);
     if (body.is_pinned !== undefined) updatePayload.is_pinned = Boolean(body.is_pinned);
+    if (body.sort_order !== undefined && typeof body.sort_order === 'number' && Number.isFinite(body.sort_order)) {
+      updatePayload.sort_order = Math.trunc(body.sort_order);
+    }
 
     const { data, error } = await supabaseAdmin
       .from('deliveries')
@@ -184,6 +289,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     revalidatePath('/');
+    revalidatePath('/journal');
     return NextResponse.json({ success: true, delivery: data });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'อัปเดตรายการไม่สำเร็จ';
@@ -223,6 +329,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     revalidatePath('/');
+    revalidatePath('/journal');
     return NextResponse.json({ success: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'ลบรูปไม่สำเร็จ';

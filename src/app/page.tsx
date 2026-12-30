@@ -50,7 +50,7 @@ export default async function Home() {
         .from('deliveries')
         .select('*')
         .eq('is_visible', true)
-        .order('is_pinned', { ascending: false })
+        .order('sort_order', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false })
         .limit(60),
     ]);
@@ -74,6 +74,17 @@ export default async function Home() {
 
     if (!deliveriesRes.error && deliveriesRes.data && deliveriesRes.data.length > 0) {
       initialDeliveries = deliveriesRes.data as DeliveryItem[];
+    } else if (deliveriesRes.error && /sort_order/i.test(deliveriesRes.error.message || '')) {
+      const fallbackDeliveries = await supabase
+        .from('deliveries')
+        .select('*')
+        .eq('is_visible', true)
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(60);
+      if (!fallbackDeliveries.error && fallbackDeliveries.data && fallbackDeliveries.data.length > 0) {
+        initialDeliveries = fallbackDeliveries.data as DeliveryItem[];
+      }
     }
   } catch (err) {
     console.error('Error prefetching homepage data from Supabase:', err);

@@ -56,7 +56,7 @@ export default async function JournalArchivePage() {
         .from('deliveries')
         .select('*')
         .eq('is_visible', true)
-        .order('is_pinned', { ascending: false })
+        .order('sort_order', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false })
         .limit(8),
     ]);
@@ -71,6 +71,17 @@ export default async function JournalArchivePage() {
     }
     if (!deliveriesRes.error && deliveriesRes.data && deliveriesRes.data.length > 0) {
       deliveries = deliveriesRes.data as DeliveryItem[];
+    } else if (deliveriesRes.error && /sort_order/i.test(deliveriesRes.error.message || '')) {
+      const fallbackDeliveries = await supabase
+        .from('deliveries')
+        .select('*')
+        .eq('is_visible', true)
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(8);
+      if (!fallbackDeliveries.error && fallbackDeliveries.data && fallbackDeliveries.data.length > 0) {
+        deliveries = fallbackDeliveries.data as DeliveryItem[];
+      }
     }
   } catch (err) {
     console.error('Error loading articles for /journal:', err);

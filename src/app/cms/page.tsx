@@ -219,6 +219,7 @@ export default function Us2thCmsPage() {
   const [reviewsTableMissing, setReviewsTableMissing] = useState(false);
   const [deliveries, setDeliveries] = useState<DeliveryRecord[]>([]);
   const [deliveriesTableMissing, setDeliveriesTableMissing] = useState(false);
+  const [deliveriesSortOrderMissing, setDeliveriesSortOrderMissing] = useState(false);
   const [loadingList, setLoadingList] = useState(false);
   const [loadingInquiries, setLoadingInquiries] = useState(false);
   const [loadingReviews, setLoadingReviews] = useState(false);
@@ -340,11 +341,13 @@ export default function Us2thCmsPage() {
     try {
       const res = await fetch('/api/cms/deliveries', {
         headers: { 'x-admin-password': keyToUse },
+        cache: 'no-store',
       });
       const data = await res.json();
       if (res.ok && data.success) {
         setDeliveries(Array.isArray(data.deliveries) ? data.deliveries : []);
         setDeliveriesTableMissing(Boolean(data.tableMissing));
+        setDeliveriesSortOrderMissing(Boolean(data.sortOrderColumnMissing));
       }
     } catch (err) {
       console.error('Error fetching deliveries:', err);
@@ -2778,6 +2781,7 @@ export default function Us2thCmsPage() {
             deliveries={deliveries}
             loadingDeliveries={loadingDeliveries}
             deliveriesTableMissing={deliveriesTableMissing}
+            deliveriesSortOrderMissing={deliveriesSortOrderMissing}
             adminPassword={activeAdminPassword}
             onRefreshReviews={() => void fetchReviews()}
             onRefreshDeliveries={() => void fetchDeliveries()}

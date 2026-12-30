@@ -19,6 +19,9 @@ import {
   ShieldCheck,
   UploadCloud,
   Loader2,
+  GripVertical,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import type { ReviewRecord } from '@/app/api/cms/reviews/route';
 import type { DeliveryRecord } from '@/app/api/cms/deliveries/route';
@@ -33,6 +36,7 @@ interface ReviewsTabProps {
   deliveries: DeliveryRecord[];
   loadingDeliveries: boolean;
   deliveriesTableMissing: boolean;
+  deliveriesSortOrderMissing?: boolean;
   adminPassword: string;
   onRefreshReviews: () => void;
   onRefreshDeliveries: () => void;
@@ -53,6 +57,7 @@ export default function ReviewsTab({
   deliveries,
   loadingDeliveries,
   deliveriesTableMissing,
+  deliveriesSortOrderMissing = false,
   adminPassword,
   onRefreshReviews,
   onRefreshDeliveries,
@@ -94,6 +99,24 @@ export default function ReviewsTab({
   } | null>(null);
   const [delBusyId, setDelBusyId] = useState<number | null>(null);
   const [delFilter, setDelFilter] = useState<'all' | 'visible' | 'hidden' | 'pinned'>('all');
+  const [optimisticOrder, setOptimisticOrder] = useState<{
+    base: DeliveryRecord[];
+    list: DeliveryRecord[];
+  } | null>(null);
+  const [draggedDeliveryId, setDraggedDeliveryId] = useState<number | null>(null);
+  const [dragOverDeliveryId, setDragOverDeliveryId] = useState<number | null>(null);
+  const [delSavingOrder, setDelSavingOrder] = useState(false);
+  const [delOrderDirty, setDelOrderDirty] = useState(false);
+  const [delOrderError, setDelOrderError] = useState<string | null>(null);
+  const [delSortOrderMissingLocal, setDelSortOrderMissingLocal] = useState(false);
+
+  const orderedDeliveries = useMemo(
+    () =>
+      optimisticOrder && optimisticOrder.base === deliveries
+        ? optimisticOrder.list
+        : deliveries,
+    [optimisticOrder, deliveries]
+  );
 
   // --- Computed counts & filters: Reviews ---
   const revCounts = useMemo(() => {
@@ -129,22 +152,30 @@ export default function ReviewsTab({
     let visible = 0;
     let hidden = 0;
     let pinned = 0;
-    for (const d of deliveries) {
+    for (const d of orderedDeliveries) {
       if (d.is_visible) visible += 1;
       else hidden += 1;
       if (d.is_pinned) pinned += 1;
     }
-    return { all: deliveries.length, visible, hidden, pinned };
-  }, [deliveries]);
+    return { all: orderedDeliveries.length, visible, hidden, pinned };
+  }, [orderedDeliveries]);
+
+  const deliveryPositionMap = useMemo(() => {
+    const map = new Map<number, number>();
+    orderedDeliveries.forEach((item, index) => {
+      map.set(item.id, index + 1);
+    });
+    return map;
+  }, [orderedDeliveries]);
 
   const filteredDeliveries = useMemo(() => {
-    return deliveries.filter((d) => {
+    return orderedDeliveries.filter((d) => {
       if (delFilter === 'visible' && !d.is_visible) return false;
       if (delFilter === 'hidden' && d.is_visible) return false;
       if (delFilter === 'pinned' && !d.is_pinned) return false;
       return true;
     });
-  }, [deliveries, delFilter]);
+  }, [orderedDeliveries, delFilter]);
 
   // --- Review handlers ---
   const resetReviewForm = () => {
@@ -463,6 +494,119 @@ export default function ReviewsTab({
     } finally {
       setDelBusyId(null);
     }
+  };
+
+  const persistDeliveryOrder = async (nextList: DeliveryRecord[]) => {
+    if (!adminPassword || nextList.length === 0) return;
+    setDelSavingOrder(true);
+    setDelOrderError(null);
+    try {
+      const res = await fetch('/api/cms/deliveries', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': adminPassword,
+        },
+        body: JSON.stringify({ orderedIds: nextList.map((d) => d.id) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        if (data.sortOrderColumnMissing) {
+          setDelSortOrderMissingLocal(true);
+        }
+        throw new Error(data.error || 'ไม่สามารถบันทึกลำดับรูปได้');
+      }
+      setDelOrderDirty(false);
+      setDelSortOrderMissingLocal(false);
+      setDelOrderError(null);
+      onToast(`บันทึกลำดับรูป Delivery Gallery (${nextList.length} รูป) และอัปเดตหน้าแรกแล้ว!`);
+      onRefreshDeliveries();
+    } catch (err) {
+      setDelOrderDirty(true);
+      setDelOrderError(
+        err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการบันทึกลำดับรูป'
+      );
+    } finally {
+      setDelSavingOrder(false);
+    }
+  };
+
+  const reorderDeliveriesByIds = (sourceId: number, targetId: number) => {
+    if (sourceId === targetId) return;
+    const fromIdx = orderedDeliveries.findIndex((item) => item.id === sourceId);
+    const toIdx = orderedDeliveries.findIndex((item) => item.id === targetId);
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+
+    const nextList = [...orderedDeliveries];
+    const [moved] = nextList.splice(fromIdx, 1);
+    nextList.splice(toIdx, 0, moved);
+    const withUpdatedOrder = nextList.map((item, idx) => ({
+      ...item,
+      sort_order: idx + 1,
+    }));
+
+    setOptimisticOrder({ base: deliveries, list: withUpdatedOrder });
+    setDelOrderDirty(true);
+    void persistDeliveryOrder(withUpdatedOrder);
+  };
+
+  const handleNudgeDelivery = (itemId: number, direction: -1 | 1) => {
+    if (delSavingOrder || delBusyId !== null) return;
+    const visibleIdx = filteredDeliveries.findIndex((item) => item.id === itemId);
+    const targetIdx = visibleIdx + direction;
+    if (visibleIdx === -1 || targetIdx < 0 || targetIdx >= filteredDeliveries.length) return;
+    const targetItem = filteredDeliveries[targetIdx];
+    reorderDeliveriesByIds(itemId, targetItem.id);
+  };
+
+  const handleDeliveryCardDragStart = (
+    e: React.DragEvent<HTMLDivElement>,
+    itemId: number
+  ) => {
+    if (delSavingOrder || delBusyId !== null) {
+      e.preventDefault();
+      return;
+    }
+    setDraggedDeliveryId(itemId);
+    setDragOverDeliveryId(null);
+    e.dataTransfer.effectAllowed = 'move';
+    try {
+      e.dataTransfer.setData('text/plain', String(itemId));
+    } catch {
+      // Ignore browser dataTransfer restrictions
+    }
+  };
+
+  const handleDeliveryCardDragOver = (
+    e: React.DragEvent<HTMLDivElement>,
+    targetId: number
+  ) => {
+    if (draggedDeliveryId === null) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverDeliveryId !== targetId) {
+      setDragOverDeliveryId(targetId);
+    }
+  };
+
+  const handleDeliveryCardDrop = (
+    e: React.DragEvent<HTMLDivElement>,
+    targetId: number
+  ) => {
+    if (draggedDeliveryId === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const sourceId = draggedDeliveryId;
+    setDraggedDeliveryId(null);
+    setDragOverDeliveryId(null);
+    if (sourceId !== targetId) {
+      reorderDeliveriesByIds(sourceId, targetId);
+    }
+  };
+
+  const handleDeliveryCardDragEnd = () => {
+    setDraggedDeliveryId(null);
+    setDragOverDeliveryId(null);
   };
 
   return (
@@ -999,16 +1143,19 @@ export default function ReviewsTab({
             {/* Drag & Drop Multi-File Dropzone */}
             <div
               onDragOver={(e) => {
+                if (draggedDeliveryId !== null) return;
                 e.preventDefault();
                 e.stopPropagation();
                 setDelDragActive(true);
               }}
               onDragLeave={(e) => {
+                if (draggedDeliveryId !== null) return;
                 e.preventDefault();
                 e.stopPropagation();
                 setDelDragActive(false);
               }}
               onDrop={(e) => {
+                if (draggedDeliveryId !== null) return;
                 e.preventDefault();
                 e.stopPropagation();
                 setDelDragActive(false);
@@ -1113,40 +1260,95 @@ export default function ReviewsTab({
             </div>
           </div>
 
-          {/* Bottom: Visual Photo Grid for Quick Pin / Hide / Delete */}
+          {/* Bottom: Visual Photo Grid with Drag & Drop Reordering + Quick Pin / Hide / Delete */}
           <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-5 min-w-0">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
               <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-900 font-heading">
-                  รูปใน Delivery Gallery ทั้งหมด ({filteredDeliveries.length})
-                </h2>
-                <p className="text-xs text-slate-500 font-medium">
-                  กดปักหมุดเพื่อดันรูปไว้ด้านหน้า กดซ่อน หรือกดลบรูปทิ้งได้ทันที
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 font-heading">
+                    รูปใน Delivery Gallery ทั้งหมด ({filteredDeliveries.length})
+                  </h2>
+                  {delSavingOrder && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#EEF2F0] border border-[#1A3A2B]/25 text-[#1A3A2B] text-xs font-bold font-heading">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      กำลังบันทึกลำดับ...
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 font-medium mt-0.5">
+                  คลิกลากสลับตำแหน่งการ์ดรูปภาพเพื่อจัดลำดับการแสดงผลหน้าเว็บจริงได้ทันที (#1 จะโชว์เป็นรูปแรกสุด)
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-                {[
-                  { id: 'all' as const, label: `ทั้งหมด (${delCounts.all})` },
-                  { id: 'visible' as const, label: `แสดง (${delCounts.visible})` },
-                  { id: 'hidden' as const, label: `ซ่อน (${delCounts.hidden})` },
-                  { id: 'pinned' as const, label: `ปักหมุด (${delCounts.pinned})` },
-                ].map((f) => (
+              <div className="flex flex-wrap items-center gap-2">
+                {delOrderDirty && !delSavingOrder && (
                   <button
-                    key={f.id}
                     type="button"
-                    onClick={() => setDelFilter(f.id)}
-                    className={`min-h-[42px] px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer font-heading ${
-                      delFilter === f.id
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
-                    }`}
+                    onClick={() => void persistDeliveryOrder(orderedDeliveries)}
+                    className="min-h-[42px] px-4 rounded-xl bg-[#1A3A2B] hover:bg-[#132B20] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer font-heading shadow-xs"
                   >
-                    {f.label}
+                    <Save className="w-3.5 h-3.5" />
+                    <span>บันทึกลำดับ</span>
                   </button>
-                ))}
+                )}
+
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
+                  {[
+                    { id: 'all' as const, label: `ทั้งหมด (${delCounts.all})` },
+                    { id: 'visible' as const, label: `แสดง (${delCounts.visible})` },
+                    { id: 'hidden' as const, label: `ซ่อน (${delCounts.hidden})` },
+                    { id: 'pinned' as const, label: `ปักหมุด (${delCounts.pinned})` },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setDelFilter(f.id)}
+                      className={`min-h-[42px] px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer font-heading ${
+                        delFilter === f.id
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
+
+            {(deliveriesSortOrderMissing || delSortOrderMissingLocal) && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-4 text-xs sm:text-sm font-semibold space-y-1">
+                <div className="flex items-center gap-2 font-bold">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>ยังไม่ได้เพิ่มคอลัมน์ sort_order ในตาราง landing.deliveries</span>
+                </div>
+                <p className="text-xs font-normal leading-relaxed">
+                  กรุณารันคำสั่ง{' '}
+                  <code className="font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200">
+                    ALTER TABLE landing.deliveries ADD COLUMN IF NOT EXISTS sort_order INTEGER DEFAULT 0;
+                  </code>{' '}
+                  ใน Supabase SQL Editor เพื่อให้การลากจัดลำดับบันทึกลงฐานข้อมูลได้ครับ
+                </p>
+              </div>
+            )}
+
+            {delOrderError && (
+              <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-3.5 text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+                  <span className="break-words">{delOrderError}</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={delSavingOrder}
+                  onClick={() => void persistDeliveryOrder(orderedDeliveries)}
+                  className="min-h-[36px] px-3 rounded-lg bg-[#1A3A2B] hover:bg-[#132B20] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer font-heading shrink-0"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>ลองบันทึกอีกครั้ง</span>
+                </button>
+              </div>
+            )}
 
             {loadingDeliveries ? (
               <div className="text-center py-10 text-sm font-bold text-slate-400">
@@ -1163,30 +1365,111 @@ export default function ReviewsTab({
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                {filteredDeliveries.map((item) => {
+                {filteredDeliveries.map((item, visibleIdx) => {
                   const isBusy = delBusyId === item.id;
+                  const globalPos = deliveryPositionMap.get(item.id) ?? visibleIdx + 1;
+                  const isDragging = draggedDeliveryId === item.id;
+                  const isDropTarget =
+                    draggedDeliveryId !== null &&
+                    draggedDeliveryId !== item.id &&
+                    dragOverDeliveryId === item.id;
 
                   return (
                     <div
                       key={item.id}
-                      className={`rounded-2xl overflow-hidden border bg-white flex flex-col transition-all ${
-                        item.is_pinned
-                          ? 'border-amber-400 ring-2 ring-amber-400/20'
-                          : 'border-slate-200'
+                      draggable={!delSavingOrder && delBusyId === null}
+                      onDragStart={(e) => handleDeliveryCardDragStart(e, item.id)}
+                      onDragOver={(e) => handleDeliveryCardDragOver(e, item.id)}
+                      onDragEnter={(e) => handleDeliveryCardDragOver(e, item.id)}
+                      onDragLeave={() => {
+                        if (dragOverDeliveryId === item.id) {
+                          setDragOverDeliveryId(null);
+                        }
+                      }}
+                      onDrop={(e) => handleDeliveryCardDrop(e, item.id)}
+                      onDragEnd={handleDeliveryCardDragEnd}
+                      className={`group rounded-2xl overflow-hidden border bg-white flex flex-col transition-all duration-150 select-none ${
+                        isDragging
+                          ? 'opacity-45 scale-[0.97] border-dashed border-[#1A3A2B] shadow-none'
+                          : isDropTarget
+                          ? 'border-[#1A3A2B] ring-2 ring-[#1A3A2B] shadow-lg scale-[1.02] bg-[#EEF2F0]/40'
+                          : item.is_pinned
+                          ? 'border-amber-400 ring-1 ring-amber-400/20 hover:border-[#1A3A2B]/60'
+                          : 'border-slate-200 hover:border-[#1A3A2B]/50 hover:shadow-sm'
                       }`}
                     >
-                      <div className="relative aspect-square bg-slate-100 overflow-hidden">
+                      {/* Top Drag Handle & Order Number Strip */}
+                      <div
+                        title="คลิกลากเพื่อสลับลำดับรูป"
+                        className={`px-2 py-1.5 border-b flex items-center justify-between gap-1 cursor-grab active:cursor-grabbing ${
+                          isDropTarget
+                            ? 'bg-[#EEF2F0] border-[#1A3A2B]/30'
+                            : 'bg-[#FAFAFA] border-slate-100'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1 min-w-0">
+                          <GripVertical className="w-4 h-4 text-slate-400 group-hover:text-[#1A3A2B] shrink-0 transition-colors" />
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold leading-none ${
+                              globalPos === 1
+                                ? 'bg-[#1A3A2B] text-white'
+                                : 'bg-slate-900 text-white'
+                            }`}
+                          >
+                            #{globalPos}
+                          </span>
+                        </div>
+
+                        {/* Subtle 1-click nudge arrows (handy on mobile/touch) */}
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={visibleIdx === 0 || delSavingOrder || isBusy}
+                            onClick={() => handleNudgeDelivery(item.id, -1)}
+                            title="เลื่อนไปข้างหน้า 1 ตำแหน่ง"
+                            aria-label={`เลื่อนรูปที่ #${globalPos} ไปข้างหน้า`}
+                            className="w-6 h-6 rounded-md text-slate-500 hover:text-[#1A3A2B] hover:bg-slate-200/70 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <ChevronLeft className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={
+                              visibleIdx === filteredDeliveries.length - 1 ||
+                              delSavingOrder ||
+                              isBusy
+                            }
+                            onClick={() => handleNudgeDelivery(item.id, 1)}
+                            title="เลื่อนไปข้างหลัง 1 ตำแหน่ง"
+                            aria-label={`เลื่อนรูปที่ #${globalPos} ไปข้างหลัง`}
+                            className="w-6 h-6 rounded-md text-slate-500 hover:text-[#1A3A2B] hover:bg-slate-200/70 disabled:opacity-25 flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="relative aspect-square bg-slate-100 overflow-hidden cursor-grab active:cursor-grabbing">
                         <SafeImage
                           src={item.image_url}
                           alt={item.title || `Delivery #${item.id}`}
                           loading="lazy"
-                          className={`w-full h-full object-cover ${
+                          className={`w-full h-full object-cover pointer-events-none ${
                             item.is_visible ? '' : 'opacity-45 grayscale'
                           }`}
                         />
 
+                        {/* Drop target indicator overlay */}
+                        {isDropTarget && (
+                          <div className="absolute inset-0 bg-[#1A3A2B]/20 flex items-center justify-center pointer-events-none">
+                            <span className="px-2.5 py-1 rounded-full bg-[#1A3A2B] text-white text-[11px] font-bold font-heading shadow-md">
+                              วางที่นี่ (#{globalPos})
+                            </span>
+                          </div>
+                        )}
+
                         {/* Status badges */}
-                        <div className="absolute top-2 left-2 flex flex-wrap gap-1">
+                        <div className="absolute top-2 left-2 flex flex-wrap gap-1 pointer-events-none">
                           {item.is_pinned && (
                             <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold inline-flex items-center gap-0.5 shadow-xs">
                               <Pin className="w-2.5 h-2.5" />
@@ -1205,13 +1488,13 @@ export default function ReviewsTab({
                       <div className="p-2 bg-slate-50 border-t border-slate-100 grid grid-cols-3 gap-1.5">
                         <button
                           type="button"
-                          disabled={isBusy}
-                          title={item.is_pinned ? 'เลิกปักหมุด' : 'ปักหมุดไว้ด้านหน้า'}
+                          disabled={isBusy || delSavingOrder}
+                          title={item.is_pinned ? 'เลิกปักหมุด' : 'ปักหมุดเด่น'}
                           onClick={() =>
                             void handleQuickPatchDelivery(
                               item,
                               { is_pinned: !item.is_pinned },
-                              item.is_pinned ? 'เลิกปักหมุดรูปแล้ว' : 'ปักหมุดรูปไว้ด้านหน้าแล้ว'
+                              item.is_pinned ? 'เลิกปักหมุดรูปแล้ว' : 'ปักหมุดรูปเด่นแล้ว'
                             )
                           }
                           className={`min-h-[38px] rounded-lg border flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 ${
@@ -1225,7 +1508,7 @@ export default function ReviewsTab({
 
                         <button
                           type="button"
-                          disabled={isBusy}
+                          disabled={isBusy || delSavingOrder}
                           title={item.is_visible ? 'ซ่อนจากหน้าแรก' : 'แสดงบนหน้าแรก'}
                           onClick={() =>
                             void handleQuickPatchDelivery(
@@ -1249,7 +1532,7 @@ export default function ReviewsTab({
 
                         <button
                           type="button"
-                          disabled={isBusy}
+                          disabled={isBusy || delSavingOrder}
                           title="ลบรูปนี้"
                           onClick={() => void handleDeleteDelivery(item)}
                           className="min-h-[38px] rounded-lg bg-white hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40"
