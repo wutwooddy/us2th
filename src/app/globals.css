@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  /* US2TH Editorial Streetwear Palette (60 / 30 / 10) */
-  --surface-cream: #F5F3EE;
-  --surface-dark-olive: #141712;
-  --surface-dark-card: #1C2019;
-  --ink-primary: #232620;
-  --ink-muted: #5C6055;
-  --border-warm: #DCD8CE;
-  --brand-olive: #4A5335;
-  --brand-olive-hover: #3B432A;
-  --brand-olive-soft: #E8EAE2;
+  /* US2TH Luxury Editorial Palette (Gallery White + Sharp Black + Deep Forest Green) */
+  --surface-cream: #FAFAFA;
+  --surface-dark-olive: #111111;
+  --surface-dark-card: #1A1A1A;
+  --ink-primary: #111111;
+  --ink-muted: #666666;
+  --border-warm: #E5E5E5;
+  --brand-olive: #1E3A2F;
+  --brand-olive-hover: #142820;
+  --brand-olive-soft: #EEF2F0;
 
   /* Base Document Defaults */
   --background: var(--surface-cream);
@@ -19,7 +19,7 @@
 }
 
 @theme inline {
-  /* Editorial Streetwear Theme Tokens */
+  /* Luxury Editorial Theme Tokens */
   --color-surface-cream: var(--surface-cream);
   --color-surface-dark-olive: var(--surface-dark-olive);
   --color-surface-dark-card: var(--surface-dark-card);
@@ -32,16 +32,16 @@
 
   /* Semantic Aliases */
   --color-canvas: var(--surface-cream);
-  --color-surface: #FDFCF9;
-  --color-surface-subtle: #ECE9E1;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F2F2F2;
   --color-surface-hover: var(--brand-olive-soft);
   --color-border: var(--border-warm);
-  --color-border-subtle: #E6E2D9;
-  --color-border-hover: #B9B4A7;
+  --color-border-subtle: #EDEDED;
+  --color-border-hover: #CCCCCC;
 
   /* High-legibility Text Hierarchy */
   --color-text-primary: var(--ink-primary);
-  --color-text-secondary: #3D4138;
+  --color-text-secondary: #333333;
   --color-text-muted: var(--ink-muted);
 
   /* Typography Stacks */
@@ -76,13 +76,13 @@
 
   ::selection {
     background-color: var(--brand-olive);
-    color: var(--surface-cream);
+    color: #FFFFFF;
   }
 }
 
 /* Clean Minimal Scrollbar */
 :root {
-  scrollbar-color: #B4B0A4 var(--surface-cream);
+  scrollbar-color: #C4C4C4 var(--surface-cream);
 }
 
 ::-webkit-scrollbar {
@@ -95,7 +95,7 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #B4B0A4;
+  background: #C4C4C4;
   border-radius: 9999px;
 }
 
@@ -126,7 +126,7 @@ dialog::backdrop {
 }
 
 .lightbox-dialog::backdrop {
-  background-color: rgba(20, 23, 18, 0.92);
+  background-color: rgba(17, 17, 17, 0.92);
   backdrop-filter: blur(6px);
 }
 
