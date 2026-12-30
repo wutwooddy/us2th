@@ -165,14 +165,14 @@ export default function NewsletterSignup({
     return (
       <aside
         aria-label="สมัครรับข่าวสาร US2TH Weekly Digest"
-        className={`rounded-sm bg-[#F5F4EF] border border-[#E5E2DA] p-3 text-left space-y-2 ${className}`}
+        className={`rounded-sm bg-[#F5F4EF] border border-[#E5E2DA] p-3.5 text-left space-y-2 ${className}`}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[13px] font-mono font-bold uppercase tracking-[0.07em] text-[#1A3A2B]">
-            <Mail className="w-3.5 h-3.5 shrink-0" />
+          <span className="inline-flex items-center gap-1.5 text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B]">
+            <Mail className="w-4 h-4 shrink-0" />
             <span>WEEKLY DIGEST</span>
           </span>
-          <span className="text-[13px] font-mono font-semibold tracking-[0.06em] text-[#4A4A4A]">FREE</span>
+          <span className="text-sm font-mono font-semibold tracking-[0.04em] text-[#4A4A4A]">FREE</span>
         </div>
 
         <p className="text-sm font-bold text-[#111111] leading-snug font-heading">
@@ -198,12 +198,12 @@ export default function NewsletterSignup({
                 if (status.kind !== 'idle') setStatus({ kind: 'idle' });
               }}
               placeholder="กรอกอีเมลของคุณ..."
-              className="flex-1 min-w-0 h-9 bg-[#FFFFFF] border border-[#E5E2DA] focus:border-[#1A3A2B] rounded-md px-2.5 text-[13px] text-[#111111] placeholder-[#6B6860] outline-none transition-colors font-sans disabled:opacity-60"
+              className="flex-1 min-w-0 h-9 bg-[#FFFFFF] border border-[#E5E2DA] focus:border-[#1A3A2B] rounded-md px-2.5 text-sm text-[#111111] placeholder-[#6B6860] outline-none transition-colors font-sans disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={submitting}
-              className="h-9 px-3 bg-[#1A3A2B] hover:bg-[#132B20] disabled:opacity-60 text-white text-[13px] font-semibold rounded-md inline-flex items-center justify-center gap-1 transition-colors font-heading shrink-0 cursor-pointer tactile-btn"
+              className="h-9 px-3 bg-[#1A3A2B] hover:bg-[#132B20] disabled:opacity-60 text-white text-sm font-semibold rounded-md inline-flex items-center justify-center gap-1 transition-colors font-heading shrink-0 cursor-pointer tactile-btn"
             >
               {submitting ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -216,7 +216,7 @@ export default function NewsletterSignup({
             </button>
           </div>
 
-          <p className="text-xs text-[#4A4A4A] leading-snug font-sans">
+          <p className="text-sm text-[#4A4A4A] leading-snug font-sans">
             {PDPA_NOTICE}
           </p>
         </form>
@@ -237,14 +237,14 @@ export default function NewsletterSignup({
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-8">
           <div className="space-y-1.5 max-w-xl min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-[13px] sm:text-sm font-mono font-bold uppercase tracking-[0.08em] text-[#1A3A2B]">
+            <span className="inline-flex items-center gap-1.5 text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B]">
               <Mail className="w-4 h-4 shrink-0" />
               <span>US2TH WEEKLY DIGEST</span>
             </span>
             <h3 className="text-lg sm:text-xl font-bold text-[#111111] font-heading leading-snug">
               รับสรุปข่าวสนีกเกอร์และดีลของแรร์ส่งตรงเข้าอีเมลทุกสัปดาห์
             </h3>
-            <p className="text-sm text-[#4A4A4A] font-sans leading-relaxed">
+            <p className="text-[15px] sm:text-base text-[#4A4A4A] font-sans leading-relaxed">
               คัดเฉพาะรุ่นน่าสะสม ดรอปสำคัญ และโปรโมชั่นราคาเหมาจ่ายจบหน้าบ้าน ไม่มีสแปม
             </p>
           </div>
@@ -289,7 +289,7 @@ export default function NewsletterSignup({
                   )}
                 </button>
               </div>
-              <p className="text-[13px] text-[#4A4A4A] font-sans">
+              <p className="text-sm text-[#4A4A4A] font-sans">
                 {PDPA_NOTICE}
               </p>
             </form>
@@ -314,7 +314,7 @@ export default function NewsletterSignup({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
             {/* Left: Editorial Pitch + 3 Value Bullets */}
             <div className="lg:col-span-7 space-y-3.5 min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-[13px] sm:text-sm font-mono font-bold uppercase tracking-[0.08em] text-[#D3DFB9]">
+              <div className="inline-flex items-center gap-1.5 text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#D3DFB9]">
                 <Mail className="w-4 h-4 shrink-0" />
                 <span>US2TH WEEKLY DIGEST</span>
               </div>
@@ -323,11 +323,11 @@ export default function NewsletterSignup({
                 รับสรุปข่าวสนีกเกอร์และดีลของ Rare ส่งตรงเข้าอีเมลทุกสัปดาห์
               </h4>
 
-              <p className="text-sm text-white/85 leading-relaxed font-sans">
+              <p className="text-[15px] sm:text-base text-white/90 leading-relaxed font-sans">
                 ฉบับย่อสำหรับสายสะสม คัดเฉพาะดรอปสำคัญ รุ่นลิมิเต็ด และราคาเหมาจ่ายจบหน้าบ้านจากทีมงาน US2TH
               </p>
 
-              <ul className="space-y-2 pt-1 text-[13px] sm:text-sm text-white/95 font-sans">
+              <ul className="space-y-2 pt-1 text-sm sm:text-[15px] text-white/95 font-sans">
                 {DIGEST_HIGHLIGHTS.map((point) => (
                   <li key={point} className="flex items-center gap-2">
                     <span className="w-4 h-4 rounded-full bg-white/12 text-[#C5D1AB] inline-flex items-center justify-center shrink-0">
@@ -342,7 +342,7 @@ export default function NewsletterSignup({
             {/* Right: Crisp Form + PDPA + Quick Concierge Links */}
             <div className="lg:col-span-5 bg-white/[0.07] border border-white/15 rounded-sm p-4 sm:p-5 space-y-3.5 min-w-0">
               <form onSubmit={handleSubmit} noValidate className="space-y-2.5">
-                <label htmlFor={inputId} className="block text-[13px] font-semibold text-white/95 font-heading">
+                <label htmlFor={inputId} className="block text-sm font-semibold text-white/95 font-heading">
                   สมัครรับข่าวฟรี (สัปดาห์ละ 1 ฉบับ)
                 </label>
                 <input
@@ -378,14 +378,14 @@ export default function NewsletterSignup({
                     </>
                   )}
                 </button>
-                <p className="text-[13px] text-white/85 font-sans leading-relaxed">
+                <p className="text-sm text-white/85 font-sans leading-relaxed">
                   {PDPA_NOTICE}
                 </p>
               </form>
 
               {renderFeedback(true)}
 
-              <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-[13px] sm:text-sm font-heading">
+              <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-sm font-heading">
                 <Link
                   href="/#inquiry"
                   className="inline-flex items-center gap-1 text-[#C5D1AB] hover:text-white font-semibold transition-colors"
@@ -422,11 +422,11 @@ export default function NewsletterSignup({
       >
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2 border-b border-[#E5E2DA] pb-2.5">
-            <span className="inline-flex items-center gap-1.5 text-[13px] sm:text-sm font-mono font-bold uppercase tracking-[0.07em] text-[#1A3A2B]">
-              <Mail className="w-3.5 h-3.5 shrink-0" />
+            <span className="inline-flex items-center gap-1.5 text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B]">
+              <Mail className="w-4 h-4 shrink-0" />
               <span>US2TH WEEKLY DIGEST</span>
             </span>
-            <span className="text-[13px] font-mono font-semibold uppercase tracking-[0.06em] text-[#4A4A4A]">
+            <span className="text-sm font-mono font-semibold uppercase tracking-[0.04em] text-[#4A4A4A]">
               FREE
             </span>
           </div>
@@ -435,11 +435,11 @@ export default function NewsletterSignup({
             ไม่พลาดทุกดรอปสำคัญ — รับสรุปข่าวสนีกเกอร์และดีลของแรร์
           </h4>
 
-          <p className="text-sm text-[#4A4A4A] leading-relaxed font-sans">
+          <p className="text-[15px] sm:text-base text-[#4A4A4A] leading-relaxed font-sans">
             อัปเดตรุ่นลิมิเต็ดเปิดตัวใหม่และดีลของแท้ 100% คัดสรรโดยทีมงาน US2TH
           </p>
 
-          <ul className="space-y-1.5 text-[13px] sm:text-sm text-[#333333] font-sans">
+          <ul className="space-y-1.5 text-sm sm:text-[15px] text-[#333333] font-sans">
             {DIGEST_HIGHLIGHTS.map((point) => (
               <li key={point} className="flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 text-[#1A3A2B] shrink-0 stroke-[2.5]" />
@@ -487,14 +487,14 @@ export default function NewsletterSignup({
                 </>
               )}
             </button>
-            <p className="text-[13px] text-[#4A4A4A] font-sans leading-relaxed">
+            <p className="text-sm text-[#4A4A4A] font-sans leading-relaxed">
               {PDPA_NOTICE}
             </p>
           </form>
 
           {renderFeedback(true)}
 
-          <div className="pt-2.5 border-t border-[#E5E2DA] flex flex-wrap items-center justify-between gap-2 text-[13px] sm:text-sm font-heading">
+          <div className="pt-2.5 border-t border-[#E5E2DA] flex flex-wrap items-center justify-between gap-2 text-sm font-heading">
             <Link
               href="/#inquiry"
               className="inline-flex items-center gap-1 text-[#111111] hover:text-[#1A3A2B] font-semibold transition-colors"
@@ -533,7 +533,7 @@ export default function NewsletterSignup({
     >
       <div className="space-y-5">
         <div className="space-y-2">
-          <span className="inline-flex items-center gap-1.5 text-[13px] sm:text-sm font-mono font-bold uppercase tracking-[0.08em] text-[#1A3A2B]">
+          <span className="inline-flex items-center gap-1.5 text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B]">
             <Mail className="w-4 h-4 shrink-0" />
             <span>US2TH WEEKLY DIGEST</span>
           </span>
@@ -583,7 +583,7 @@ export default function NewsletterSignup({
             </button>
           </div>
 
-          <p className="text-[13px] text-[#4A4A4A] font-sans leading-relaxed">
+          <p className="text-sm text-[#4A4A4A] font-sans leading-relaxed">
             {PDPA_NOTICE}
           </p>
         </form>

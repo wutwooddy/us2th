@@ -276,7 +276,7 @@ export default function EditorialNewsFeed({
             latestArticles.length > 0 ? 'lg:order-2 lg:col-span-7' : 'lg:col-span-12'
           }`}
         >
-          <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[548px] overflow-hidden bg-[var(--surface-dark-card)]">
+          <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[560px] overflow-hidden bg-[var(--surface-dark-card)]">
             {/* Slide Link Surface */}
             <Link
               key={currentHero.id}
@@ -302,12 +302,12 @@ export default function EditorialNewsFeed({
 
               {/* Top-Left Category & Highlight Badge */}
               <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-2 z-10 pr-24">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-none bg-[var(--brand-olive)] text-white text-[13px] font-mono font-bold uppercase tracking-[0.06em] shadow-xs">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-none bg-[var(--brand-olive)] text-white text-sm font-mono font-bold uppercase tracking-[0.04em] shadow-xs">
                   <Flame className="w-3.5 h-3.5" />
                   {heroCategory}
                 </span>
                 {slideCount > 1 && (
-                  <span className="px-2.5 py-1 rounded-none bg-[#141712]/75 backdrop-blur-xs border border-white/15 text-[#F5F3EE]/95 text-[13px] font-mono font-semibold tracking-[0.06em]">
+                  <span className="px-2.5 py-1 rounded-none bg-[#141712]/75 backdrop-blur-xs border border-white/15 text-[#F5F3EE]/95 text-sm font-mono font-semibold tracking-[0.04em]">
                     {activeSlide + 1} / {slideCount}
                   </span>
                 )}
@@ -315,7 +315,7 @@ export default function EditorialNewsFeed({
 
               {/* Bottom Overlay Content */}
               <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 lg:p-7 pb-12 sm:pb-14 z-10 flex flex-col gap-2">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] sm:text-sm text-[#F5F3EE]/90 font-sans">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-[#F5F3EE]/90 font-sans">
                   {heroDate && <span>{heroDate}</span>}
                   {heroDate && (
                     <span className="text-white/45" aria-hidden="true">
@@ -393,11 +393,11 @@ export default function EditorialNewsFeed({
           </div>
         </div>
 
-        {/* 1B. FLIPPED LEFT COLUMN (5 cols on Desktop via lg:order-1, exact 548px height symmetry) */}
+        {/* 1B. FLIPPED LEFT COLUMN (5 cols on Desktop via lg:order-1, exact 560px height symmetry) */}
         {latestArticles.length > 0 && (
           <aside
             aria-label="ข่าวล่าสุด"
-            className="lg:order-1 lg:col-span-5 lg:h-[548px] bg-[#FAF9F6] rounded-sm p-5 flex flex-col justify-between gap-3.5 min-w-0 overflow-hidden"
+            className="lg:order-1 lg:col-span-5 lg:h-[560px] bg-[#FAF9F6] rounded-sm p-5 flex flex-col justify-between gap-3.5 min-w-0 overflow-hidden"
           >
             <div className="space-y-3 min-w-0">
               <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--ink-primary)]/12">
@@ -406,10 +406,10 @@ export default function EditorialNewsFeed({
                     className="w-2 h-2 rounded-full bg-[var(--brand-olive)] shrink-0"
                     aria-hidden="true"
                   />
-                  <span className="text-[13px] sm:text-sm font-mono font-bold uppercase tracking-[0.07em] text-[var(--ink-primary)]">
+                  <span className="text-sm font-mono font-bold uppercase tracking-[0.04em] text-[var(--ink-primary)]">
                     LATEST
                   </span>
-                  <span className="text-[13px] text-[#4A4A4A] font-sans truncate">
+                  <span className="text-sm text-[#4A4A4A] font-sans truncate">
                     ข่าวอัปเดตล่าสุด
                   </span>
                 </div>
@@ -417,13 +417,13 @@ export default function EditorialNewsFeed({
                 {showViewAllInLatest ? (
                   <Link
                     href="/journal"
-                    className="text-[13px] sm:text-sm font-bold text-[var(--brand-olive)] hover:text-[var(--brand-olive-hover)] inline-flex items-center gap-0.5 shrink-0 font-heading whitespace-nowrap"
+                    className="text-sm font-bold text-[var(--brand-olive)] hover:text-[var(--brand-olive-hover)] inline-flex items-center gap-0.5 shrink-0 font-heading whitespace-nowrap"
                   >
                     <span>ทั้งหมด</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 ) : (
-                  <span className="text-[13px] font-mono font-semibold uppercase tracking-[0.06em] text-[#4A4A4A] shrink-0">
+                  <span className="text-sm font-mono font-semibold uppercase tracking-[0.04em] text-[#4A4A4A] shrink-0">
                     {latestArticles.length} STORIES
                   </span>
                 )}
@@ -446,8 +446,8 @@ export default function EditorialNewsFeed({
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px]">
-                      <span className="font-mono font-bold uppercase tracking-[0.06em] text-[var(--brand-olive)]">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
+                      <span className="font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B]">
                         {normalizeCategoryTag(sideLeadStory.category)}
                       </span>
                       <span className="text-[#C4C0B5]" aria-hidden="true">
@@ -458,7 +458,7 @@ export default function EditorialNewsFeed({
                       </span>
                     </div>
 
-                    <h4 className="text-base sm:text-[17px] font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-[1.45] line-clamp-2 font-heading break-words">
+                    <h4 className="text-base sm:text-[17px] font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-snug line-clamp-2 font-heading break-words">
                       {sideLeadStory.title}
                     </h4>
                   </div>
@@ -485,10 +485,10 @@ export default function EditorialNewsFeed({
                       </div>
 
                       <div className="space-y-1 min-w-0">
-                        <span className="block text-[13px] font-mono font-bold uppercase tracking-[0.06em] text-[var(--brand-olive)] truncate">
+                        <span className="block text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B] truncate">
                           {normalizeCategoryTag(article.category)}
                         </span>
-                        <h4 className="text-[15px] sm:text-base font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-[1.45] line-clamp-2 font-heading break-words">
+                        <h4 className="text-[15px] sm:text-base font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-snug line-clamp-2 font-heading break-words">
                           {article.title}
                         </h4>
                       </div>
@@ -530,17 +530,17 @@ export default function EditorialNewsFeed({
         <section aria-label="ไฮไลต์เด่นทรงวงกลม" className="space-y-4">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--border-warm)] pb-3">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[13px] sm:text-sm font-mono font-bold uppercase tracking-[0.08em] text-[var(--brand-olive)] shrink-0">
+              <span className="text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B] shrink-0">
                 HIGHLIGHT PICKS
               </span>
               <span className="text-[#C4C0B5]" aria-hidden="true">
                 /
               </span>
-              <h3 className="text-sm sm:text-base font-bold text-[var(--ink-primary)] font-heading truncate">
+              <h3 className="text-base font-bold text-[var(--ink-primary)] font-heading truncate">
                 รุ่นฮิตและข่าวเด่นน่าสนใจ
               </h3>
             </div>
-            <span className="text-[13px] sm:text-sm font-mono font-semibold uppercase tracking-[0.07em] text-[#4A4A4A] shrink-0">
+            <span className="text-sm font-mono font-semibold uppercase tracking-[0.04em] text-[#4A4A4A] shrink-0">
               QUICK BROWSE
             </span>
           </div>
@@ -556,7 +556,7 @@ export default function EditorialNewsFeed({
                 <Link
                   key={`circle-${item.id}`}
                   href={`/journal/${item.slug}`}
-                  className="group snap-start shrink-0 w-[132px] sm:w-auto flex flex-col items-center text-center gap-2.5 min-w-0"
+                  className="group snap-start shrink-0 w-[136px] sm:w-auto flex flex-col items-center text-center gap-2.5 min-w-0"
                 >
                   {/* Circular Editorial Frame with Ring + Smooth Hover Zoom */}
                   <div className="relative w-[104px] h-[104px] sm:w-[122px] sm:h-[122px] lg:w-[136px] lg:h-[136px] aspect-square rounded-full overflow-hidden bg-[#FDFCF9] border border-[var(--border-warm)] ring-0 ring-offset-2 ring-offset-[var(--surface-cream)] group-hover:ring-2 group-hover:ring-[var(--brand-olive)] group-active:ring-2 group-active:ring-[var(--brand-olive)] transition-all duration-300">
@@ -570,10 +570,10 @@ export default function EditorialNewsFeed({
                   </div>
 
                   <div className="space-y-1 w-full px-0.5">
-                    <span className="block text-[13px] font-mono font-bold uppercase tracking-[0.06em] text-[var(--brand-olive)] truncate">
+                    <span className="block text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B] truncate">
                       {badge}
                     </span>
-                    <h4 className="text-[15px] sm:text-base font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] group-active:text-[var(--brand-olive)] transition-colors leading-[1.45] line-clamp-2 font-heading break-words">
+                    <h4 className="text-[15px] sm:text-base font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] group-active:text-[var(--brand-olive)] transition-colors leading-snug line-clamp-2 font-heading break-words">
                       {item.title}
                     </h4>
                   </div>
@@ -598,7 +598,7 @@ export default function EditorialNewsFeed({
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-1.5 h-7 rounded-full bg-[var(--brand-olive)] shrink-0" aria-hidden="true" />
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-[13px] sm:text-sm font-mono font-bold uppercase tracking-[0.08em] text-[#D3DFB9]">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#D3DFB9]">
                     <Sparkles className="w-3.5 h-3.5" />
                     DARK EDITION • CURATED PICKS
                   </span>
@@ -608,7 +608,7 @@ export default function EditorialNewsFeed({
                 </div>
               </div>
 
-              <span className="px-3 py-1 bg-[var(--brand-olive)] text-[#F5F3EE] text-[13px] sm:text-sm font-mono font-bold uppercase tracking-[0.07em]">
+              <span className="px-3 py-1 bg-[var(--brand-olive)] text-[#F5F3EE] text-sm font-mono font-bold uppercase tracking-[0.04em]">
                 US2TH SPOTLIGHT
               </span>
             </div>
@@ -638,26 +638,26 @@ export default function EditorialNewsFeed({
                           aria-hidden="true"
                           className="absolute inset-0 bg-gradient-to-t from-[#141712]/50 via-transparent to-transparent"
                         />
-                        <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-none bg-[var(--brand-olive)] text-[#F5F3EE] text-[13px] font-mono font-bold uppercase tracking-[0.06em] shadow-xs">
+                        <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-none bg-[var(--brand-olive)] text-[#F5F3EE] text-sm font-mono font-bold uppercase tracking-[0.04em] shadow-xs">
                           {category}
                         </span>
                       </div>
 
                       <div className="p-4 sm:p-5 space-y-2">
-                        <div className="flex items-center gap-2 text-[13px] text-[#C8CDC0] font-sans">
+                        <div className="flex items-center gap-2 text-sm text-[#D0D5C8] font-sans">
                           <span>{dateLabel}</span>
                           <span className="text-[#5F6658]">•</span>
                           <span>{article.read_time || '4 min read'}</span>
                         </div>
 
-                        <h4 className="text-base sm:text-lg font-bold !text-[#F5F3EE] group-hover:text-[#D3DFB9] transition-colors leading-[1.45] line-clamp-2 font-heading break-words">
+                        <h4 className="text-lg font-bold !text-[#F5F3EE] group-hover:text-[#D3DFB9] transition-colors leading-snug line-clamp-2 font-heading break-words">
                           {article.title}
                         </h4>
                       </div>
                     </div>
 
-                    <div className="px-4 sm:px-5 pb-4 pt-2.5 border-t border-white/10 flex items-center justify-between text-[13px] sm:text-sm">
-                      <span className="font-mono font-bold uppercase tracking-[0.07em] text-[#D3DFB9] group-hover:text-[#F5F3EE] transition-colors">
+                    <div className="px-4 sm:px-5 pb-4 pt-2.5 border-t border-white/10 flex items-center justify-between text-sm">
+                      <span className="font-mono font-bold uppercase tracking-[0.04em] text-[#D3DFB9] group-hover:text-[#F5F3EE] transition-colors">
                         READ STORY
                       </span>
                       <ArrowUpRight className="w-4 h-4 text-[#D3DFB9] group-hover:text-[#F5F3EE] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
@@ -677,7 +677,7 @@ export default function EditorialNewsFeed({
         <div className="space-y-8 sm:space-y-10">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--border-warm)] pb-3">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[13px] sm:text-sm font-mono font-bold uppercase tracking-[0.08em] text-[var(--brand-olive)] shrink-0">
+              <span className="text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B] shrink-0">
                 MAGAZINE FEED
               </span>
               <span className="text-[#C4C0B5]" aria-hidden="true">
@@ -687,20 +687,20 @@ export default function EditorialNewsFeed({
                 {moreHeading}
               </h3>
             </div>
-            <span className="text-[13px] sm:text-sm font-mono font-medium text-[#4A4A4A] shrink-0">
+            <span className="text-sm font-mono font-medium text-[#4A4A4A] shrink-0">
               {magazineArticles.length} บทความ
             </span>
           </div>
 
-          {/* 3A. Asymmetric Lead Block (7-col Featured Story w/ Excerpt + 5-col Clean Image-Led Pair without Excerpt) */}
+          {/* 3A. Asymmetric Lead Block (7-col Featured Story w/ Excerpt + 5-col Balanced Pair w/ Excerpt) */}
           {hasAsymmetricLead && asymLeadFeature && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-              {/* Left 7 cols: Wide Editorial Feature Card (Keeps Excerpt for Featured Pick) */}
+              {/* Left 7 cols: Wide Editorial Feature Card */}
               <Link
                 href={`/journal/${asymLeadFeature.slug}`}
                 className="lg:col-span-7 group flex flex-col h-auto lg:h-full bg-[#FAF9F6] rounded-sm overflow-hidden transition-colors text-left min-w-0"
               >
-                <div className="relative aspect-[16/10] lg:aspect-auto lg:flex-1 lg:min-h-[320px] w-full overflow-hidden bg-[var(--surface-cream)]">
+                <div className="relative aspect-[16/10] lg:aspect-auto lg:flex-1 lg:min-h-[340px] w-full overflow-hidden bg-[var(--surface-cream)]">
                   <SafeImage
                     src={asymLeadFeature.img_url}
                     alt={asymLeadFeature.title}
@@ -708,32 +708,32 @@ export default function EditorialNewsFeed({
                     className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
                   />
                   <HoverTintOverlay variant="emerald" />
-                  <span className="absolute top-3.5 left-3.5 z-10 px-2.5 py-1 rounded-none bg-[#1A3A2B] text-white text-[13px] font-mono font-bold uppercase tracking-[0.06em]">
+                  <span className="absolute top-3.5 left-3.5 z-10 px-2.5 py-1 rounded-none bg-[#1A3A2B] text-white text-sm font-mono font-bold uppercase tracking-[0.04em]">
                     {normalizeCategoryTag(asymLeadFeature.category)}
                   </span>
                 </div>
 
                 <div className="p-5 sm:p-6 lg:p-7 flex flex-col gap-3.5 shrink-0 min-w-0">
                   <div className="space-y-2.5 min-w-0">
-                    <div className="flex items-center gap-2 text-[13px] sm:text-sm text-[#4A4A4A] font-sans">
+                    <div className="flex items-center gap-2 text-sm text-[#4A4A4A] font-sans">
                       <span>
                         {formatThaiArticleDate(asymLeadFeature.created_at, asymLeadFeature.date)}
                       </span>
                       <span className="text-[#C4C0B5]">•</span>
                       <span>{asymLeadFeature.read_time || '4 min read'}</span>
                     </div>
-                    <h4 className="text-xl sm:text-2xl font-bold text-[#111111] group-hover:text-[#1A3A2B] transition-colors leading-[1.42] line-clamp-2 font-heading break-words">
+                    <h4 className="text-xl sm:text-2xl font-bold text-[#111111] group-hover:text-[#1A3A2B] transition-colors leading-snug line-clamp-2 font-heading break-words">
                       {asymLeadFeature.title}
                     </h4>
                     {asymLeadFeature.excerpt && (
-                      <p className="text-sm sm:text-[15px] text-[#4A4A4A] leading-[1.7] line-clamp-3 font-sans break-words">
+                      <p className="text-[15px] sm:text-base text-[#4A4A4A] leading-relaxed line-clamp-3 font-sans break-words">
                         {asymLeadFeature.excerpt}
                       </p>
                     )}
                   </div>
 
-                  <div className="pt-3 border-t border-[#E5E2DA]/70 flex items-center justify-between text-[13px] sm:text-sm">
-                    <span className="font-mono font-semibold text-[#4A4A4A] uppercase tracking-[0.07em]">
+                  <div className="pt-3 border-t border-[#E5E2DA]/70 flex items-center justify-between text-sm">
+                    <span className="font-mono font-semibold text-[#4A4A4A] uppercase tracking-[0.04em]">
                       FEATURED PICK
                     </span>
                     <span className="inline-flex items-center gap-1 font-bold text-[#111111] group-hover:text-[#1A3A2B] font-heading">
@@ -744,7 +744,7 @@ export default function EditorialNewsFeed({
                 </div>
               </Link>
 
-              {/* Right 5 cols: 2 Clean Image-Led Secondary Cards (No Excerpt — Full-Bleed Photo + Tag + Bold Thai Title) */}
+              {/* Right 5 cols: 2 Balanced Secondary Cards with Full Excerpt Fill (matches Featured height cleanly) */}
               <div className="lg:col-span-5 flex flex-col gap-6 min-w-0">
                 {asymSidePair.map((article) => {
                   const category = normalizeCategoryTag(article.category);
@@ -756,7 +756,7 @@ export default function EditorialNewsFeed({
                       href={`/journal/${article.slug}`}
                       className="group h-auto lg:flex-1 flex flex-col sm:flex-row lg:flex-row items-stretch bg-[#FAF9F6] rounded-sm overflow-hidden transition-colors text-left min-w-0"
                     >
-                      <div className="relative w-full sm:w-48 lg:w-[46%] aspect-[16/10] sm:aspect-[4/3] lg:aspect-auto lg:min-h-[210px] overflow-hidden bg-[var(--surface-cream)] shrink-0">
+                      <div className="relative w-full sm:w-48 lg:w-[44%] aspect-[16/10] sm:aspect-[4/3] lg:aspect-auto lg:min-h-[250px] overflow-hidden bg-[var(--surface-cream)] shrink-0">
                         <SafeImage
                           src={article.img_url}
                           alt={article.title}
@@ -766,10 +766,10 @@ export default function EditorialNewsFeed({
                         <HoverTintOverlay variant="emerald" />
                       </div>
 
-                      <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-4 min-w-0">
+                      <div className="p-4 sm:p-5 flex flex-col justify-between flex-1 gap-3.5 min-w-0">
                         <div className="space-y-2 min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[13px] sm:text-sm">
-                            <span className="font-mono font-bold uppercase tracking-[0.06em] text-[#1A3A2B]">
+                          <div className="flex flex-wrap items-center gap-1.5 text-sm">
+                            <span className="font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B]">
                               {category}
                             </span>
                             <span className="text-[#C4C0B5]" aria-hidden="true">
@@ -777,12 +777,17 @@ export default function EditorialNewsFeed({
                             </span>
                             <span className="text-[#4A4A4A] font-sans">{dateLabel}</span>
                           </div>
-                          <h4 className="text-base sm:text-lg font-bold text-[#111111] group-hover:text-[#1A3A2B] transition-colors leading-[1.48] line-clamp-3 font-heading break-words">
+                          <h4 className="text-lg font-bold text-[#111111] group-hover:text-[#1A3A2B] transition-colors leading-snug line-clamp-2 font-heading break-words">
                             {article.title}
                           </h4>
+                          {article.excerpt && (
+                            <p className="text-[15px] sm:text-base text-[#4A4A4A] leading-relaxed line-clamp-3 sm:line-clamp-4 lg:line-clamp-5 font-sans break-words">
+                              {article.excerpt}
+                            </p>
+                          )}
                         </div>
 
-                        <div className="pt-3 border-t border-[#E5E2DA]/65 flex items-center justify-between text-[13px] sm:text-sm">
+                        <div className="pt-3 border-t border-[#E5E2DA]/65 flex items-center justify-between text-sm">
                           <span className="text-[#4A4A4A] font-sans">
                             {article.read_time || '4 min read'}
                           </span>
@@ -824,14 +829,14 @@ export default function EditorialNewsFeed({
                         <HoverTintOverlay variant="emerald" />
                       </div>
                       <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex items-center gap-1.5 text-[13px]">
-                          <span className="font-mono font-bold uppercase tracking-[0.06em] text-[var(--brand-olive)]">
+                        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+                          <span className="font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B]">
                             {category}
                           </span>
                           <span className="text-[#C4C0B5]">•</span>
                           <span className="text-[#4A4A4A] font-sans">{dateLabel}</span>
                         </div>
-                        <h4 className="text-base font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] leading-[1.48] line-clamp-2 font-heading break-words">
+                        <h4 className="text-base font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] leading-snug line-clamp-2 font-heading break-words">
                           {article.title}
                         </h4>
                       </div>
@@ -851,8 +856,8 @@ export default function EditorialNewsFeed({
 
                       <div className="pt-4 pb-1 flex flex-col justify-between flex-1 gap-3 min-w-0">
                         <div className="space-y-2 min-w-0">
-                          <div className="flex items-center gap-2 text-[13px] sm:text-sm">
-                            <span className="font-mono font-bold uppercase tracking-[0.06em] text-[var(--brand-olive)]">
+                          <div className="flex items-center gap-2 text-sm">
+                            <span className="font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B]">
                               {category}
                             </span>
                             <span className="text-[#C4C0B5]" aria-hidden="true">
@@ -863,12 +868,12 @@ export default function EditorialNewsFeed({
                             </span>
                           </div>
 
-                          <h4 className="text-base sm:text-lg font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-[1.48] line-clamp-2 font-heading break-words">
+                          <h4 className="text-lg font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-snug line-clamp-2 font-heading break-words">
                             {article.title}
                           </h4>
                         </div>
 
-                        <div className="pt-2.5 border-t border-[var(--border-warm)]/60 flex items-center justify-between text-[13px] sm:text-sm text-[#4A4A4A]">
+                        <div className="pt-2.5 border-t border-[var(--border-warm)]/60 flex items-center justify-between text-sm text-[#4A4A4A]">
                           <span className="font-sans">{dateLabel}</span>
                           <span className="inline-flex items-center gap-0.5 font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] font-heading">
                             <span>อ่านต่อ</span>
@@ -899,10 +904,10 @@ export default function EditorialNewsFeed({
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-3">
-                        <span className="text-[13px] sm:text-sm font-mono font-bold uppercase tracking-[0.07em] text-[#D3DFB9]">
+                        <span className="text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#D3DFB9]">
                           US2TH CONCIERGE
                         </span>
-                        <span className="text-[13px] font-mono uppercase tracking-[0.06em] text-white/85">
+                        <span className="text-sm font-mono uppercase tracking-[0.04em] text-white/85">
                           6,200+ MEMBERS
                         </span>
                       </div>
@@ -911,7 +916,7 @@ export default function EditorialNewsFeed({
                         เจอคู่ที่ใช่หรือหาไซส์ใหญ่ไม่เจอ? ฝาก US2TH เช็คราคาฟรี
                       </h4>
 
-                      <p className="text-[13px] sm:text-sm text-white/85 leading-relaxed font-sans">
+                      <p className="text-[15px] sm:text-base text-white/90 leading-relaxed font-sans">
                         บริการสั่งซื้อและนำเข้าของแท้ 100% จาก USA / JP / EU / UK ราคาเหมาจ่ายจบหน้าบ้าน ไม่มีบวกเพิ่ม
                       </p>
                     </div>
@@ -919,7 +924,7 @@ export default function EditorialNewsFeed({
                     <div className="flex flex-col gap-2">
                       <Link
                         href="/#inquiry"
-                        className="min-h-[44px] px-4 rounded-md bg-white hover:bg-[#F5F4EF] text-[#111111] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors font-heading tactile-btn"
+                        className="min-h-[44px] px-4 rounded-md bg-white hover:bg-[#F5F4EF] text-[#111111] text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors font-heading tactile-btn"
                       >
                         <span>ฝากหาของ / เช็คราคาฟรี</span>
                         <ArrowRight className="w-4 h-4 shrink-0" />
@@ -934,7 +939,7 @@ export default function EditorialNewsFeed({
                             location: 'journal_grid_tiein',
                           })
                         }
-                        className="min-h-[42px] px-4 rounded-md bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors font-heading tactile-btn"
+                        className="min-h-[42px] px-4 rounded-md bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors font-heading tactile-btn"
                       >
                         <MessageCircle className="w-4 h-4 text-[#C5D1AB] shrink-0" />
                         <span>เข้ากลุ่ม LINE OpenChat</span>
