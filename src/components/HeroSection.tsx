@@ -478,12 +478,13 @@ export default function HeroSection({
                   </div>
                 </div>
 
-                {/* Desktop-only Adaptive Smart Tie-in Filler */}
+                {/* Desktop-only Adaptive Smart Tie-in Filler (Weekly Digest Sidebar) */}
                 <SidebarTieIn
                   reviews={initialReviews}
                   deliveries={initialDeliveries}
                   expanded={fallbackStories.length <= 2}
                   slotSeed={0}
+                  forcedMode="newsletter"
                 />
 
                 {/* Mobile-only compact journal footer */}

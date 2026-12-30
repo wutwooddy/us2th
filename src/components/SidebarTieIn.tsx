@@ -6,9 +6,10 @@ import { ArrowRight, ArrowUpRight, MessageCircle, Star } from 'lucide-react';
 import { defaultReviews, type ReviewItem } from '@/components/TestimonialsSection';
 import { defaultDeliveredItems, type DeliveryItem } from '@/components/DeliveredGallery';
 import SafeImage from '@/components/SafeImage';
+import NewsletterSignup from '@/components/NewsletterSignup';
 import { trackEvent } from '@/lib/analytics';
 
-export type SidebarTieInMode = 'review' | 'delivery' | 'action';
+export type SidebarTieInMode = 'review' | 'delivery' | 'action' | 'newsletter';
 
 interface SidebarTieInProps {
   reviews?: ReviewItem[];
@@ -326,6 +327,7 @@ export default function SidebarTieIn({
           {activeMode === 'review' && pickedReviews[0] && renderSingleReviewNote(pickedReviews[0], true)}
           {activeMode === 'delivery' && renderDeliverySlide(false)}
           {activeMode === 'action' && renderQuickActionBar(false)}
+          {activeMode === 'newsletter' && <NewsletterSignup variant="sidebar" />}
         </>
       )}
     </div>

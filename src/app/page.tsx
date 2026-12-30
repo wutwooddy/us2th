@@ -13,6 +13,7 @@ import TestimonialsSection, { type ReviewItem } from '@/components/TestimonialsS
 import MagazineSection from '@/components/MagazineSection';
 import OpenChatBanner from '@/components/OpenChatBanner';
 import InquiryForm from '@/components/InquiryForm';
+import NewsletterSignup from '@/components/NewsletterSignup';
 import StickyMobileBottomBar from '@/components/StickyMobileBottomBar';
 import Footer from '@/components/Footer';
 
@@ -134,9 +135,18 @@ export default async function Home() {
         {/* 6. เสียงตอบรับจากลูกค้าจริง (from landing.reviews) */}
         <TestimonialsSection initialReviews={initialReviews} />
 
-        {/* Sourcing Inquiry Form & OpenChat Community */}
+        {/* Sourcing Inquiry Form, OpenChat Community & Weekly Digest Banner */}
         <InquiryForm />
         <OpenChatBanner />
+
+        <section
+          aria-label="สมัครรับข่าวสาร US2TH Weekly Digest"
+          className="w-full bg-[var(--surface-cream)] pb-10 sm:pb-14 px-4 sm:px-6 lg:px-8"
+        >
+          <div className="max-w-[1400px] mx-auto">
+            <NewsletterSignup variant="banner" />
+          </div>
+        </section>
       </main>
 
       {/* Bottom operational details & footer */}

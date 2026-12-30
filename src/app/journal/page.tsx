@@ -134,7 +134,7 @@ export default async function JournalArchivePage() {
         />
 
         <div className="max-w-3xl mx-auto space-y-8">
-          <NewsletterSignup className="mt-10 sm:mt-12" />
+          <NewsletterSignup variant="banner" className="mt-10 sm:mt-12" />
           <ArticleCtaBlock />
         </div>
       </main>

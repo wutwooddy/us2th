@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Clock,
   Flame,
+  MessageCircle,
   Sparkles,
 } from 'lucide-react';
 import type { Article } from '@/lib/mockArticles';
@@ -18,8 +19,10 @@ import {
   normalizeCategoryTag,
   sortArticlesByPlacementOrder,
 } from '@/lib/articleUtils';
+import { trackEvent } from '@/lib/analytics';
 import SafeImage from '@/components/SafeImage';
 import SidebarTieIn from '@/components/SidebarTieIn';
+import NewsletterSignup from '@/components/NewsletterSignup';
 import type { ReviewItem } from '@/components/TestimonialsSection';
 import type { DeliveryItem } from '@/components/DeliveredGallery';
 
@@ -244,6 +247,8 @@ export default function EditorialNewsFeed({
   const asymLeadFeature = hasAsymmetricLead ? magazineArticles[0] : null;
   const asymSidePair = hasAsymmetricLead ? magazineArticles.slice(1, 3) : [];
   const asymGridRest = hasAsymmetricLead ? magazineArticles.slice(3) : magazineArticles;
+  const gridRemLg = asymGridRest.length % 3;
+  const gridRemSm = asymGridRest.length % 2;
 
   const sideLeadStory = latestArticles[0] || null;
   const sideMiniPair = latestArticles.slice(1, 3);
@@ -739,8 +744,8 @@ export default function EditorialNewsFeed({
                 </div>
               </Link>
 
-              {/* Right 5 cols: Stacked Pair of Editorial Side Cards */}
-              <div className="lg:col-span-5 flex flex-col gap-4 min-w-0">
+              {/* Right 5 cols: Stacked Pair of Full-Width Editorial Side Cards */}
+              <div className="lg:col-span-5 flex flex-col gap-4 sm:gap-5 min-w-0">
                 {asymSidePair.map((article) => {
                   const category = normalizeCategoryTag(article.category);
                   const dateLabel = formatThaiArticleDate(article.created_at, article.date);
@@ -749,9 +754,9 @@ export default function EditorialNewsFeed({
                     <Link
                       key={article.id}
                       href={`/journal/${article.slug}`}
-                      className="group flex-1 bg-[#FDFCF9] border border-[var(--border-warm)] hover:border-[var(--brand-olive)] rounded-sm p-3.5 sm:p-4 flex items-center gap-3.5 transition-colors text-left min-w-0"
+                      className="group flex-1 flex flex-col bg-[#FFFFFF] border border-[#E5E2DA] hover:border-[#1A3A2B] rounded-sm overflow-hidden transition-colors text-left min-w-0"
                     >
-                      <div className="relative w-28 sm:w-36 aspect-[4/3] rounded-none overflow-hidden bg-[var(--surface-cream)] border border-[var(--border-warm)] shrink-0">
+                      <div className="relative w-full aspect-[16/9] overflow-hidden bg-[var(--surface-cream)] border-b border-[#E5E2DA]">
                         <SafeImage
                           src={article.img_url}
                           alt={article.title}
@@ -759,27 +764,32 @@ export default function EditorialNewsFeed({
                           className="block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[1.03]"
                         />
                         <HoverTintOverlay variant="emerald" />
+                        <span className="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-none bg-[#1A3A2B] text-white text-[10px] font-mono font-bold uppercase tracking-wider">
+                          {category}
+                        </span>
                       </div>
 
-                      <div className="min-w-0 flex-1 flex flex-col justify-between h-full gap-2">
+                      <div className="p-3.5 sm:p-4 flex flex-col justify-between flex-1 gap-2.5 min-w-0">
                         <div className="space-y-1.5 min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px]">
-                            <span className="font-mono font-bold uppercase tracking-wider text-[var(--brand-olive)]">
-                              {category}
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--ink-muted)] font-sans">
+                            <span>{dateLabel}</span>
+                            <span className="text-[#D4D0C5]" aria-hidden="true">
+                              •
                             </span>
-                            <span className="text-[var(--border-warm)]">•</span>
-                            <span className="text-[var(--ink-muted)] font-sans">{dateLabel}</span>
+                            <span>{article.read_time || '4 min read'}</span>
                           </div>
-                          <h4 className="text-sm sm:text-base font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-[1.38] line-clamp-2 font-heading break-words">
+                          <h4 className="text-sm sm:text-base font-bold text-[#111111] group-hover:text-[#1A3A2B] transition-colors leading-[1.38] line-clamp-2 font-heading break-words">
                             {article.title}
                           </h4>
                         </div>
 
-                        <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
-                          <span>{article.read_time || '4 min read'}</span>
-                          <span className="inline-flex items-center gap-0.5 font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] font-heading">
+                        <div className="pt-2 border-t border-[#E5E2DA]/70 flex items-center justify-between text-[11px]">
+                          <span className="font-mono uppercase tracking-wider text-[var(--ink-muted)]">
+                            READ MORE
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 font-bold text-[#111111] group-hover:text-[#1A3A2B] font-heading">
                             อ่านต่อ
-                            <ArrowUpRight className="w-3.5 h-3.5 text-[var(--brand-olive)]" />
+                            <ArrowUpRight className="w-3.5 h-3.5 text-[#1A3A2B]" />
                           </span>
                         </div>
                       </div>
@@ -829,8 +839,8 @@ export default function EditorialNewsFeed({
                     </div>
 
                     {/* Tablet & Desktop (sm+): Crisp Editorial Card */}
-                    <div className="hidden sm:flex flex-col h-full bg-[#FDFCF9] border border-[var(--border-warm)] hover:border-[var(--brand-olive)] rounded-sm overflow-hidden transition-colors">
-                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--surface-cream)] border-b border-[var(--border-warm)]">
+                    <div className="hidden sm:flex flex-col h-full bg-[#FFFFFF] border border-[#E5E2DA] hover:border-[#1A3A2B] rounded-sm overflow-hidden transition-colors">
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[var(--surface-cream)] border-b border-[#E5E2DA]">
                         <SafeImage
                           src={article.img_url}
                           alt={article.title}
@@ -871,6 +881,81 @@ export default function EditorialNewsFeed({
                   </Link>
                 );
               })}
+
+              {/* Auto-Fill Trailing Empty Grid Slots (prevents orphan whitespace on 2-col & 3-col grids) */}
+              {gridRemLg === 1 && gridRemSm === 1 && (
+                <div className="hidden sm:block sm:col-span-1 lg:col-span-2 h-full">
+                  <NewsletterSignup variant="card" />
+                </div>
+              )}
+
+              {gridRemLg === 1 && gridRemSm === 0 && (
+                <>
+                  <div className="hidden sm:block h-full">
+                    <NewsletterSignup variant="card" />
+                  </div>
+                  <aside
+                    aria-label="บริการฝากหาของและ LINE OpenChat US2TH"
+                    className="hidden sm:flex flex-col justify-between gap-5 h-full rounded-sm bg-[#1A3A2B] text-white border border-[#142D21] p-5 sm:p-6 text-left"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-3">
+                        <span className="text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#C5D1AB]">
+                          US2TH CONCIERGE
+                        </span>
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-white/70">
+                          6,200+ MEMBERS
+                        </span>
+                      </div>
+
+                      <h4 className="text-lg sm:text-xl font-bold !text-white font-heading leading-[1.35]">
+                        เจอคู่ที่ใช่หรือหาไซส์ใหญ่ไม่เจอ? ฝาก US2TH เช็คราคาฟรี
+                      </h4>
+
+                      <p className="text-xs sm:text-sm text-white/80 leading-relaxed font-sans">
+                        บริการสั่งซื้อและนำเข้าของแท้ 100% จาก USA / JP / EU / UK ราคาเหมาจ่ายจบหน้าบ้าน ไม่มีบวกเพิ่ม
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      <Link
+                        href="/#inquiry"
+                        className="min-h-[44px] px-4 rounded-md bg-white hover:bg-[#F5F4EF] text-[#111111] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors font-heading tactile-btn"
+                      >
+                        <span>ฝากหาของ / เช็คราคาฟรี</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" />
+                      </Link>
+                      <a
+                        href="https://bit.ly/3FFICJz"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          trackEvent('click_social_contact', {
+                            channel: 'line_openchat',
+                            location: 'journal_grid_tiein',
+                          })
+                        }
+                        className="min-h-[42px] px-4 rounded-md bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors font-heading tactile-btn"
+                      >
+                        <MessageCircle className="w-4 h-4 text-[#C5D1AB] shrink-0" />
+                        <span>เข้ากลุ่ม LINE OpenChat</span>
+                      </a>
+                    </div>
+                  </aside>
+                </>
+              )}
+
+              {gridRemLg === 2 && (
+                <div
+                  className={
+                    gridRemSm === 0
+                      ? 'hidden sm:block sm:col-span-2 lg:col-span-1 h-full'
+                      : 'hidden sm:block sm:col-span-1 lg:col-span-1 h-full'
+                  }
+                >
+                  <NewsletterSignup variant="card" />
+                </div>
+              )}
             </div>
           )}
         </div>
