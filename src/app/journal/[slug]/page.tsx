@@ -11,6 +11,7 @@ import StickyMobileBottomBar from '@/components/StickyMobileBottomBar';
 import ArticleGalleryLightbox from '@/components/ArticleGalleryLightbox';
 import ArticleCtaBlock from '@/components/ArticleCtaBlock';
 import ArticleReadTracker from '@/components/ArticleReadTracker';
+import NewsletterSignup from '@/components/NewsletterSignup';
 import { mockArticles } from '@/lib/mockArticles';
 import {
   formatThaiArticleDate,
@@ -310,6 +311,9 @@ export default async function ArticlePage({ params }: PageProps) {
             modelName={article.model_name}
           />
         </article>
+
+        {/* US2TH Weekly Digest Newsletter Opt-in (PDPA Compliant) */}
+        <NewsletterSignup className="mt-8 sm:mt-10" />
       </main>
 
       <Footer />

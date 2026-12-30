@@ -11,6 +11,7 @@ import Footer from '@/components/Footer';
 import StickyMobileBottomBar from '@/components/StickyMobileBottomBar';
 import JournalArchiveClient from '@/components/JournalArchiveClient';
 import ArticleCtaBlock from '@/components/ArticleCtaBlock';
+import NewsletterSignup from '@/components/NewsletterSignup';
 import type { ReviewItem } from '@/components/TestimonialsSection';
 import type { DeliveryItem } from '@/components/DeliveredGallery';
 
@@ -132,7 +133,8 @@ export default async function JournalArchivePage() {
           deliveries={deliveries}
         />
 
-        <div className="max-w-3xl mx-auto">
+        <div className="max-w-3xl mx-auto space-y-8">
+          <NewsletterSignup className="mt-10 sm:mt-12" />
           <ArticleCtaBlock />
         </div>
       </main>
