@@ -15,6 +15,7 @@ import {
   Images,
   Info,
   Sparkles,
+  GripVertical,
 } from 'lucide-react';
 import SafeImage from '@/components/SafeImage';
 import { compressImageToWebP, formatFileSize } from '@/lib/imageCompressor';
@@ -57,6 +58,9 @@ export default function MultiImageUploader({
   const [uploading, setUploading] = useState(false);
   const [progressText, setProgressText] = useState('');
   const [dragActive, setDragActive] = useState(false);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [reorderAnnouncement, setReorderAnnouncement] = useState('');
   const [manualUrl, setManualUrl] = useState('');
   const [uploadStatus, setUploadStatus] = useState<{
     type: 'success' | 'error';
@@ -222,6 +226,7 @@ export default function MultiImageUploader({
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
+    if (draggedIndex !== null) return;
     const files = e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
     if (files.length > 0) {
       void handleUploadFiles(files);
@@ -247,6 +252,7 @@ export default function MultiImageUploader({
     const [picked] = next.splice(index, 1);
     next.unshift(picked);
     onChange(next);
+    setReorderAnnouncement(`ตั้งรูปที่ ${index + 1} เป็นภาพปก (ตำแหน่งที่ 1) แล้ว`);
   };
 
   const handleMove = (index: number, direction: -1 | 1) => {
@@ -257,6 +263,106 @@ export default function MultiImageUploader({
     next[index] = next[target];
     next[target] = tmp;
     onChange(next);
+    setReorderAnnouncement(
+      target === 0
+        ? `ย้ายรูปที่ ${index + 1} ไปเป็นภาพปก (ตำแหน่งที่ 1) แล้ว`
+        : `ย้ายรูปที่ ${index + 1} ไปยังตำแหน่งที่ ${target + 1} แล้ว`
+    );
+  };
+
+  const isInternalCardDrag = (e: React.DragEvent<HTMLDivElement>) =>
+    draggedIndex !== null ||
+    Array.from(e.dataTransfer.types || []).includes('application/x-us2th-reorder-index');
+
+  const handleCardDragStart = (
+    e: React.DragEvent<HTMLDivElement>,
+    index: number,
+    url: string
+  ) => {
+    setDraggedIndex(index);
+    setDragOverIndex(null);
+    e.dataTransfer.setData('application/x-us2th-reorder-index', String(index));
+    e.dataTransfer.setData('application/x-us2th-image-url', url);
+    e.dataTransfer.setData('text/plain', url);
+    e.dataTransfer.effectAllowed = 'copyMove';
+  };
+
+  const handleCardDragEnter = (
+    e: React.DragEvent<HTMLDivElement>,
+    index: number
+  ) => {
+    if (!isInternalCardDrag(e)) return;
+    e.preventDefault();
+    if (draggedIndex !== index) {
+      setDragOverIndex(index);
+    }
+  };
+
+  const handleCardDragOver = (
+    e: React.DragEvent<HTMLDivElement>,
+    index: number
+  ) => {
+    if (!isInternalCardDrag(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'move';
+    if (draggedIndex === index) {
+      if (dragOverIndex !== null) setDragOverIndex(null);
+    } else if (dragOverIndex !== index) {
+      setDragOverIndex(index);
+    }
+  };
+
+  const handleCardDragLeave = (
+    e: React.DragEvent<HTMLDivElement>,
+    index: number
+  ) => {
+    if (dragOverIndex !== index) return;
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setDragOverIndex(null);
+    }
+  };
+
+  const handleCardDrop = (
+    e: React.DragEvent<HTMLDivElement>,
+    targetIndex: number
+  ) => {
+    const rawSource = e.dataTransfer.getData('application/x-us2th-reorder-index');
+    const parsedSource = rawSource !== '' ? Number.parseInt(rawSource, 10) : NaN;
+    const sourceIndex =
+      draggedIndex !== null ? draggedIndex : Number.isNaN(parsedSource) ? null : parsedSource;
+
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+
+    if (
+      sourceIndex === null ||
+      sourceIndex === targetIndex ||
+      sourceIndex < 0 ||
+      sourceIndex >= values.length ||
+      targetIndex < 0 ||
+      targetIndex >= values.length
+    ) {
+      return;
+    }
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const next = [...values];
+    const [moved] = next.splice(sourceIndex, 1);
+    next.splice(targetIndex, 0, moved);
+    onChange(next);
+    setReorderAnnouncement(
+      targetIndex === 0
+        ? `ย้ายรูปที่ ${sourceIndex + 1} ไปเป็นภาพปก (ตำแหน่งที่ 1) แล้ว`
+        : `ย้ายรูปที่ ${sourceIndex + 1} ไปยังตำแหน่งที่ ${targetIndex + 1} แล้ว`
+    );
+  };
+
+  const handleCardDragEnd = () => {
+    setDraggedIndex(null);
+    setDragOverIndex(null);
   };
 
   return (
@@ -272,18 +378,20 @@ export default function MultiImageUploader({
           )}
         </label>
         <span className="text-[11px] font-semibold text-slate-500">
-          รูปแรก = ภาพปก • ย่อ WebP (&le;1200px, q=80) ขึ้น Cloudflare R2
+          รูปแรก = ภาพปก • ลากการ์ดจัดเรียงลำดับได้ • ย่อ WebP (&le;1200px, q=80) ขึ้น Cloudflare R2
         </span>
       </div>
 
       {/* Drag & Drop Multi-file Zone */}
       <div
         onDragOver={(e) => {
+          if (draggedIndex !== null) return;
           e.preventDefault();
           e.stopPropagation();
           setDragActive(true);
         }}
         onDragLeave={(e) => {
+          if (draggedIndex !== null) return;
           e.preventDefault();
           e.stopPropagation();
           setDragActive(false);
@@ -397,24 +505,39 @@ export default function MultiImageUploader({
       </div>
 
       {/* Uploaded Gallery Grid */}
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {reorderAnnouncement}
+      </div>
       {values.length > 0 ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
           {values.map((url, idx) => {
             const isCover = idx === 0;
+            const isDragging = draggedIndex === idx;
+            const isDragOver =
+              dragOverIndex === idx && draggedIndex !== null && draggedIndex !== idx;
             return (
               <div
                 key={`${url}-${idx}`}
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.setData('application/x-us2th-image-url', url);
-                  e.dataTransfer.setData('text/plain', url);
-                  e.dataTransfer.effectAllowed = 'copy';
-                }}
-                title="ลากรูปนี้ไปวางในช่อง Markdown Editor ด้านล่างเพื่อแทรกได้ทันที"
-                className={`group relative rounded-2xl overflow-hidden border bg-white flex flex-col cursor-grab active:cursor-grabbing ${
-                  isCover
-                    ? 'border-emerald-500 ring-2 ring-emerald-500/20'
-                    : 'border-slate-200'
+                draggable={true}
+                onDragStart={(e) => handleCardDragStart(e, idx, url)}
+                onDragEnter={(e) => handleCardDragEnter(e, idx)}
+                onDragOver={(e) => handleCardDragOver(e, idx)}
+                onDragLeave={(e) => handleCardDragLeave(e, idx)}
+                onDrop={(e) => handleCardDrop(e, idx)}
+                onDragEnd={handleCardDragEnd}
+                title={
+                  onInsertImage
+                    ? 'ลากการ์ดเพื่อจัดเรียงลำดับรูปภาพ หรือลากไปวางในช่อง Markdown Editor ด้านล่าง'
+                    : 'ลากการ์ดเพื่อจัดเรียงลำดับรูปภาพ (ใบแรกจะเป็นภาพปกอัตโนมัติ)'
+                }
+                className={`group relative rounded-2xl overflow-hidden border-2 bg-white flex flex-col cursor-grab active:cursor-grabbing transition-all duration-150 motion-reduce:transition-none ${
+                  isDragging
+                    ? 'opacity-50 scale-[0.98] border-slate-400 ring-2 ring-slate-300/60'
+                    : isDragOver
+                      ? 'border-dashed border-emerald-500 ring-4 ring-emerald-500/25 bg-emerald-50/30 scale-[1.02]'
+                      : isCover
+                        ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+                        : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
                 <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
@@ -422,18 +545,28 @@ export default function MultiImageUploader({
                     src={url}
                     alt={`รูปที่ ${idx + 1}`}
                     loading="lazy"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover pointer-events-none select-none"
                   />
 
-                  {/* Cover or index badge */}
+                  {/* Drop Target Overlay */}
+                  {isDragOver && (
+                    <div className="pointer-events-none absolute inset-0 bg-emerald-500/15 flex items-center justify-center">
+                      <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold font-heading shadow-sm">
+                        {isCover ? 'วางเป็นภาพปก' : `วางตำแหน่ง #${idx + 1}`}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Cover or index badge with drag grip */}
                   <span
-                    className={`absolute top-2 left-2 px-2 py-0.5 rounded-lg text-[10px] font-bold font-heading shadow-xs ${
+                    className={`absolute top-2 left-2 px-2 py-0.5 rounded-lg text-[10px] font-bold font-heading shadow-xs inline-flex items-center gap-1 select-none ${
                       isCover
                         ? 'bg-emerald-600 text-white'
                         : 'bg-slate-900/75 text-white'
                     }`}
                   >
-                    {isCover ? 'ภาพปก (Cover)' : `#${idx + 1}`}
+                    <GripVertical className="w-3 h-3 opacity-85 shrink-0" aria-hidden="true" />
+                    <span>{isCover ? 'ภาพปก (Cover)' : `#${idx + 1}`}</span>
                   </span>
 
                   {/* Remove button */}
