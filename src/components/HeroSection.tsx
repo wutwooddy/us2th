@@ -194,14 +194,14 @@ export default function HeroSection({
         {/* Airy Luxury Editorial Positioning Strip + Primary CTAs */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#E5E2DA] pb-7 sm:pb-8">
           <div className="min-w-0 text-left space-y-2.5">
-            <div className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-[#1A3A2B] uppercase tracking-[0.18em]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1A3A2B]" />
+            <div className="inline-flex items-center gap-2 text-[13px] sm:text-sm font-mono font-semibold text-[#1A3A2B] uppercase tracking-[0.08em]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#1A3A2B] shrink-0" />
               <span>US2TH DAILY EDITION • GLOBAL SOURCING</span>
             </div>
             <h1 className="text-2xl sm:text-3xl lg:text-[40px] font-bold tracking-tight text-[#111111] leading-[1.22] font-heading break-words">
               ข่าวสนีกเกอร์อัปเดตทุกวัน &amp; ดีลนำเข้าของแท้ 100%
             </h1>
-            <p className="text-sm sm:text-base text-[#555555] max-w-2xl leading-relaxed font-sans">
+            <p className="text-sm sm:text-base text-[#4A4A4A] max-w-2xl leading-relaxed font-sans">
               ฝากสั่งซื้อสนีกเกอร์ไซส์ใหญ่ สตรีทแวร์ และของสะสมจาก USA / JP / EU / UK ราคาเหมาจ่ายเบ็ดเสร็จ จบที่หน้าบ้าน ไม่มีบวกเพิ่ม
             </p>
           </div>
@@ -240,7 +240,7 @@ export default function HeroSection({
               href={`/journal/${featuredStory.slug}`}
               className="lg:col-span-7 group relative block overflow-hidden rounded-sm bg-[var(--surface-dark-olive)] min-w-0 text-left"
             >
-              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[520px] overflow-hidden bg-[var(--surface-dark-card)]">
+              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-[536px] overflow-hidden bg-[var(--surface-dark-card)]">
                 <SafeImage
                   src={featuredStory.img_url}
                   alt={featuredStory.title}
@@ -261,25 +261,25 @@ export default function HeroSection({
                 />
 
                 {/* Top Left Badges */}
-                <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-1.5 z-10">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-[var(--brand-olive)] text-white text-xs font-mono font-bold uppercase tracking-wider shadow-xs">
-                    <Flame className="w-3 h-3" />
+                <div className="absolute top-3.5 left-3.5 sm:top-5 sm:left-5 flex flex-wrap items-center gap-2 z-10">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-none bg-[var(--brand-olive)] text-white text-[13px] font-mono font-bold uppercase tracking-[0.06em] shadow-xs">
+                    <Flame className="w-3.5 h-3.5" />
                     UPDATED TODAY
                   </span>
-                  <span className="px-2.5 py-1 rounded-none bg-[#141712]/80 backdrop-blur-xs border border-white/15 text-[#F5F3EE] text-xs font-mono font-semibold uppercase tracking-wider">
+                  <span className="px-2.5 py-1 rounded-none bg-[#141712]/80 backdrop-blur-xs border border-white/15 text-[#F5F3EE] text-[13px] font-mono font-semibold uppercase tracking-[0.06em]">
                     {normalizeCategoryTag(featuredStory.category)}
                   </span>
                 </div>
 
                 {/* Bottom Overlay Title + Meta + Read CTA */}
                 <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 lg:p-7 z-10 flex flex-col gap-2.5">
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#F5F3EE]/85 font-sans">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] sm:text-sm text-[#F5F3EE]/90 font-sans">
                     <span>{formatThaiArticleDate(featuredStory.created_at, featuredStory.date)}</span>
-                    <span className="text-white/40" aria-hidden="true">
+                    <span className="text-white/45" aria-hidden="true">
                       •
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[#C5D1AB]" />
+                      <Clock className="w-3.5 h-3.5 text-[#D3DFB9]" />
                       {featuredStory.read_time || '4 min read'}
                     </span>
                   </div>
@@ -289,12 +289,12 @@ export default function HeroSection({
                   </h2>
 
                   <div className="pt-1 flex items-center justify-between gap-3">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-white/15 group-hover:bg-[var(--brand-olive)] backdrop-blur-xs border border-white/25 group-hover:border-[var(--brand-olive)] text-white text-xs sm:text-sm font-bold font-heading transition-colors">
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm bg-white/15 group-hover:bg-[var(--brand-olive)] backdrop-blur-xs border border-white/25 group-hover:border-[var(--brand-olive)] text-white text-sm font-bold font-heading transition-colors">
                       <span>อ่านต่อ</span>
                       <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                     </span>
 
-                    <span className="hidden sm:inline text-xs font-mono font-semibold text-[#F5F3EE]/75 uppercase tracking-wider">
+                    <span className="hidden sm:inline text-[13px] sm:text-sm font-mono font-semibold text-[#F5F3EE]/85 uppercase tracking-[0.07em]">
                       FEATURED STORY
                     </span>
                   </div>
@@ -303,18 +303,18 @@ export default function HeroSection({
             </Link>
           )}
 
-          {/* RIGHT (5 cols): Live Deal Highlight (1–2 active deals) OR LATEST + Smart Tie-in (matched 520px height) */}
-          <div className="lg:col-span-5 lg:h-[520px] flex flex-col gap-3 min-w-0">
+          {/* RIGHT (5 cols): Live Deal Highlight (1–2 active deals) OR LATEST + Smart Tie-in (matched 536px height) */}
+          <div className="lg:col-span-5 lg:h-[536px] flex flex-col gap-3 min-w-0">
             {activeHighlightDeals.length > 0 ? (
               <>
                 <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[var(--ink-primary)] uppercase tracking-wider">
+                  <span className="inline-flex items-center gap-1.5 text-[13px] sm:text-sm font-mono font-bold text-[var(--ink-primary)] uppercase tracking-[0.07em]">
                     <Zap className="w-4 h-4 text-[var(--brand-olive)]" />
                     LIVE DEAL HIGHLIGHT
                   </span>
                   <a
                     href="#flashsale"
-                    className="text-xs font-bold text-[var(--brand-olive)] hover:text-[var(--brand-olive-hover)] inline-flex items-center gap-1 font-heading"
+                    className="text-[13px] sm:text-sm font-bold text-[var(--brand-olive)] hover:text-[var(--brand-olive-hover)] inline-flex items-center gap-1 font-heading whitespace-nowrap"
                   >
                     <span>ดูดีลทั้งหมด</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -424,16 +424,16 @@ export default function HeroSection({
                         className="w-2 h-2 rounded-full bg-[var(--brand-olive)] shrink-0"
                         aria-hidden="true"
                       />
-                      <span className="text-xs font-mono font-bold text-[var(--ink-primary)] uppercase tracking-[0.16em]">
+                      <span className="text-[13px] sm:text-sm font-mono font-bold text-[var(--ink-primary)] uppercase tracking-[0.07em]">
                         LATEST
                       </span>
-                      <span className="text-xs text-[var(--ink-muted)] font-sans truncate">
+                      <span className="text-[13px] text-[#4A4A4A] font-sans truncate">
                         ข่าวอัปเดตล่าสุด
                       </span>
                     </div>
                     <Link
                       href="/journal"
-                      className="text-xs font-bold text-[var(--brand-olive)] hover:text-[var(--brand-olive-hover)] inline-flex items-center gap-0.5 font-heading shrink-0"
+                      className="text-[13px] sm:text-sm font-bold text-[var(--brand-olive)] hover:text-[var(--brand-olive-hover)] inline-flex items-center gap-0.5 font-heading shrink-0 whitespace-nowrap"
                     >
                       <span>ทั้งหมด</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -460,12 +460,12 @@ export default function HeroSection({
                           />
                         </div>
                         <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
-                            <span className="font-mono font-bold uppercase tracking-wider text-[var(--brand-olive)]">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px]">
+                            <span className="font-mono font-bold uppercase tracking-[0.06em] text-[var(--brand-olive)]">
                               {normalizeCategoryTag(story.category)}
                             </span>
-                            <span className="text-[var(--border-warm)]">•</span>
-                            <span className="text-[var(--ink-muted)] font-sans">
+                            <span className="text-[#C4C0B5]">•</span>
+                            <span className="text-[#4A4A4A] font-sans">
                               {formatThaiArticleDate(story.created_at, story.date)}
                             </span>
                           </div>
@@ -515,7 +515,7 @@ export default function HeroSection({
               <h3 className="text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] font-heading leading-snug">
                 การันตีของแท้ 100%
               </h3>
-              <p className="text-[13px] text-[var(--ink-muted)] mt-0.5 leading-relaxed truncate">
+              <p className="text-[13px] sm:text-sm text-[#4A4A4A] mt-0.5 leading-relaxed truncate">
                 คัดกรองผู้ขายเข้มงวด พบปลอมคืนเงินเต็มจำนวน
               </p>
             </div>
@@ -529,7 +529,7 @@ export default function HeroSection({
               <h3 className="text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] font-heading leading-snug">
                 ราคาเหมาจ่ายเบ็ดเสร็จ
               </h3>
-              <p className="text-[13px] text-[var(--ink-muted)] mt-0.5 leading-relaxed truncate">
+              <p className="text-[13px] sm:text-sm text-[#4A4A4A] mt-0.5 leading-relaxed truncate">
                 จบที่หน้าบ้านยอดเดียว ไม่มีบวกเพิ่มภายหลัง
               </p>
             </div>
@@ -543,7 +543,7 @@ export default function HeroSection({
               <h3 className="text-sm sm:text-[15px] font-bold text-[var(--ink-primary)] font-heading leading-snug">
                 สั่งได้ทั่วโลก (USA / JP / EU / UK)
               </h3>
-              <p className="text-[13px] text-[var(--ink-muted)] mt-0.5 leading-relaxed truncate">
+              <p className="text-[13px] sm:text-sm text-[#4A4A4A] mt-0.5 leading-relaxed truncate">
                 รอบบินตรงถึงไทยสม่ำเสมอ พร้อมอัปเดตสถานะ
               </p>
             </div>

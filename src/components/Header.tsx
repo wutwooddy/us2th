@@ -25,30 +25,30 @@ export default function Header() {
           </Link>
 
           {/* Navigation */}
-          <nav className="hidden lg:flex items-center px-7 gap-8 text-sm font-medium tracking-normal text-[#555555] font-sans">
+          <nav className="hidden lg:flex items-center px-6 xl:px-7 gap-5 xl:gap-8 text-[15px] font-medium tracking-normal text-[#333333] font-sans">
             <Link
               href="/#flashsale"
-              className="min-h-[44px] inline-flex items-center hover:text-[#111111] transition-colors"
+              className="min-h-[44px] inline-flex items-center whitespace-nowrap hover:text-[#111111] transition-colors"
             >
               ดีลพิเศษวันนี้
             </Link>
             <Link
               href="/journal"
-              className="min-h-[44px] inline-flex items-center hover:text-[#111111] transition-colors"
+              className="min-h-[44px] inline-flex items-center whitespace-nowrap hover:text-[#111111] transition-colors"
             >
               US2TH Journal
             </Link>
             <Link
               href="/#showcase"
-              className="min-h-[44px] inline-flex items-center hover:text-[#111111] transition-colors"
+              className="min-h-[44px] inline-flex items-center whitespace-nowrap hover:text-[#111111] transition-colors"
             >
               ผลงานจัดส่ง
             </Link>
             <Link
               href="/#inquiry"
-              className="min-h-[44px] inline-flex items-center gap-2 text-[#111111] bg-[#FAFAFA] border border-[#E5E2DA] hover:border-[#1A3A2B] hover:bg-[#F5F4EF] px-4 py-1.5 rounded-full transition-all text-sm font-medium"
+              className="min-h-[44px] inline-flex items-center gap-2 whitespace-nowrap text-[#111111] bg-[#FAFAFA] border border-[#E5E2DA] hover:border-[#1A3A2B] hover:bg-[#F5F4EF] px-4 py-1.5 rounded-full transition-all text-sm xl:text-[15px] font-medium"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1A3A2B]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#1A3A2B] shrink-0" />
               <span>ฝากหาของ / เช็คราคา</span>
             </Link>
           </nav>
@@ -67,7 +67,7 @@ export default function Header() {
                 location: 'header',
               })
             }
-            className="min-h-[42px] flex items-center justify-center gap-1.5 px-4 sm:px-4.5 py-2 bg-[#1A3A2B] hover:bg-[#132B20] text-white text-xs sm:text-sm font-semibold rounded-md transition-all tracking-wide font-heading cursor-pointer tactile-btn"
+            className="min-h-[42px] flex items-center justify-center gap-1.5 whitespace-nowrap px-4 sm:px-4.5 py-2 bg-[#1A3A2B] hover:bg-[#132B20] text-white text-sm font-semibold rounded-md transition-all tracking-[0.04em] font-heading cursor-pointer tactile-btn"
           >
             <MessageCircle className="w-4 h-4 shrink-0" />
             <span>LINE OA</span>
@@ -84,9 +84,9 @@ export default function Header() {
                 location: 'header',
               })
             }
-            className="hidden sm:flex min-h-[42px] items-center justify-center gap-1.5 px-4 py-2 bg-transparent hover:bg-[#F5F4EF] border border-[#D8D4CA] hover:border-[#111111] text-[#111111] text-xs sm:text-sm font-medium rounded-md transition-all tracking-wide font-heading cursor-pointer tactile-btn"
+            className="hidden sm:flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap px-4 py-2 bg-transparent hover:bg-[#F5F4EF] border border-[#D8D4CA] hover:border-[#111111] text-[#111111] text-sm font-medium rounded-md transition-all tracking-[0.04em] font-heading cursor-pointer tactile-btn"
           >
-            <Send className="w-3.5 h-3.5 text-[#555555] shrink-0" />
+            <Send className="w-3.5 h-3.5 text-[#4A4A4A] shrink-0" />
             <span>Facebook</span>
           </a>
         </div>

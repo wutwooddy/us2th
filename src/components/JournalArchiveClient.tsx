@@ -54,10 +54,10 @@ export default function JournalArchiveClient({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setSelectedCategory(cat)}
-                className={`min-h-[42px] px-4 py-1.5 rounded-sm text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                className={`min-h-[42px] px-4 py-1.5 rounded-sm text-[13px] sm:text-sm font-mono font-bold uppercase tracking-[0.06em] whitespace-nowrap transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-[var(--brand-olive)] text-white'
-                    : 'bg-[#FAF9F6] text-[var(--ink-muted)] hover:bg-[var(--brand-olive-soft)] hover:text-[var(--ink-primary)]'
+                    : 'bg-[#FAF9F6] text-[#4A4A4A] hover:bg-[var(--brand-olive-soft)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 {cat === 'ALL' ? `ALL (${articles.length})` : cat}
@@ -66,7 +66,7 @@ export default function JournalArchiveClient({
           })}
         </div>
 
-        <span className="text-xs font-mono uppercase tracking-widest text-[var(--ink-muted)]">
+        <span className="text-[13px] sm:text-sm font-mono font-medium uppercase tracking-[0.07em] text-[#4A4A4A]">
           {filteredArticles.length} STORIES
         </span>
       </div>

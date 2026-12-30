@@ -116,13 +116,13 @@ export default async function JournalArchivePage() {
         </div>
 
         <header className="mb-7 sm:mb-9">
-          <span className="block text-xs font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.18em] mb-1.5">
+          <span className="block text-[13px] sm:text-sm font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.08em] mb-1.5">
             US2TH EDITORIAL ARCHIVE
           </span>
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[var(--ink-primary)] font-heading leading-[1.28] break-words">
             US2TH Journal
           </h1>
-          <p className="text-sm sm:text-base text-[var(--ink-muted)] mt-2 max-w-2xl leading-relaxed font-sans">
+          <p className="text-sm sm:text-base text-[#4A4A4A] mt-2 max-w-2xl leading-relaxed font-sans">
             คลังข่าวสนีกเกอร์ รุ่นลิมิเต็ดเปิดตัวใหม่ เทรนด์สตรีทแวร์ และคู่มือการฝากสั่งซื้อของแท้จากทั่วโลก
           </p>
         </header>
