@@ -16,7 +16,11 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { isPromotionExpired } from '@/lib/promotionUtils';
-import { formatThaiArticleDate, normalizeCategoryTag } from '@/lib/articleUtils';
+import {
+  formatThaiArticleDate,
+  getArticleEffectiveDate,
+  normalizeCategoryTag,
+} from '@/lib/articleUtils';
 import { trackEvent } from '@/lib/analytics';
 import type { Article } from '@/lib/mockArticles';
 import type { ReviewItem } from '@/components/TestimonialsSection';
@@ -274,7 +278,12 @@ export default function HeroSection({
                 {/* Bottom Overlay Title + Meta + Read CTA */}
                 <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 lg:p-7 z-10 flex flex-col gap-2.5">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-[#F5F3EE]/90 font-sans">
-                    <span>{formatThaiArticleDate(featuredStory.created_at, featuredStory.date)}</span>
+                    <span>
+                      {formatThaiArticleDate(
+                        getArticleEffectiveDate(featuredStory),
+                        featuredStory.date
+                      )}
+                    </span>
                     <span className="text-white/45" aria-hidden="true">
                       •
                     </span>
@@ -466,7 +475,10 @@ export default function HeroSection({
                             </span>
                             <span className="text-[#C4C0B5]">•</span>
                             <span className="text-[#4A4A4A] font-sans">
-                              {formatThaiArticleDate(story.created_at, story.date)}
+                              {formatThaiArticleDate(
+                                getArticleEffectiveDate(story),
+                                story.date
+                              )}
                             </span>
                           </div>
                           <h3 className="text-[15px] sm:text-base font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand-olive)] transition-colors leading-snug line-clamp-2 font-heading break-words">

@@ -15,6 +15,7 @@ import {
 import type { Article } from '@/lib/mockArticles';
 import {
   formatThaiArticleDate,
+  getArticleEffectiveDate,
   normalizeArticlePlacement,
   normalizeCategoryTag,
   sortArticlesByPlacementOrder,
@@ -241,7 +242,10 @@ export default function EditorialNewsFeed({
 
   const currentHero = heroSlides[activeSlide];
   const heroCategory = getHeroBadgeLabel(currentHero);
-  const heroDate = formatThaiArticleDate(currentHero.created_at, currentHero.date);
+  const heroDate = formatThaiArticleDate(
+    getArticleEffectiveDate(currentHero),
+    currentHero.date
+  );
 
   const hasAsymmetricLead = magazineArticles.length >= 3;
   const asymLeadFeature = hasAsymmetricLead ? magazineArticles[0] : null;
@@ -454,7 +458,10 @@ export default function EditorialNewsFeed({
                         •
                       </span>
                       <span className="text-[#4A4A4A] font-sans">
-                        {formatThaiArticleDate(sideLeadStory.created_at, sideLeadStory.date)}
+                        {formatThaiArticleDate(
+                          getArticleEffectiveDate(sideLeadStory),
+                          sideLeadStory.date
+                        )}
                       </span>
                     </div>
 
@@ -617,7 +624,10 @@ export default function EditorialNewsFeed({
             <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-6">
               {darkBandArticles.map((article) => {
                 const category = normalizeCategoryTag(article.category);
-                const dateLabel = formatThaiArticleDate(article.created_at, article.date);
+                const dateLabel = formatThaiArticleDate(
+                  getArticleEffectiveDate(article),
+                  article.date
+                );
 
                 return (
                   <Link
@@ -717,7 +727,10 @@ export default function EditorialNewsFeed({
                   <div className="space-y-2.5 min-w-0">
                     <div className="flex items-center gap-2 text-sm text-[#4A4A4A] font-sans">
                       <span>
-                        {formatThaiArticleDate(asymLeadFeature.created_at, asymLeadFeature.date)}
+                        {formatThaiArticleDate(
+                          getArticleEffectiveDate(asymLeadFeature),
+                          asymLeadFeature.date
+                        )}
                       </span>
                       <span className="text-[#C4C0B5]">•</span>
                       <span>{asymLeadFeature.read_time || '4 min read'}</span>
@@ -748,7 +761,10 @@ export default function EditorialNewsFeed({
               <div className="lg:col-span-5 flex flex-col gap-6 min-w-0">
                 {asymSidePair.map((article) => {
                   const category = normalizeCategoryTag(article.category);
-                  const dateLabel = formatThaiArticleDate(article.created_at, article.date);
+                  const dateLabel = formatThaiArticleDate(
+                    getArticleEffectiveDate(article),
+                    article.date
+                  );
 
                   return (
                     <Link
@@ -809,7 +825,10 @@ export default function EditorialNewsFeed({
             <div className="flex flex-col divide-y divide-[var(--border-warm)]/70 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-x-6 sm:gap-y-8 lg:gap-x-8 lg:gap-y-10 sm:divide-y-0">
               {asymGridRest.map((article) => {
                 const category = normalizeCategoryTag(article.category);
-                const dateLabel = formatThaiArticleDate(article.created_at, article.date);
+                const dateLabel = formatThaiArticleDate(
+                  getArticleEffectiveDate(article),
+                  article.date
+                );
 
                 return (
                   <Link

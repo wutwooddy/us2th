@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import {
+  isArticlePublished,
+  isMissingScheduleColumnError,
+} from '@/lib/articleUtils';
+import {
   buildNewsletterEmailHtml,
   buildNewsletterPlainText,
   type NewsletterArticleItem,
@@ -258,29 +262,55 @@ export async function POST(request: NextRequest) {
       scheduledAtIso = parsedDate.toISOString();
     }
 
-    // Load selected articles and preserve exact chosen order
-    const { data: articlesData, error: articlesError } = await supabaseAdmin
-      .from('articles')
-      .select('id, title, slug, category, excerpt, img_url, created_at, read_time')
-      .in('id', articleIds);
+    // Load selected published & due articles and preserve exact chosen order
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const nowMs = now.getTime();
 
-    if (articlesError) {
+    type SendArticleRow = NewsletterArticleItem & { status?: string | null };
+
+    let loadedRows: SendArticleRow[] = [];
+    const primaryArticlesRes = await supabaseAdmin
+      .from('articles')
+      .select('id, title, slug, category, excerpt, img_url, status, published_at, created_at, read_time')
+      .in('id', articleIds)
+      .eq('status', 'published')
+      .or(`published_at.is.null,published_at.lte.${nowIso}`);
+
+    if (!primaryArticlesRes.error) {
+      loadedRows = (primaryArticlesRes.data || []) as SendArticleRow[];
+    } else if (isMissingScheduleColumnError(primaryArticlesRes.error)) {
+      const fallbackRes = await supabaseAdmin
+        .from('articles')
+        .select('id, title, slug, category, excerpt, img_url, status, created_at, read_time')
+        .in('id', articleIds);
+
+      if (fallbackRes.error) {
+        return NextResponse.json(
+          { success: false, error: `ไม่สามารถดึงข้อมูลบทความได้: ${fallbackRes.error.message}` },
+          { status: 500 }
+        );
+      }
+      loadedRows = (fallbackRes.data || []) as SendArticleRow[];
+    } else {
       return NextResponse.json(
-        { success: false, error: `ไม่สามารถดึงข้อมูลบทความได้: ${articlesError.message}` },
+        { success: false, error: `ไม่สามารถดึงข้อมูลบทความได้: ${primaryArticlesRes.error.message}` },
         { status: 500 }
       );
     }
 
     const articleMap = new Map(
-      ((articlesData || []) as NewsletterArticleItem[]).map((a) => [a.id, a])
+      loadedRows
+        .filter((a) => isArticlePublished(a, nowMs))
+        .map((a) => [a.id, a])
     );
     const orderedArticles = articleIds
       .map((id) => articleMap.get(id))
-      .filter((a): a is NewsletterArticleItem => Boolean(a && a.slug?.trim()));
+      .filter((a): a is SendArticleRow => Boolean(a && a.slug?.trim()));
 
     if (orderedArticles.length === 0) {
       return NextResponse.json(
-        { success: false, error: 'ไม่พบบทความที่เลือกในฐานข้อมูล' },
+        { success: false, error: 'ไม่พบบทความที่เผยแพร่แล้วและถึงเวลาเผยแพร่แล้วในรายการที่เลือก' },
         { status: 404 }
       );
     }

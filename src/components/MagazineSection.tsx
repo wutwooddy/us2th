@@ -5,7 +5,11 @@ import { supabase } from '@/lib/supabaseClient';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { mockArticles, Article } from '@/lib/mockArticles';
-import { isArticlePublished } from '@/lib/articleUtils';
+import {
+  isArticlePublished,
+  isMissingScheduleColumnError,
+  sortArticlesByEffectiveDate,
+} from '@/lib/articleUtils';
 import EditorialNewsFeed from '@/components/EditorialNewsFeed';
 import type { ReviewItem } from '@/components/TestimonialsSection';
 import type { DeliveryItem } from '@/components/DeliveredGallery';
@@ -31,16 +35,32 @@ export default function MagazineSection({
 
     async function fetchArticles() {
       try {
-        const { data, error } = await supabase
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const nowMs = now.getTime();
+
+        let res = await supabase
           .from('articles')
           .select('*')
+          .eq('status', 'published')
+          .or(`published_at.is.null,published_at.lte.${nowIso}`)
           .order('created_at', { ascending: false })
           .limit(20);
 
-        if (error) throw error;
-        if (data && data.length > 0) {
-          const published = (data as Article[]).filter((article) =>
-            isArticlePublished(article)
+        if (res.error && isMissingScheduleColumnError(res.error)) {
+          res = await supabase
+            .from('articles')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(20);
+        }
+
+        if (res.error) throw res.error;
+        if (res.data && res.data.length > 0) {
+          const published = sortArticlesByEffectiveDate(
+            (res.data as Article[]).filter((article) =>
+              isArticlePublished(article, nowMs)
+            )
           );
           if (published.length > 0) {
             setArticles(published);

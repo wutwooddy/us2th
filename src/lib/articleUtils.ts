@@ -34,6 +34,23 @@ export function normalizeCategoryTag(category?: string | null): string {
   return CATEGORY_MAP[cleaned] || cleaned;
 }
 
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+const THAI_MONTHS_SHORT = [
+  'ม.ค.',
+  'ก.พ.',
+  'มี.ค.',
+  'เม.ย.',
+  'พ.ค.',
+  'มิ.ย.',
+  'ก.ค.',
+  'ส.ค.',
+  'ก.ย.',
+  'ต.ค.',
+  'พ.ย.',
+  'ธ.ค.',
+] as const;
+
 export function formatThaiArticleDate(
   dateStr?: string | null,
   fallback?: string
@@ -41,36 +58,150 @@ export function formatThaiArticleDate(
   if (!dateStr) return fallback || '';
   const date = new Date(dateStr);
   if (Number.isNaN(date.getTime())) return fallback || '';
-  const day = date.getDate();
-  const thaiMonthsShort = [
-    'ม.ค.',
-    'ก.พ.',
-    'มี.ค.',
-    'เม.ย.',
-    'พ.ค.',
-    'มิ.ย.',
-    'ก.ค.',
-    'ส.ค.',
-    'ก.ย.',
-    'ต.ค.',
-    'พ.ย.',
-    'ธ.ค.',
-  ];
-  const month = thaiMonthsShort[date.getMonth()];
-  const year = date.getFullYear() + 543;
+  const bkk = new Date(date.getTime() + BANGKOK_OFFSET_MS);
+  const day = bkk.getUTCDate();
+  const month = THAI_MONTHS_SHORT[bkk.getUTCMonth()];
+  const year = bkk.getUTCFullYear() + 543;
   return `${day} ${month} ${year}`;
 }
 
+export function formatThaiDateTime(
+  dateStr?: string | null,
+  fallback = ''
+): string {
+  if (!dateStr) return fallback;
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return fallback;
+  const bkk = new Date(date.getTime() + BANGKOK_OFFSET_MS);
+  const day = bkk.getUTCDate();
+  const month = THAI_MONTHS_SHORT[bkk.getUTCMonth()];
+  const year = bkk.getUTCFullYear() + 543;
+  const hours = String(bkk.getUTCHours()).padStart(2, '0');
+  const minutes = String(bkk.getUTCMinutes()).padStart(2, '0');
+  return `${day} ${month} ${year} เวลา ${hours}:${minutes} น.`;
+}
+
+/**
+ * Converts an ISO timestamp into a `datetime-local` input value (`YYYY-MM-DDTHH:mm`)
+ * expressed in Asia/Bangkok time (UTC+7).
+ */
+export function toBangkokDateTimeLocalInput(dateStr?: string | null): string {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return '';
+  const bkk = new Date(date.getTime() + BANGKOK_OFFSET_MS);
+  const yyyy = String(bkk.getUTCFullYear()).padStart(4, '0');
+  const mm = String(bkk.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(bkk.getUTCDate()).padStart(2, '0');
+  const hh = String(bkk.getUTCHours()).padStart(2, '0');
+  const mi = String(bkk.getUTCMinutes()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
+}
+
+/**
+ * Parses a `datetime-local` string (interpreted as Asia/Bangkok UTC+7) or full ISO string
+ * into a normalized UTC ISO string. Returns `value: null` when empty/cleared.
+ */
+export function parsePublishedAtInput(raw: unknown): {
+  value: string | null;
+  error?: string;
+} {
+  if (raw === null || raw === undefined) {
+    return { value: null };
+  }
+  const trimmed = String(raw).trim();
+  if (!trimmed) {
+    return { value: null };
+  }
+
+  const localMatch = trimmed.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/
+  );
+  if (localMatch) {
+    const [, y, m, d, hh, mi, ss] = localMatch;
+    const parsed = new Date(`${y}-${m}-${d}T${hh}:${mi}:${ss || '00'}+07:00`);
+    if (Number.isNaN(parsed.getTime())) {
+      return { value: null, error: 'รูปแบบวัน-เวลาเผยแพร่ (published_at) ไม่ถูกต้อง' };
+    }
+    return { value: parsed.toISOString() };
+  }
+
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    return { value: null, error: 'รูปแบบวัน-เวลาเผยแพร่ (published_at) ไม่ถูกต้อง' };
+  }
+  return { value: parsed.toISOString() };
+}
+
 export type ArticleStatus = 'draft' | 'published';
+export type ArticleDisplayState = 'draft' | 'scheduled' | 'published';
 
 export function normalizeArticleStatus(status?: string | null): ArticleStatus {
   if (!status) return 'published';
   return status.trim().toLowerCase() === 'draft' ? 'draft' : 'published';
 }
 
-export function isArticlePublished(article?: { status?: string | null } | null): boolean {
+export function isArticleScheduled(
+  article?: { status?: string | null; published_at?: string | null } | null,
+  nowMs: number = Date.now()
+): boolean {
   if (!article) return false;
-  return normalizeArticleStatus(article.status) === 'published';
+  if (normalizeArticleStatus(article.status) !== 'published') return false;
+  if (!article.published_at) return false;
+  const publishedMs = new Date(article.published_at).getTime();
+  if (Number.isNaN(publishedMs)) return false;
+  return publishedMs > nowMs;
+}
+
+export function isArticlePublished(
+  article?: { status?: string | null; published_at?: string | null } | null,
+  nowMs: number = Date.now()
+): boolean {
+  if (!article) return false;
+  if (normalizeArticleStatus(article.status) !== 'published') return false;
+  if (!article.published_at) return true;
+  const publishedMs = new Date(article.published_at).getTime();
+  if (Number.isNaN(publishedMs)) return true;
+  return publishedMs <= nowMs;
+}
+
+export function getArticleDisplayState(
+  article?: { status?: string | null; published_at?: string | null } | null,
+  nowMs: number = Date.now()
+): ArticleDisplayState {
+  if (!article || normalizeArticleStatus(article.status) === 'draft') {
+    return 'draft';
+  }
+  return isArticleScheduled(article, nowMs) ? 'scheduled' : 'published';
+}
+
+export function getArticleEffectiveDate(
+  article?: { published_at?: string | null; created_at?: string | null } | null
+): string | null {
+  return article?.published_at || article?.created_at || null;
+}
+
+export function sortArticlesByEffectiveDate<
+  T extends { published_at?: string | null; created_at?: string | null }
+>(items: T[]): T[] {
+  return [...items].sort((a, b) => {
+    const rawA = getArticleEffectiveDate(a);
+    const rawB = getArticleEffectiveDate(b);
+    const timeA = rawA ? new Date(rawA).getTime() : 0;
+    const timeB = rawB ? new Date(rawB).getTime() : 0;
+    return (Number.isNaN(timeB) ? 0 : timeB) - (Number.isNaN(timeA) ? 0 : timeA);
+  });
+}
+
+export function isMissingScheduleColumnError(
+  error?: { code?: string; message?: string } | null
+): boolean {
+  if (!error) return false;
+  return (
+    error.code === '42703' ||
+    error.code === 'PGRST204' ||
+    /published_at|status|column|schema cache/i.test(error.message || '')
+  );
 }
 
 export function toBasicSlug(input: string, maxLength = 48): string {
@@ -134,10 +265,14 @@ export function normalizeSortOrder(value: unknown): number {
 
 /**
  * Sorts articles by explicit positive sort_order ascending (1, 2, 3...),
- * followed by default/unranked items (0) ordered by newest created_at descending.
+ * followed by default/unranked items (0) ordered by newest effective publish date descending.
  */
 export function sortArticlesByPlacementOrder<
-  T extends { sort_order?: number | null; created_at?: string | null }
+  T extends {
+    sort_order?: number | null;
+    published_at?: string | null;
+    created_at?: string | null;
+  }
 >(items: T[]): T[] {
   return [...items].sort((a, b) => {
     const orderA = normalizeSortOrder(a.sort_order);
@@ -151,9 +286,11 @@ export function sortArticlesByPlacementOrder<
     if (hasExplicitA && !hasExplicitB) return -1;
     if (!hasExplicitA && hasExplicitB) return 1;
 
-    const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
-    const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
-    return timeB - timeA;
+    const rawA = getArticleEffectiveDate(a);
+    const rawB = getArticleEffectiveDate(b);
+    const timeA = rawA ? new Date(rawA).getTime() : 0;
+    const timeB = rawB ? new Date(rawB).getTime() : 0;
+    return (Number.isNaN(timeB) ? 0 : timeB) - (Number.isNaN(timeA) ? 0 : timeA);
   });
 }
 

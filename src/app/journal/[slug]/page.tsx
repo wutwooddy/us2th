@@ -15,7 +15,9 @@ import NewsletterSignup from '@/components/NewsletterSignup';
 import { mockArticles } from '@/lib/mockArticles';
 import {
   formatThaiArticleDate,
+  getArticleEffectiveDate,
   isArticlePublished,
+  isMissingScheduleColumnError,
   normalizeCategoryTag,
 } from '@/lib/articleUtils';
 import { renderMarkdownBlocks } from '@/lib/markdownRenderer';
@@ -30,19 +32,46 @@ interface PageProps {
   }>;
 }
 
+async function fetchPublishedArticleBySlug(slug: string) {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const nowMs = now.getTime();
+
+  const primaryRes = await supabase
+    .from('articles')
+    .select('*')
+    .eq('slug', slug)
+    .eq('status', 'published')
+    .or(`published_at.is.null,published_at.lte.${nowIso}`)
+    .maybeSingle();
+
+  if (!primaryRes.error) {
+    if (primaryRes.data && isArticlePublished(primaryRes.data, nowMs)) {
+      return primaryRes.data;
+    }
+    return null;
+  }
+
+  if (isMissingScheduleColumnError(primaryRes.error)) {
+    const fallbackRes = await supabase
+      .from('articles')
+      .select('*')
+      .eq('slug', slug)
+      .maybeSingle();
+    if (!fallbackRes.error && fallbackRes.data && isArticlePublished(fallbackRes.data, nowMs)) {
+      return fallbackRes.data;
+    }
+  }
+
+  return null;
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
 
   let article = null;
   try {
-    const { data } = await supabase
-      .from('articles')
-      .select('*')
-      .eq('slug', slug)
-      .single();
-    if (data && isArticlePublished(data)) {
-      article = data;
-    }
+    article = await fetchPublishedArticleBySlug(slug);
   } catch {
     // Ignore query error, will try fallback
   }
@@ -91,17 +120,7 @@ export default async function ArticlePage({ params }: PageProps) {
 
   let article = null;
   try {
-    const { data } = await supabase
-      .from('articles')
-      .select('*')
-      .eq('slug', slug)
-      .single();
-    if (data) {
-      if (!isArticlePublished(data)) {
-        notFound();
-      }
-      article = data;
-    }
+    article = await fetchPublishedArticleBySlug(slug);
   } catch (err) {
     console.error('Supabase query error, fallback to mockup: ', err);
   }
@@ -117,7 +136,8 @@ export default async function ArticlePage({ params }: PageProps) {
     notFound();
   }
 
-  const formattedDate = formatThaiArticleDate(article.created_at);
+  const effectiveDate = getArticleEffectiveDate(article);
+  const formattedDate = formatThaiArticleDate(effectiveDate);
   const normalizedCategory = normalizeCategoryTag(article.category);
   const pageUrl = `${SITE_URL}/journal/${slug}`;
 
@@ -160,8 +180,8 @@ export default async function ArticlePage({ params }: PageProps) {
     headline: article.title,
     description: article.excerpt || '',
     image: galleryImages.length > 0 ? galleryImages : article.img_url ? [article.img_url] : [],
-    datePublished: article.created_at,
-    dateModified: article.created_at,
+    datePublished: effectiveDate || article.created_at,
+    dateModified: article.updated_at || effectiveDate || article.created_at,
     author: {
       '@type': 'Organization',
       name: 'US2TH',

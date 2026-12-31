@@ -689,7 +689,7 @@ export default function NewsletterTab({
                           </span>
                           <span className="text-[#CCCCCC]">•</span>
                           <span className="text-[#666666] font-sans">
-                            {formatThaiArticleDate(art.created_at)}
+                            {formatThaiArticleDate(art.published_at || art.created_at)}
                           </span>
                           {isSelected && (
                             <span className="ml-auto px-1.5 py-0.5 rounded bg-[#1A3A2B] text-white font-mono font-bold">

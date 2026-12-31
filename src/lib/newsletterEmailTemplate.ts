@@ -7,6 +7,7 @@ export interface NewsletterArticleItem {
   category: string | null;
   excerpt: string | null;
   img_url: string | null;
+  published_at?: string | null;
   created_at: string | null;
   read_time?: string | null;
 }
@@ -98,7 +99,9 @@ export function buildNewsletterEmailHtml({
             const safeUrl = escapeHtml(articleUrl);
             const safeTitle = escapeHtml((article.title || '').trim());
             const safeCategory = escapeHtml(normalizeCategoryTag(article.category));
-            const safeDate = escapeHtml(formatThaiArticleDate(article.created_at) || '');
+            const safeDate = escapeHtml(
+              formatThaiArticleDate(article.published_at || article.created_at) || ''
+            );
             const safeExcerpt = escapeHtml((article.excerpt || '').trim());
             const coverUrl = safeHttpUrl(article.img_url);
             const isLead = idx === 0;

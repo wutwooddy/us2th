@@ -6,6 +6,7 @@ import {
   normalizeArticleStatus,
   normalizeCategoryTag,
   normalizeSortOrder,
+  parsePublishedAtInput,
 } from '@/lib/articleUtils';
 import { generateEnglishSlug, normalizeTagToken } from '@/lib/facebookPostParser';
 
@@ -21,6 +22,7 @@ interface PostgrestLikeError {
 
 interface ArticleMutationBody {
   id?: number;
+  action?: string;
   originalSlug?: string | null;
   title?: string;
   slug?: string;
@@ -32,6 +34,7 @@ interface ArticleMutationBody {
   excerpt?: string | null;
   content?: string;
   status?: string;
+  published_at?: string | null;
   model_name?: string | null;
   style_code?: string | null;
   release_date?: string | null;
@@ -92,6 +95,7 @@ function revalidateArticleRoutes(slugs: Array<string | null | undefined>) {
   revalidatePath('/');
   revalidatePath('/journal');
   revalidatePath('/sitemap.xml');
+  revalidatePath('/rss.xml');
 
   const uniqueSlugs = Array.from(
     new Set(
@@ -147,6 +151,7 @@ function buildArticlePayloads(body: ArticleMutationBody) {
   const rawImgUrl = typeof body.img_url === 'string' ? body.img_url.trim() : '';
   const coverUrl = normalizedGallery[0] || rawImgUrl || null;
   const status = normalizeArticleStatus(body.status);
+  const parsedPublishedAt = parsePublishedAtInput(body.published_at);
 
   const basePayload: Record<string, unknown> = {
     title,
@@ -160,6 +165,7 @@ function buildArticlePayloads(body: ArticleMutationBody) {
 
   const optionalPayload: Record<string, unknown> = {
     status,
+    published_at: parsedPublishedAt.value,
     gallery_images: normalizedGallery,
     tags: rawTags,
     model_name:
@@ -192,6 +198,8 @@ function buildArticlePayloads(body: ArticleMutationBody) {
     title,
     finalSlug,
     status,
+    publishedAt: parsedPublishedAt.value,
+    publishedAtError: parsedPublishedAt.error,
     rawTags,
     basePayload,
     optionalPayload,
@@ -295,7 +303,15 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = (await request.json()) as ArticleMutationBody;
-    const { title, finalSlug, basePayload, optionalPayload } = buildArticlePayloads(body);
+    const { title, finalSlug, publishedAtError, basePayload, optionalPayload } =
+      buildArticlePayloads(body);
+
+    if (publishedAtError) {
+      return NextResponse.json(
+        { success: false, error: publishedAtError },
+        { status: 400 }
+      );
+    }
 
     if (!title) {
       return NextResponse.json(
@@ -370,7 +386,59 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const { title, finalSlug, basePayload, optionalPayload } = buildArticlePayloads(body);
+    // Quick one-click "เผยแพร่ทันที" action from CMS list without rewriting other fields
+    if (body.action === 'publish_now') {
+      const { res, missingColumns } = await executeWithSchemaFallback(
+        (payload) =>
+          supabaseAdmin
+            .from('articles')
+            .update(payload)
+            .eq('id', articleId)
+            .select()
+            .single(),
+        {},
+        {
+          status: 'published',
+          published_at: null,
+        }
+      );
+
+      if (res.error) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: formatSupabaseError(res.error, 'ไม่สามารถเปลี่ยนเป็นเผยแพร่ทันทีได้'),
+          },
+          { status: 500 }
+        );
+      }
+
+      const savedSlug =
+        (typeof res.data?.slug === 'string' && res.data.slug) || body.originalSlug || null;
+      revalidateArticleRoutes([savedSlug, body.originalSlug]);
+
+      const columnNotice =
+        missingColumns.length > 0
+          ? `หมายเหตุ: ตาราง landing.articles ยังไม่มีคอลัมน์ (${missingColumns.join(', ')}) — กรุณารัน ALTER TABLE ใน Supabase`
+          : undefined;
+
+      return NextResponse.json({
+        success: true,
+        article: res.data,
+        missingColumns,
+        columnNotice,
+      });
+    }
+
+    const { title, finalSlug, publishedAtError, basePayload, optionalPayload } =
+      buildArticlePayloads(body);
+
+    if (publishedAtError) {
+      return NextResponse.json(
+        { success: false, error: publishedAtError },
+        { status: 400 }
+      );
+    }
 
     if (!title) {
       return NextResponse.json(

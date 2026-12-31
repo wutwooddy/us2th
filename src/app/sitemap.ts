@@ -1,6 +1,9 @@
 import type { MetadataRoute } from 'next';
 import { supabase } from '@/lib/supabaseClient';
-import { isArticlePublished } from '@/lib/articleUtils';
+import {
+  isArticlePublished,
+  isMissingScheduleColumnError,
+} from '@/lib/articleUtils';
 import { isPromotionExpired } from '@/lib/promotionUtils';
 
 export const revalidate = 300;
@@ -11,6 +14,7 @@ const PAGE_SIZE = 1000;
 interface SitemapArticleRow {
   slug?: string | null;
   status?: string | null;
+  published_at?: string | null;
   updated_at?: string | null;
   created_at?: string | null;
 }
@@ -38,16 +42,39 @@ function getLatestDate(dates: Array<Date | null | undefined>, fallback: Date): D
   return latestMs === -Infinity ? fallback : new Date(latestMs);
 }
 
-async function fetchAllPublishedArticles(): Promise<SitemapArticleRow[]> {
+async function fetchAllPublishedArticles(
+  nowIso: string,
+  nowMs: number
+): Promise<SitemapArticleRow[]> {
   const published: SitemapArticleRow[] = [];
   const seenSlugs = new Set<string>();
+  let useSchemaFallback = false;
 
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from('articles')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .range(offset, offset + PAGE_SIZE - 1);
+    let queryRes = useSchemaFallback
+      ? await supabase
+          .from('articles')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .range(offset, offset + PAGE_SIZE - 1)
+      : await supabase
+          .from('articles')
+          .select('*')
+          .eq('status', 'published')
+          .or(`published_at.is.null,published_at.lte.${nowIso}`)
+          .order('created_at', { ascending: false })
+          .range(offset, offset + PAGE_SIZE - 1);
+
+    if (queryRes.error && !useSchemaFallback && isMissingScheduleColumnError(queryRes.error)) {
+      useSchemaFallback = true;
+      queryRes = await supabase
+        .from('articles')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .range(offset, offset + PAGE_SIZE - 1);
+    }
+
+    const { data, error } = queryRes;
 
     if (error) {
       console.error('Error fetching articles for sitemap:', error.message);
@@ -59,7 +86,7 @@ async function fetchAllPublishedArticles(): Promise<SitemapArticleRow[]> {
     }
 
     for (const row of data as SitemapArticleRow[]) {
-      if (!isArticlePublished(row)) continue;
+      if (!isArticlePublished(row, nowMs)) continue;
       const slug = typeof row.slug === 'string' ? row.slug.trim() : '';
       if (!slug || seenSlugs.has(slug)) continue;
       seenSlugs.add(slug);
@@ -114,6 +141,7 @@ async function fetchLatestActivePromotionDate(nowMs: number): Promise<Date | nul
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
+  const nowIso = now.toISOString();
   const nowMs = now.getTime();
 
   let publishedArticles: SitemapArticleRow[] = [];
@@ -121,7 +149,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     [publishedArticles, latestPromoDate] = await Promise.all([
-      fetchAllPublishedArticles(),
+      fetchAllPublishedArticles(nowIso, nowMs),
       fetchLatestActivePromotionDate(nowMs),
     ]);
   } catch (error) {
@@ -130,7 +158,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const articleEntries: MetadataRoute.Sitemap = publishedArticles.map((article) => {
     const lastModified =
-      parseValidDate(article.updated_at) ?? parseValidDate(article.created_at) ?? now;
+      parseValidDate(article.updated_at) ??
+      parseValidDate(article.published_at) ??
+      parseValidDate(article.created_at) ??
+      now;
 
     return {
       url: `${BASE_URL}/journal/${encodeURIComponent(article.slug as string)}`,

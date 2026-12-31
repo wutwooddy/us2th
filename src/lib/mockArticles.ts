@@ -20,6 +20,7 @@ export interface Article {
   image_credit?: string | null;
   placement?: 'hero_slide' | 'dark_band' | 'latest' | 'standard' | string | null;
   sort_order?: number | null;
+  published_at?: string | null;
   created_at: string;
   date: string;
 }

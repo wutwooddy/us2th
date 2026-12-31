@@ -3,7 +3,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
-import { isArticlePublished } from '@/lib/articleUtils';
+import {
+  isArticlePublished,
+  isMissingScheduleColumnError,
+  sortArticlesByEffectiveDate,
+} from '@/lib/articleUtils';
 import { mockArticles, Article } from '@/lib/mockArticles';
 import SafetyBanner from '@/components/SafetyBanner';
 import Header from '@/components/Header';
@@ -41,10 +45,16 @@ export default async function JournalArchivePage() {
   let deliveries: DeliveryItem[] = [];
 
   try {
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const nowMs = now.getTime();
+
     const [articlesRes, reviewsRes, deliveriesRes] = await Promise.all([
       supabase
         .from('articles')
         .select('*')
+        .eq('status', 'published')
+        .or(`published_at.is.null,published_at.lte.${nowIso}`)
         .order('created_at', { ascending: false }),
       supabase
         .from('reviews')
@@ -63,9 +73,23 @@ export default async function JournalArchivePage() {
     ]);
 
     if (!articlesRes.error && articlesRes.data && articlesRes.data.length > 0) {
-      articles = (articlesRes.data as Article[]).filter((article) =>
-        isArticlePublished(article)
+      articles = sortArticlesByEffectiveDate(
+        (articlesRes.data as Article[]).filter((article) =>
+          isArticlePublished(article, nowMs)
+        )
       );
+    } else if (isMissingScheduleColumnError(articlesRes.error)) {
+      const fallbackArticles = await supabase
+        .from('articles')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (!fallbackArticles.error && fallbackArticles.data && fallbackArticles.data.length > 0) {
+        articles = sortArticlesByEffectiveDate(
+          (fallbackArticles.data as Article[]).filter((article) =>
+            isArticlePublished(article, nowMs)
+          )
+        );
+      }
     }
     if (!reviewsRes.error && reviewsRes.data && reviewsRes.data.length > 0) {
       reviews = reviewsRes.data as ReviewItem[];

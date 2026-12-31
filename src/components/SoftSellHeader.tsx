@@ -2,6 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import {
+  isArticlePublished,
+  isMissingScheduleColumnError,
+  sortArticlesByEffectiveDate,
+} from '@/lib/articleUtils';
 import { mockArticles, Article } from '@/lib/mockArticles';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
@@ -14,17 +19,39 @@ export default function SoftSellHeader() {
   useEffect(() => {
     async function getArticles() {
       try {
-        const { data, error } = await supabase
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const nowMs = now.getTime();
+
+        let res = await supabase
           .from('articles')
           .select('*')
+          .eq('status', 'published')
+          .or(`published_at.is.null,published_at.lte.${nowIso}`)
           .order('created_at', { ascending: false })
-          .limit(4);
-        if (!error && data && data.length >= 4) {
-          setArticles(data);
+          .limit(12);
+
+        if (res.error && isMissingScheduleColumnError(res.error)) {
+          res = await supabase
+            .from('articles')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(12);
+        }
+
+        const published =
+          !res.error && res.data
+            ? sortArticlesByEffectiveDate(
+                (res.data as Article[]).filter((a) => isArticlePublished(a, nowMs))
+              )
+            : [];
+
+        if (published.length >= 4) {
+          setArticles(published.slice(0, 4));
         } else {
           setArticles(mockArticles.slice(0, 4));
         }
-      } catch (err) {
+      } catch {
         setArticles(mockArticles.slice(0, 4));
       } finally {
         setLoading(false);

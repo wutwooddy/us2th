@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { isArticlePublished } from '@/lib/articleUtils';
+import {
+  isArticlePublished,
+  isMissingScheduleColumnError,
+  sortArticlesByEffectiveDate,
+} from '@/lib/articleUtils';
 import type { NewsletterArticleItem } from '@/lib/newsletterEmailTemplate';
 
 export const runtime = 'nodejs';
@@ -41,6 +45,7 @@ interface RawArticleRow {
   excerpt?: string | null;
   img_url?: string | null;
   status?: string | null;
+  published_at?: string | null;
   created_at?: string | null;
   read_time?: string | null;
 }
@@ -51,7 +56,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const [activeRes, unsubRes, articlesRes, campaignsRes] = await Promise.all([
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const nowMs = now.getTime();
+
+    const [activeRes, unsubRes, primaryArticlesRes, campaignsRes] = await Promise.all([
       supabaseAdmin
         .from('newsletter_subscribers')
         .select('id', { count: 'exact', head: true })
@@ -62,7 +71,9 @@ export async function GET(request: NextRequest) {
         .eq('status', 'unsubscribed'),
       supabaseAdmin
         .from('articles')
-        .select('id, title, slug, category, excerpt, img_url, status, created_at, read_time')
+        .select('id, title, slug, category, excerpt, img_url, status, published_at, created_at, read_time')
+        .eq('status', 'published')
+        .or(`published_at.is.null,published_at.lte.${nowIso}`)
         .order('created_at', { ascending: false })
         .limit(60),
       supabaseAdmin
@@ -72,6 +83,20 @@ export async function GET(request: NextRequest) {
         .limit(30),
     ]);
 
+    let rawArticles: RawArticleRow[] = [];
+    if (!primaryArticlesRes.error && Array.isArray(primaryArticlesRes.data)) {
+      rawArticles = primaryArticlesRes.data as RawArticleRow[];
+    } else if (isMissingScheduleColumnError(primaryArticlesRes.error)) {
+      const fallbackRes = await supabaseAdmin
+        .from('articles')
+        .select('id, title, slug, category, excerpt, img_url, status, created_at, read_time')
+        .order('created_at', { ascending: false })
+        .limit(60);
+      if (!fallbackRes.error && Array.isArray(fallbackRes.data)) {
+        rawArticles = fallbackRes.data as RawArticleRow[];
+      }
+    }
+
     const subscribersTableMissing =
       isMissingTableError(activeRes.error) || isMissingTableError(unsubRes.error);
     const campaignsTableMissing = isMissingTableError(campaignsRes.error);
@@ -79,21 +104,23 @@ export async function GET(request: NextRequest) {
     const activeCount = subscribersTableMissing ? 0 : activeRes.count ?? 0;
     const unsubscribedCount = subscribersTableMissing ? 0 : unsubRes.count ?? 0;
 
-    const articles: NewsletterArticleItem[] = !articlesRes.error && Array.isArray(articlesRes.data)
-      ? (articlesRes.data as RawArticleRow[])
-          .filter((row) => isArticlePublished(row) && Boolean(row.slug?.trim()))
-          .slice(0, 40)
-          .map((row) => ({
-            id: row.id,
-            title: String(row.title || '').trim(),
-            slug: String(row.slug || '').trim(),
-            category: row.category || 'FOOTWEAR',
-            excerpt: row.excerpt || null,
-            img_url: row.img_url || null,
-            created_at: row.created_at || null,
-            read_time: row.read_time || null,
-          }))
-      : [];
+    const articles: NewsletterArticleItem[] = sortArticlesByEffectiveDate(
+      rawArticles.filter(
+        (row) => isArticlePublished(row, nowMs) && Boolean(row.slug?.trim())
+      )
+    )
+      .slice(0, 40)
+      .map((row) => ({
+        id: row.id,
+        title: String(row.title || '').trim(),
+        slug: String(row.slug || '').trim(),
+        category: row.category || 'FOOTWEAR',
+        excerpt: row.excerpt || null,
+        img_url: row.img_url || null,
+        published_at: row.published_at || null,
+        created_at: row.created_at || null,
+        read_time: row.read_time || null,
+      }));
 
     const campaigns: NewsletterCampaignRecord[] =
       !campaignsTableMissing && !campaignsRes.error && Array.isArray(campaignsRes.data)

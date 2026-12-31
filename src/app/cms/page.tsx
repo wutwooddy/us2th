@@ -6,10 +6,15 @@ import {
   ARTICLE_PLACEMENT_OPTIONS,
   formatImageCredit,
   formatThaiArticleDate,
+  formatThaiDateTime,
+  getArticleDisplayState,
+  getArticleEffectiveDate,
   normalizeArticlePlacement,
   normalizeArticleStatus,
   normalizeCategoryTag,
   normalizeSortOrder,
+  parsePublishedAtInput,
+  toBangkokDateTimeLocalInput,
   type ArticlePlacement,
   type ArticleStatus,
 } from '@/lib/articleUtils';
@@ -43,6 +48,7 @@ import {
   Trash2,
   Plus,
   Clock,
+  CalendarClock,
   ArrowLeft,
   BookOpen,
   Zap,
@@ -100,6 +106,7 @@ interface Article {
   tags?: string[] | null;
   featured: boolean;
   status?: string | null;
+  published_at?: string | null;
   model_name?: string | null;
   style_code?: string | null;
   release_date?: string | null;
@@ -120,6 +127,8 @@ interface SavedArticleSnapshot {
   tags: string[];
   category: string;
   status: ArticleStatus;
+  publishedAt?: string | null;
+  isScheduled?: boolean;
 }
 
 const DEFAULT_SHIPPING_OPTIONS = [
@@ -192,6 +201,27 @@ function computeFutureIsoTime(hours: number): string {
   return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 }
 
+function computeBangkokSchedulePreset(
+  preset: 'plus1h' | 'tomorrow9' | 'tomorrow18'
+): string {
+  const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+  if (preset === 'plus1h') {
+    return toBangkokDateTimeLocalInput(new Date(Date.now() + 60 * 60 * 1000).toISOString());
+  }
+  const bkkNow = new Date(Date.now() + BANGKOK_OFFSET_MS);
+  const targetHour = preset === 'tomorrow9' ? 9 : 18;
+  const bkkTomorrowUtcMs = Date.UTC(
+    bkkNow.getUTCFullYear(),
+    bkkNow.getUTCMonth(),
+    bkkNow.getUTCDate() + 1,
+    targetHour,
+    0,
+    0,
+    0
+  );
+  return toBangkokDateTimeLocalInput(new Date(bkkTomorrowUtcMs - BANGKOK_OFFSET_MS).toISOString());
+}
+
 export default function Us2thCmsPage() {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [password, setPassword] = useState('');
@@ -229,13 +259,15 @@ export default function Us2thCmsPage() {
   const [loadingDeliveries, setLoadingDeliveries] = useState(false);
 
   // Search & Filter states
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [dealSearch, setDealSearch] = useState('');
   const [dealFilter, setDealFilter] = useState<'all' | 'active' | 'expired'>('all');
   const [articleSearch, setArticleSearch] = useState('');
-  const [articleFilter, setArticleFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [articleFilter, setArticleFilter] = useState<'all' | 'published' | 'scheduled' | 'draft'>('all');
 
   // Action feedback states
   const [quickExtendingId, setQuickExtendingId] = useState<number | null>(null);
+  const [quickPublishingId, setQuickPublishingId] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Form states - Deals
@@ -263,6 +295,7 @@ export default function Us2thCmsPage() {
   const [artSlug, setArtSlug] = useState('');
   const [artCategory, setArtCategory] = useState('FOOTWEAR');
   const [artStatus, setArtStatus] = useState<ArticleStatus>('published');
+  const [artPublishedAt, setArtPublishedAt] = useState('');
   const [artReadTime, setArtReadTime] = useState('5 min read');
   const [artImgUrl, setArtImgUrl] = useState('');
   const [artGalleryImages, setArtGalleryImages] = useState<string[]>([]);
@@ -419,6 +452,13 @@ export default function Us2thCmsPage() {
     return () => window.clearTimeout(timer);
   }, [fetchData]);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const resetDealForm = () => {
     setEditingDealId(null);
     setEditingDealEndTime(null);
@@ -443,6 +483,7 @@ export default function Us2thCmsPage() {
     setArtSlug('');
     setArtCategory('FOOTWEAR');
     setArtStatus('published');
+    setArtPublishedAt('');
     setArtReadTime('5 min read');
     setArtImgUrl('');
     setArtGalleryImages([]);
@@ -776,6 +817,7 @@ export default function Us2thCmsPage() {
     setArtSlug(art.slug || '');
     setArtCategory(normalizeCategoryTag(art.category));
     setArtStatus(normalizeArticleStatus(art.status));
+    setArtPublishedAt(toBangkokDateTimeLocalInput(art.published_at));
     setArtReadTime(art.read_time || '5 min read');
 
     const combinedGallery: string[] = [];
@@ -848,6 +890,11 @@ export default function Us2thCmsPage() {
         new Set(artTags.map((t) => normalizeTagToken(t)).filter(Boolean))
       );
 
+      const parsedPublishedAt = parsePublishedAtInput(artPublishedAt);
+      if (parsedPublishedAt.error) {
+        throw new Error(parsedPublishedAt.error);
+      }
+
       const method = editingArticleId !== null ? 'PATCH' : 'POST';
       const res = await fetch('/api/cms/articles', {
         method,
@@ -869,6 +916,7 @@ export default function Us2thCmsPage() {
           excerpt: artExcerpt.trim() || null,
           content: artContent,
           status: artStatus,
+          published_at: parsedPublishedAt.value,
           model_name: artModelName.trim() || null,
           style_code: artStyleCode.trim() || null,
           release_date: artReleaseDate.trim() || null,
@@ -892,6 +940,14 @@ export default function Us2thCmsPage() {
         ? data.missingColumns
         : [];
 
+      const statusSaved = !missingColumns.includes('status');
+      const publishedAtSaved = !missingColumns.includes('published_at');
+      const isFutureScheduled =
+        artStatus === 'published' &&
+        publishedAtSaved &&
+        Boolean(parsedPublishedAt.value) &&
+        new Date(parsedPublishedAt.value as string).getTime() > Date.now();
+
       const savedSnapshot: SavedArticleSnapshot = {
         title: artTitle.trim(),
         slug: savedSlug,
@@ -900,21 +956,28 @@ export default function Us2thCmsPage() {
         tags: cleanTags,
         category: artCategory,
         status: artStatus,
+        publishedAt: parsedPublishedAt.value,
+        isScheduled: isFutureScheduled,
       };
       setLastSavedArticle(savedSnapshot);
 
-      const statusSaved = !missingColumns.includes('status');
-      if (editingArticleId !== null) {
+      if (artStatus === 'draft' && statusSaved) {
         setArtSuccessMsg(
-          artStatus === 'draft' && statusSaved
+          editingArticleId !== null
             ? 'บันทึกบทความเป็นฉบับร่าง (Draft) สำเร็จแล้ว!'
-            : 'อัปเดตบทความและรีเฟรชหน้าเว็บ (/ , /journal , /sitemap.xml) สำเร็จแล้ว!'
+            : 'สร้างบทความฉบับร่าง (Draft) สำเร็จแล้ว!'
+        );
+      } else if (isFutureScheduled && parsedPublishedAt.value) {
+        setArtSuccessMsg(
+          `ตั้งเวลาเผยแพร่บทความไว้สำหรับ ${formatThaiDateTime(parsedPublishedAt.value)} สำเร็จแล้ว! (บทความจะแสดงบนหน้าเว็บอัตโนมัติเมื่อถึงเวลา)`
+        );
+      } else if (editingArticleId !== null) {
+        setArtSuccessMsg(
+          'อัปเดตบทความและรีเฟรชหน้าเว็บ (/ , /journal , /sitemap.xml) สำเร็จแล้ว!'
         );
       } else {
         setArtSuccessMsg(
-          artStatus === 'draft' && statusSaved
-            ? 'สร้างบทความฉบับร่าง (Draft) สำเร็จแล้ว!'
-            : 'เผยแพร่บทความใหม่และรีเฟรชหน้าเว็บ (/ , /journal , /sitemap.xml) สำเร็จแล้ว!'
+          'เผยแพร่บทความใหม่และรีเฟรชหน้าเว็บ (/ , /journal , /sitemap.xml) สำเร็จแล้ว!'
         );
       }
 
@@ -957,6 +1020,45 @@ export default function Us2thCmsPage() {
       await fetchData();
     } catch (err) {
       alert(`Error deleting article: ${extractErrorMessage(err)}`);
+    }
+  };
+
+  const handleQuickPublishNow = async (art: Article) => {
+    if (!confirm(`ยืนยันเปลี่ยนบทความ "${art.title}" เป็นเผยแพร่ทันทีใช่หรือไม่?`)) return;
+    setQuickPublishingId(art.id);
+    try {
+      if (!activeAdminPassword) {
+        throw new Error('กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อยืนยันสิทธิ์ก่อนเผยแพร่บทความ');
+      }
+
+      const res = await fetch('/api/cms/articles', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': activeAdminPassword,
+        },
+        body: JSON.stringify({
+          id: art.id,
+          originalSlug: art.slug,
+          action: 'publish_now',
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถเปลี่ยนเป็นเผยแพร่ทันทีได้`);
+      }
+
+      if (editingArticleId === art.id) {
+        setArtStatus('published');
+        setArtPublishedAt('');
+      }
+      showToast(`เผยแพร่ "${art.title}" ขึ้นหน้าเว็บทันทีเรียบร้อยแล้ว!`);
+      await fetchData();
+    } catch (err) {
+      alert(`Error publishing article now: ${extractErrorMessage(err)}`);
+    } finally {
+      setQuickPublishingId(null);
     }
   };
 
@@ -1040,20 +1142,24 @@ export default function Us2thCmsPage() {
 
   const articleCounts = useMemo(() => {
     let published = 0;
+    let scheduled = 0;
     let draft = 0;
     for (const a of articles) {
-      if (normalizeArticleStatus(a.status) === 'draft') draft += 1;
+      const state = getArticleDisplayState(a, nowMs);
+      if (state === 'draft') draft += 1;
+      else if (state === 'scheduled') scheduled += 1;
       else published += 1;
     }
-    return { all: articles.length, published, draft };
-  }, [articles]);
+    return { all: articles.length, published, scheduled, draft };
+  }, [articles, nowMs]);
 
   const filteredArticles = useMemo(() => {
     const q = articleSearch.trim().toLowerCase();
     return articles.filter((art) => {
-      const st = normalizeArticleStatus(art.status);
-      if (articleFilter === 'published' && st !== 'published') return false;
-      if (articleFilter === 'draft' && st !== 'draft') return false;
+      const state = getArticleDisplayState(art, nowMs);
+      if (articleFilter === 'published' && state !== 'published') return false;
+      if (articleFilter === 'scheduled' && state !== 'scheduled') return false;
+      if (articleFilter === 'draft' && state !== 'draft') return false;
       if (!q) return true;
       return (
         art.title.toLowerCase().includes(q) ||
@@ -1061,7 +1167,24 @@ export default function Us2thCmsPage() {
         (art.category || '').toLowerCase().includes(q)
       );
     });
-  }, [articles, articleSearch, articleFilter]);
+  }, [articles, articleSearch, articleFilter, nowMs]);
+
+  const editorPublishedAtPreview = useMemo(() => {
+    const parsed = parsePublishedAtInput(artPublishedAt);
+    if (!parsed.value || parsed.error) {
+      return {
+        iso: null as string | null,
+        isFuture: false,
+        isScheduledActive: false,
+      };
+    }
+    const isFuture = new Date(parsed.value).getTime() > nowMs;
+    return {
+      iso: parsed.value,
+      isFuture,
+      isScheduledActive: artStatus === 'published' && isFuture,
+    };
+  }, [artPublishedAt, artStatus, nowMs]);
 
   const pendingInquiriesCount = useMemo(
     () => inquiries.filter((i) => (i.status || 'pending').toLowerCase() === 'pending').length,
@@ -1982,16 +2105,18 @@ export default function Us2thCmsPage() {
                         <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
                         <span>{artSuccessMsg}</span>
                       </div>
-                      {lastSavedArticle && (
-                        <Link
-                          href={`/journal/${lastSavedArticle.slug}`}
-                          target="_blank"
-                          className="text-xs font-bold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1 shrink-0 underline underline-offset-2 font-heading"
-                        >
-                          <span>เปิดดูบทความ</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </Link>
-                      )}
+                      {lastSavedArticle &&
+                        lastSavedArticle.status === 'published' &&
+                        !lastSavedArticle.isScheduled && (
+                          <Link
+                            href={`/journal/${lastSavedArticle.slug}`}
+                            target="_blank"
+                            className="text-xs font-bold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1 shrink-0 underline underline-offset-2 font-heading"
+                          >
+                            <span>เปิดดูบทความ</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </Link>
+                        )}
                     </div>
 
                     {lastSavedArticle && (
@@ -2147,6 +2272,106 @@ export default function Us2thCmsPage() {
                         <FileEdit className="w-3.5 h-3.5" />
                         ฉบับร่าง
                       </button>
+                    </div>
+                  </div>
+
+                  {/* Schedule Publish (published_at in Asia/Bangkok time) */}
+                  <div className="md:col-span-12 bg-indigo-50/60 border border-indigo-200/80 rounded-2xl p-4 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <label
+                          htmlFor="article-published-at-input"
+                          className="text-xs font-bold text-slate-800 uppercase tracking-wider font-heading flex items-center gap-1.5"
+                        >
+                          <CalendarClock className="w-4 h-4 text-indigo-600 shrink-0" />
+                          <span>วัน-เวลาเผยแพร่ (Schedule Publish — เวลาไทย)</span>
+                        </label>
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          ปล่อยว่างไว้เพื่อ<strong>เผยแพร่ทันที</strong> หรือเลือกวัน-เวลาในอนาคตเพื่อตั้งเวลาขึ้นหน้าเว็บอัตโนมัติ (UTC+7)
+                        </p>
+                      </div>
+
+                      {artPublishedAt && (
+                        <button
+                          type="button"
+                          onClick={() => setArtPublishedAt('')}
+                          className="min-h-[38px] px-3 rounded-xl bg-white hover:bg-emerald-600 text-slate-700 hover:text-white border border-slate-200 hover:border-emerald-600 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading shrink-0"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                          <span>เผยแพร่ทันที (ล้างเวลา)</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+                      <input
+                        id="article-published-at-input"
+                        type="datetime-local"
+                        value={artPublishedAt}
+                        onChange={(e) => setArtPublishedAt(e.target.value)}
+                        className="w-full lg:w-72 min-h-[44px] bg-white border border-indigo-200 focus:border-indigo-600 rounded-xl px-3.5 text-sm text-slate-800 outline-none font-mono font-semibold"
+                      />
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-slate-500 mr-0.5">
+                          ตั้งเวลาด่วน:
+                        </span>
+                        {(
+                          [
+                            { id: 'plus1h', label: '+1 ชม.' },
+                            { id: 'tomorrow9', label: 'พรุ่งนี้ 09:00 น.' },
+                            { id: 'tomorrow18', label: 'พรุ่งนี้ 18:00 น.' },
+                          ] as const
+                        ).map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => {
+                              setArtStatus('published');
+                              setArtPublishedAt(computeBangkokSchedulePreset(preset.id));
+                            }}
+                            className="min-h-[36px] px-2.5 rounded-lg bg-white hover:bg-indigo-600 text-slate-700 hover:text-white border border-indigo-200 hover:border-indigo-600 text-[11px] font-bold transition-colors cursor-pointer font-heading"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="text-xs font-semibold flex flex-wrap items-center gap-2">
+                      {artStatus === 'draft' ? (
+                        <span className="inline-flex items-center gap-1.5 text-amber-800 bg-amber-100/80 border border-amber-200 px-2.5 py-1 rounded-lg">
+                          <FileEdit className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            สถานะเป็น ฉบับร่าง — บทความจะยังไม่แสดงบนหน้าเว็บ
+                            {editorPublishedAtPreview.iso
+                              ? ` (บันทึกเวลาตั้งไว้: ${formatThaiDateTime(editorPublishedAtPreview.iso)})`
+                              : ''}
+                          </span>
+                        </span>
+                      ) : editorPublishedAtPreview.isScheduledActive &&
+                        editorPublishedAtPreview.iso ? (
+                        <span className="inline-flex items-center gap-1.5 text-indigo-800 bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-lg">
+                          <CalendarClock className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            ตั้งเวลาไว้ — จะขึ้นหน้าเว็บอัตโนมัติในวันที่{' '}
+                            {formatThaiDateTime(editorPublishedAtPreview.iso)}
+                          </span>
+                        </span>
+                      ) : editorPublishedAtPreview.iso ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-800 bg-emerald-100/80 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                          <Globe className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            ถึงเวลาแล้ว — เผยแพร่ทันที (อ้างอิงวันเผยแพร่:{' '}
+                            {formatThaiDateTime(editorPublishedAtPreview.iso)})
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-800 bg-white border border-emerald-200 px-2.5 py-1 rounded-lg">
+                          <Globe className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
+                          <span>ไม่ระบุเวลา = เผยแพร่ทันทีเหมือนเดิม</span>
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -2508,12 +2733,16 @@ export default function Us2thCmsPage() {
                     className={`flex-1 min-h-[48px] text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer font-heading shadow-md ${
                       artStatus === 'draft'
                         ? 'bg-amber-600 hover:bg-amber-700'
+                        : editorPublishedAtPreview.isScheduledActive
+                        ? 'bg-indigo-600 hover:bg-indigo-700'
                         : editingArticleId !== null
                         ? 'bg-emerald-600 hover:bg-emerald-700'
                         : 'bg-slate-900 hover:bg-slate-800'
                     }`}
                   >
-                    {editingArticleId !== null ? (
+                    {editorPublishedAtPreview.isScheduledActive ? (
+                      <CalendarClock className="w-4 h-4" />
+                    ) : editingArticleId !== null ? (
                       <Save className="w-4 h-4" />
                     ) : (
                       <Plus className="w-5 h-5" />
@@ -2521,12 +2750,16 @@ export default function Us2thCmsPage() {
                     <span>
                       {artSaveLoading
                         ? 'กำลังบันทึกบทความ...'
-                        : editingArticleId !== null
-                        ? artStatus === 'draft'
-                          ? 'บันทึกเป็นฉบับร่าง (Draft)'
-                          : 'อัปเดตบทความ'
                         : artStatus === 'draft'
-                        ? 'สร้างบทความฉบับร่าง (Draft)'
+                        ? editingArticleId !== null
+                          ? 'บันทึกเป็นฉบับร่าง (Draft)'
+                          : 'สร้างบทความฉบับร่าง (Draft)'
+                        : editorPublishedAtPreview.isScheduledActive
+                        ? editingArticleId !== null
+                          ? 'อัปเดตเวลาเผยแพร่บทความ'
+                          : 'ตั้งเวลาเผยแพร่บทความ'
+                        : editingArticleId !== null
+                        ? 'อัปเดตบทความ'
                         : 'เผยแพร่บทความขึ้นเว็บไซต์'}
                     </span>
                   </button>
@@ -2564,6 +2797,7 @@ export default function Us2thCmsPage() {
                   {[
                     { id: 'all' as const, label: `ทั้งหมด (${articleCounts.all})` },
                     { id: 'published' as const, label: `เผยแพร่แล้ว (${articleCounts.published})` },
+                    { id: 'scheduled' as const, label: `ตั้งเวลาไว้ (${articleCounts.scheduled})` },
                     { id: 'draft' as const, label: `ฉบับร่าง (${articleCounts.draft})` },
                   ].map((f) => (
                     <button
@@ -2572,7 +2806,9 @@ export default function Us2thCmsPage() {
                       onClick={() => setArticleFilter(f.id)}
                       className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer font-heading ${
                         articleFilter === f.id
-                          ? 'bg-slate-900 text-white border-slate-900'
+                          ? f.id === 'scheduled'
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-slate-900 text-white border-slate-900'
                           : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
                       }`}
                     >
@@ -2605,7 +2841,8 @@ export default function Us2thCmsPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {filteredArticles.map((art) => {
                     const isEditing = editingArticleId === art.id;
-                    const status = normalizeArticleStatus(art.status);
+                    const displayState = getArticleDisplayState(art, nowMs);
+                    const isQuickPublishing = quickPublishingId === art.id;
                     const fbCaptionKey = `art-fb-${art.id}`;
                     const lineCaptionKey = `art-line-${art.id}`;
                     const galleryCount = Array.isArray(art.gallery_images)
@@ -2623,6 +2860,8 @@ export default function Us2thCmsPage() {
                         className={`p-4 rounded-2xl border flex flex-col justify-between gap-4 transition-all min-w-0 ${
                           isEditing
                             ? 'bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500/20'
+                            : displayState === 'scheduled'
+                            ? 'bg-indigo-50/40 border-indigo-200'
                             : 'bg-slate-50 border-slate-200'
                         }`}
                       >
@@ -2637,13 +2876,22 @@ export default function Us2thCmsPage() {
                             <div className="min-w-0 flex-1 space-y-1">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full font-heading ${
-                                    status === 'draft'
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full font-heading inline-flex items-center gap-1 ${
+                                    displayState === 'draft'
                                       ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                      : displayState === 'scheduled'
+                                      ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
                                       : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                                   }`}
                                 >
-                                  {status === 'draft' ? 'ฉบับร่าง (Draft)' : 'เผยแพร่ (Published)'}
+                                  {displayState === 'scheduled' && (
+                                    <CalendarClock className="w-3 h-3 shrink-0" />
+                                  )}
+                                  {displayState === 'draft'
+                                    ? 'ฉบับร่าง (Draft)'
+                                    : displayState === 'scheduled'
+                                    ? 'ตั้งเวลาไว้'
+                                    : 'เผยแพร่ (Published)'}
                                 </span>
                                 <span className="text-[10px] font-mono font-bold text-slate-500 uppercase">
                                   {normalizeCategoryTag(art.category)}
@@ -2678,10 +2926,30 @@ export default function Us2thCmsPage() {
                                 {art.title}
                               </h3>
                               <div className="text-[11px] text-slate-500 truncate">
-                                /{art.slug} • {formatThaiArticleDate(art.created_at)}
+                                /{art.slug} •{' '}
+                                {formatThaiArticleDate(getArticleEffectiveDate(art))}
                               </div>
                             </div>
                           </div>
+
+                          {displayState === 'scheduled' && art.published_at && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-100/80 border border-indigo-200 text-[11px] font-bold text-indigo-900">
+                              <span className="inline-flex items-center gap-1.5">
+                                <CalendarClock className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
+                                <span>
+                                  ขึ้นหน้าเว็บ: {formatThaiDateTime(art.published_at)}
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isQuickPublishing}
+                                onClick={() => void handleQuickPublishNow(art)}
+                                className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-emerald-600 disabled:opacity-50 text-white text-[11px] font-bold transition-colors cursor-pointer font-heading shrink-0"
+                              >
+                                {isQuickPublishing ? 'กำลังเผยแพร่...' : 'เผยแพร่ทันที'}
+                              </button>
+                            </div>
+                          )}
                         </div>
 
                         {/* Action Buttons (Touch-Friendly >= 44px) */}
@@ -2750,7 +3018,7 @@ export default function Us2thCmsPage() {
                           </button>
 
                           <div className="grid grid-cols-2 gap-1.5">
-                            {status === 'published' ? (
+                            {displayState === 'published' ? (
                               <Link
                                 href={`/journal/${art.slug}`}
                                 target="_blank"
@@ -2759,6 +3027,17 @@ export default function Us2thCmsPage() {
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                               </Link>
+                            ) : displayState === 'scheduled' ? (
+                              <span
+                                title={
+                                  art.published_at
+                                    ? `ตั้งเวลาไว้: ${formatThaiDateTime(art.published_at)}`
+                                    : 'ตั้งเวลาไว้'
+                                }
+                                className="min-h-[44px] px-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold inline-flex items-center justify-center font-heading"
+                              >
+                                <CalendarClock className="w-3.5 h-3.5" />
+                              </span>
                             ) : (
                               <span
                                 title="ยังไม่เผยแพร่"

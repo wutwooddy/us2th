@@ -1,7 +1,11 @@
 import React from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { isPromotionExpired } from '@/lib/promotionUtils';
-import { isArticlePublished } from '@/lib/articleUtils';
+import {
+  isArticlePublished,
+  isMissingScheduleColumnError,
+  sortArticlesByEffectiveDate,
+} from '@/lib/articleUtils';
 import { mockArticles, Article } from '@/lib/mockArticles';
 import SafetyBanner from '@/components/SafetyBanner';
 import Header from '@/components/Header';
@@ -28,6 +32,10 @@ export default async function Home() {
   let initialDeliveries: DeliveryItem[] = [];
 
   try {
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const nowMs = now.getTime();
+
     const [promosRes, articlesRes, reviewsRes, deliveriesRes] = await Promise.all([
       supabase
         .from('promotions')
@@ -38,6 +46,8 @@ export default async function Home() {
       supabase
         .from('articles')
         .select('*')
+        .eq('status', 'published')
+        .or(`published_at.is.null,published_at.lte.${nowIso}`)
         .order('created_at', { ascending: false })
         .limit(30),
       supabase
@@ -63,9 +73,24 @@ export default async function Home() {
     }
 
     if (!articlesRes.error && articlesRes.data && articlesRes.data.length > 0) {
-      initialArticles = (articlesRes.data as Article[])
-        .filter((article) => isArticlePublished(article))
-        .slice(0, 17);
+      initialArticles = sortArticlesByEffectiveDate(
+        (articlesRes.data as Article[]).filter((article) =>
+          isArticlePublished(article, nowMs)
+        )
+      ).slice(0, 17);
+    } else if (isMissingScheduleColumnError(articlesRes.error)) {
+      const fallbackArticles = await supabase
+        .from('articles')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(30);
+      if (!fallbackArticles.error && fallbackArticles.data && fallbackArticles.data.length > 0) {
+        initialArticles = sortArticlesByEffectiveDate(
+          (fallbackArticles.data as Article[]).filter((article) =>
+            isArticlePublished(article, nowMs)
+          )
+        ).slice(0, 17);
+      }
     }
 
     // Gracefully fallback if landing.reviews / landing.deliveries tables are empty or not yet created
