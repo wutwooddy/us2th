@@ -16,7 +16,7 @@ interface ImageUploaderProps {
   label: string;
   value: string;
   onChange: (url: string) => void;
-  folder: 'deals' | 'articles' | 'inline' | 'reviews' | 'deliveries';
+  folder: 'deals' | 'articles' | 'inline' | 'reviews' | 'deliveries' | 'popups';
   adminPassword: string;
   placeholder?: string;
   helperText?: string;

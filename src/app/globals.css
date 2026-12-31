@@ -135,6 +135,15 @@ dialog::backdrop {
   backdrop-filter: blur(3px);
 }
 
+.event-popup-dialog[open] {
+  display: flex;
+}
+
+.event-popup-dialog::backdrop {
+  background-color: rgba(17, 17, 17, 0.58);
+  backdrop-filter: blur(4px);
+}
+
 /* Accessible reduced motion override */
 @media (prefers-reduced-motion: reduce) {
   *,

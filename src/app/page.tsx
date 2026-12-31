@@ -6,8 +6,15 @@ import {
   isMissingScheduleColumnError,
   sortArticlesByEffectiveDate,
 } from '@/lib/articleUtils';
+import {
+  buildEventPopupScheduleOrFilter,
+  isEventPopupLive,
+  isMissingPopupsTableError,
+  type EventPopupRecord,
+} from '@/lib/eventPopupUtils';
 import { mockArticles, Article } from '@/lib/mockArticles';
 import SafetyBanner from '@/components/SafetyBanner';
+import EventPopup from '@/components/EventPopup';
 import Header from '@/components/Header';
 import LiveTickerBar from '@/components/LiveTickerBar';
 import HeroSection from '@/components/HeroSection';
@@ -30,13 +37,14 @@ export default async function Home() {
   let initialArticles: Article[] = [];
   let initialReviews: ReviewItem[] = [];
   let initialDeliveries: DeliveryItem[] = [];
+  let initialEventPopup: EventPopupRecord | null = null;
 
   try {
     const now = new Date();
     const nowIso = now.toISOString();
     const nowMs = now.getTime();
 
-    const [promosRes, articlesRes, reviewsRes, deliveriesRes] = await Promise.all([
+    const [promosRes, articlesRes, reviewsRes, deliveriesRes, popupsRes] = await Promise.all([
       supabase
         .from('promotions')
         .select('*')
@@ -64,6 +72,13 @@ export default async function Home() {
         .order('sort_order', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: false })
         .limit(60),
+      supabase
+        .from('event_popups')
+        .select('*')
+        .eq('is_active', true)
+        .or(buildEventPopupScheduleOrFilter(nowIso))
+        .order('created_at', { ascending: false })
+        .limit(5),
     ]);
 
     if (!promosRes.error && promosRes.data) {
@@ -111,6 +126,16 @@ export default async function Home() {
       if (!fallbackDeliveries.error && fallbackDeliveries.data && fallbackDeliveries.data.length > 0) {
         initialDeliveries = fallbackDeliveries.data as DeliveryItem[];
       }
+    }
+
+    // Gracefully fallback if landing.event_popups table is not yet created
+    if (!popupsRes.error && popupsRes.data && popupsRes.data.length > 0) {
+      const liveMatch = (popupsRes.data as EventPopupRecord[]).find((row) =>
+        isEventPopupLive(row, nowMs)
+      );
+      initialEventPopup = liveMatch || null;
+    } else if (popupsRes.error && !isMissingPopupsTableError(popupsRes.error)) {
+      console.error('Error prefetching event_popups:', popupsRes.error.message);
     }
   } catch (err) {
     console.error('Error prefetching homepage data from Supabase:', err);
@@ -179,6 +204,9 @@ export default async function Home() {
 
       {/* Sticky Bottom Bar for mobile devices */}
       <StickyMobileBottomBar />
+
+      {/* Special Event / Holiday Pop-up (Homepage only, Query-time Scheduled) */}
+      <EventPopup initialPopup={initialEventPopup} />
     </div>
   );
 }

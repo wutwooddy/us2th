@@ -133,7 +133,7 @@ interface SeamlessSplitPanelProps {
   studioVersion: number;
   galleryImages: string[];
   backdropHex: string;
-  folder: 'articles' | 'deals' | 'inline' | 'reviews' | 'deliveries';
+  folder: 'articles' | 'deals' | 'inline' | 'reviews' | 'deliveries' | 'popups';
   adminPassword: string;
   creditInput: string;
   onCreditChange: (value: string) => void;

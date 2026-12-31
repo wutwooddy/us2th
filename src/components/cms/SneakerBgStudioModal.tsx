@@ -68,7 +68,7 @@ interface SneakerBgStudioModalProps {
   /** All images already uploaded in this post so any slot can pick them in 1 click */
   galleryImages?: string[];
   canReplace?: boolean;
-  folder?: 'articles' | 'deals' | 'inline' | 'reviews' | 'deliveries';
+  folder?: 'articles' | 'deals' | 'inline' | 'reviews' | 'deliveries' | 'popups';
   adminPassword: string;
   initialCredit?: string;
   onComplete: (result: SneakerBgStudioResult) => void;

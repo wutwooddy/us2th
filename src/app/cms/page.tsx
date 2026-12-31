@@ -32,6 +32,10 @@ import {
 import type { NormalizedInquiry } from '@/app/api/cms/inquiries/route';
 import type { ReviewRecord } from '@/app/api/cms/reviews/route';
 import type { DeliveryRecord } from '@/app/api/cms/deliveries/route';
+import {
+  getEventPopupDisplayState,
+  type EventPopupRecord,
+} from '@/lib/eventPopupUtils';
 import ImageUploader from '@/components/cms/ImageUploader';
 import MultiImageUploader, { type InlineImageLayout } from '@/components/cms/MultiImageUploader';
 import MarkdownArticleEditor, {
@@ -40,6 +44,7 @@ import MarkdownArticleEditor, {
 import InquiriesTab from '@/components/cms/InquiriesTab';
 import ReviewsTab from '@/components/cms/ReviewsTab';
 import NewsletterTab, { type NewsletterTabSummary } from '@/components/cms/NewsletterTab';
+import PopupsTab from '@/components/cms/PopupsTab';
 import R2StoragePanel, { type R2StorageSummary } from '@/components/cms/R2StoragePanel';
 import SafeImage from '@/components/SafeImage';
 import Link from 'next/link';
@@ -229,8 +234,8 @@ export default function Us2thCmsPage() {
   const [authError, setAuthError] = useState('');
   const [checkingAuth, setCheckingAuth] = useState(true);
 
-  // Tabs: 'deals' | 'articles' | 'inquiries' | 'reviews' | 'newsletter' | 'media'
-  const [activeTab, setActiveTab] = useState<'deals' | 'articles' | 'inquiries' | 'reviews' | 'newsletter' | 'media'>('deals');
+  // Tabs: 'deals' | 'articles' | 'popups' | 'inquiries' | 'reviews' | 'newsletter' | 'media'
+  const [activeTab, setActiveTab] = useState<'deals' | 'articles' | 'popups' | 'inquiries' | 'reviews' | 'newsletter' | 'media'>('deals');
   const [r2Summary, setR2Summary] = useState<R2StorageSummary | null>(null);
   const [newsletterSummary, setNewsletterSummary] = useState<NewsletterTabSummary | null>(null);
 
@@ -253,10 +258,13 @@ export default function Us2thCmsPage() {
   const [deliveries, setDeliveries] = useState<DeliveryRecord[]>([]);
   const [deliveriesTableMissing, setDeliveriesTableMissing] = useState(false);
   const [deliveriesSortOrderMissing, setDeliveriesSortOrderMissing] = useState(false);
+  const [popups, setPopups] = useState<EventPopupRecord[]>([]);
+  const [popupsTableMissing, setPopupsTableMissing] = useState(false);
   const [loadingList, setLoadingList] = useState(false);
   const [loadingInquiries, setLoadingInquiries] = useState(false);
   const [loadingReviews, setLoadingReviews] = useState(false);
   const [loadingDeliveries, setLoadingDeliveries] = useState(false);
+  const [loadingPopups, setLoadingPopups] = useState(false);
 
   // Search & Filter states
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -392,6 +400,27 @@ export default function Us2thCmsPage() {
     }
   }, [storedAdminKey, password]);
 
+  const fetchPopups = useCallback(async (adminKeyOverride?: string) => {
+    const keyToUse = adminKeyOverride || storedAdminKey || password;
+    if (!keyToUse) return;
+    setLoadingPopups(true);
+    try {
+      const res = await fetch('/api/cms/popups', {
+        headers: { 'x-admin-password': keyToUse },
+        cache: 'no-store',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setPopups(Array.isArray(data.popups) ? (data.popups as EventPopupRecord[]) : []);
+        setPopupsTableMissing(Boolean(data.tableMissing));
+      }
+    } catch (err) {
+      console.error('Error fetching event popups:', err);
+    } finally {
+      setLoadingPopups(false);
+    }
+  }, [storedAdminKey, password]);
+
   const fetchData = useCallback(async (adminKeyOverride?: string) => {
     const keyToUse = adminKeyOverride || storedAdminKey || password;
     if (!keyToUse) return;
@@ -432,7 +461,8 @@ export default function Us2thCmsPage() {
     void fetchInquiries(adminKeyOverride);
     void fetchReviews(adminKeyOverride);
     void fetchDeliveries(adminKeyOverride);
-  }, [storedAdminKey, password, fetchInquiries, fetchReviews, fetchDeliveries]);
+    void fetchPopups(adminKeyOverride);
+  }, [storedAdminKey, password, fetchInquiries, fetchReviews, fetchDeliveries, fetchPopups]);
 
   const hasRestoredSessionRef = useRef(false);
 
@@ -1198,6 +1228,15 @@ export default function Us2thCmsPage() {
     [reviews, deliveries]
   );
 
+  const activePopupsCount = useMemo(
+    () =>
+      popups.filter((p) => {
+        const st = getEventPopupDisplayState(p, nowMs);
+        return st === 'live' || st === 'scheduled';
+      }).length,
+    [popups, nowMs]
+  );
+
   if (checkingAuth) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm font-semibold text-slate-400">
@@ -1322,10 +1361,10 @@ export default function Us2thCmsPage() {
 
       {/* Main Content Container */}
       <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        {/* Mobile-First 6-Tab Navigation (1 col on mobile, 2 cols on sm, 3 cols on lg, 6 cols on xl) */}
+        {/* Mobile-First 7-Tab Navigation */}
         <nav
           aria-label="เมนูจัดการคอนเทนต์"
-          className="bg-white border border-slate-200 rounded-2xl p-2 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2"
+          className="bg-white border border-slate-200 rounded-2xl p-2 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2"
         >
           <button
             type="button"
@@ -1376,6 +1415,33 @@ export default function Us2thCmsPage() {
               }`}
             >
               {articleCounts.all}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('popups');
+              void fetchPopups();
+            }}
+            className={`min-h-[48px] px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer font-heading ${
+              activeTab === 'popups'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 hover:text-slate-900'
+            }`}
+          >
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>Pop-up</span>
+            <span
+              className={`text-[11px] px-2 py-0.5 rounded-full font-mono ${
+                activeTab === 'popups'
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : activePopupsCount > 0
+                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                  : 'bg-white text-slate-600 border border-slate-200'
+              }`}
+            >
+              {activePopupsCount}/{popups.length}
             </span>
           </button>
 
@@ -3064,6 +3130,20 @@ export default function Us2thCmsPage() {
               )}
             </div>
           </div>
+        )}
+
+        {/* ======================================================= */}
+        {/* TAB 2B: SPECIAL EVENT / HOLIDAY POP-UP                  */}
+        {/* ======================================================= */}
+        {activeTab === 'popups' && (
+          <PopupsTab
+            popups={popups}
+            loading={loadingPopups}
+            tableMissing={popupsTableMissing}
+            adminPassword={activeAdminPassword}
+            onRefresh={() => void fetchPopups()}
+            onToast={showToast}
+          />
         )}
 
         {/* ======================================================= */}
