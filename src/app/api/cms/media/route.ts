@@ -86,7 +86,7 @@ async function collectReferencedR2Keys(
       .select('id, title, img_url, gallery_images, content'),
     supabaseAdmin
       .from('promotions')
-      .select('id, title, img_url, size_chart_url'),
+      .select('id, title, img_url, size_chart_url, gallery_urls'),
     supabaseAdmin
       .from('reviews')
       .select('id, customer_name, image_url'),
@@ -141,14 +141,32 @@ async function collectReferencedR2Keys(
     }
   }
 
-  // 2. landing.promotions
+  // 2. landing.promotions (cover, size_chart_url, and optional gallery_urls)
   if (promotionsRes.error) {
-    warnings.push(`promotions: ${promotionsRes.error.message}`);
+    const fallbackPromos = await supabaseAdmin
+      .from('promotions')
+      .select('id, title, img_url, size_chart_url');
+    if (fallbackPromos.error) {
+      warnings.push(`promotions: ${fallbackPromos.error.message}`);
+    } else {
+      for (const deal of fallbackPromos.data || []) {
+        const label = `ดีล: ${(deal.title || `#${deal.id}`).slice(0, 48)}`;
+        addUsage(usageByKey, extractR2KeyFromUrl(deal.img_url, r2PublicUrl), label);
+        addUsage(usageByKey, extractR2KeyFromUrl(deal.size_chart_url, r2PublicUrl), label);
+      }
+    }
   } else {
     for (const deal of promotionsRes.data || []) {
       const label = `ดีล: ${(deal.title || `#${deal.id}`).slice(0, 48)}`;
       addUsage(usageByKey, extractR2KeyFromUrl(deal.img_url, r2PublicUrl), label);
       addUsage(usageByKey, extractR2KeyFromUrl(deal.size_chart_url, r2PublicUrl), label);
+      if (Array.isArray(deal.gallery_urls)) {
+        for (const url of deal.gallery_urls) {
+          if (typeof url === 'string') {
+            addUsage(usageByKey, extractR2KeyFromUrl(url, r2PublicUrl), label);
+          }
+        }
+      }
     }
   }
 

@@ -17,6 +17,7 @@ import {
   ExternalLink,
   Ruler,
   Truck,
+  ZoomIn,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { isPromotionExpired } from '@/lib/promotionUtils';
@@ -39,6 +40,7 @@ interface Promotion {
   deal_price: string;
   original_price: string | null;
   img_url: string | null;
+  gallery_urls?: string[] | null;
   affiliate_url: string | null;
   end_time: string | null;
   is_active: boolean;
@@ -46,6 +48,24 @@ interface Promotion {
   description: string | null;
   sizes: string | null;
   size_chart_url: string | null;
+}
+
+function collectDealImages(deal: Promotion): string[] {
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  const pushUrl = (raw: string | null | undefined) => {
+    const trimmed = typeof raw === 'string' ? raw.trim() : '';
+    if (!trimmed || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    urls.push(trimmed);
+  };
+  pushUrl(deal.img_url);
+  if (Array.isArray(deal.gallery_urls)) {
+    for (const u of deal.gallery_urls) {
+      pushUrl(u);
+    }
+  }
+  return urls;
 }
 
 function formatPriceString(price: string) {
@@ -99,6 +119,11 @@ export default function HeroSection({
   const [now, setNow] = useState<number>(() => Date.now());
   const [sizeChartModalUrl, setSizeChartModalUrl] = useState<string | null>(null);
   const [sizeChartBroken, setSizeChartBroken] = useState(false);
+  const [dealLightbox, setDealLightbox] = useState<{
+    images: string[];
+    index: number;
+    title: string;
+  } | null>(null);
 
   // Deal order copy modal
   const [showDealModal, setShowDealModal] = useState(false);
@@ -147,13 +172,34 @@ export default function HeroSection({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (dealLightbox) setDealLightbox(null);
         if (showDealModal) setShowDealModal(false);
         if (sizeChartModalUrl) setSizeChartModalUrl(null);
+      } else if (dealLightbox && dealLightbox.images.length > 1) {
+        if (e.key === 'ArrowLeft') {
+          setDealLightbox((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  index: prev.index <= 0 ? prev.images.length - 1 : prev.index - 1,
+                }
+              : null
+          );
+        } else if (e.key === 'ArrowRight') {
+          setDealLightbox((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  index: prev.index >= prev.images.length - 1 ? 0 : prev.index + 1,
+                }
+              : null
+          );
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showDealModal, sizeChartModalUrl]);
+  }, [showDealModal, sizeChartModalUrl, dealLightbox]);
 
   const handleOrderDeal = (deal: Promotion) => {
     trackEvent('click_flashsale_deal', {
@@ -309,12 +355,28 @@ export default function HeroSection({
                   currentDeal.deal_price,
                   currentDeal.original_price
                 );
+                const dealImages = collectDealImages(currentDeal);
+                const visibleThumbs = dealImages.slice(0, 4);
+                const extraThumbsCount = Math.max(0, dealImages.length - 4);
+                const openLightboxAt = (idx: number) => {
+                  if (dealImages.length === 0) return;
+                  setDealLightbox({
+                    images: dealImages,
+                    index: Math.min(Math.max(0, idx), dealImages.length - 1),
+                    title: currentDeal.title,
+                  });
+                };
 
                 return (
                   <div className="p-[2.5px] rounded-xl bg-gradient-to-br from-amber-300 via-orange-500 to-red-600 flash-deal-frame flex-1 flex flex-col min-h-0">
                     <article className="relative rounded-[9.5px] overflow-hidden bg-[#101219] text-white flex flex-col flex-1 min-h-[470px] sm:min-h-[505px] lg:min-h-0 lg:h-full group text-left">
-                      {/* Full-Bleed Product Photo + Overlays */}
-                      <div className="relative flex-1 min-h-0 w-full overflow-hidden bg-[#181B24]">
+                      {/* Full-Bleed Product Photo + Overlays (click photo area to open Lightbox) */}
+                      <div
+                        onClick={() => openLightboxAt(0)}
+                        className={`relative flex-1 min-h-0 w-full overflow-hidden bg-[#181B24] ${
+                          dealImages.length > 0 ? 'cursor-zoom-in' : ''
+                        }`}
+                      >
                         <SafeImage
                           src={currentDeal.img_url}
                           alt={currentDeal.title}
@@ -347,7 +409,10 @@ export default function HeroSection({
                             </span>
 
                             {activeDeals.length > 1 && (
-                              <div className="inline-flex items-center gap-0.5 bg-black/75 backdrop-blur-xs border border-white/20 rounded-full px-1.5 py-0.5 text-[11px] font-mono font-bold text-white">
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-0.5 bg-black/75 backdrop-blur-xs border border-white/20 rounded-full px-1.5 py-0.5 text-[11px] font-mono font-bold text-white"
+                              >
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -394,14 +459,15 @@ export default function HeroSection({
                                   href={currentDeal.affiliate_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  onClick={() =>
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     trackEvent('click_flashsale_deal', {
                                       deal_id: currentDeal.id,
                                       deal_title: currentDeal.title,
                                       deal_price: currentDeal.deal_price,
                                       source: 'hero_external_post',
-                                    })
-                                  }
+                                    });
+                                  }}
                                   title="ดูโพสต์ต้นฉบับบน Facebook"
                                   className="w-7 h-7 rounded-md bg-black/75 hover:bg-black/95 backdrop-blur-xs border border-white/25 text-white/90 hover:text-white flex items-center justify-center transition-colors"
                                 >
@@ -480,13 +546,69 @@ export default function HeroSection({
                             )}
                           </div>
 
-                          {/* Sizes */}
-                          {currentDeal.sizes && (
-                            <p className="text-xs text-white/95 font-sans line-clamp-1">
-                              <span className="text-white/65 font-medium">ไซส์ที่มี: </span>
-                              <span className="font-semibold">{currentDeal.sizes}</span>
-                            </p>
-                          )}
+                          {/* Sizes + Compact Gallery Thumbnails Row (click any thumbnail to inspect unobstructed in Lightbox) */}
+                          <div className="flex flex-wrap items-end justify-between gap-2 pt-0.5">
+                            <div className="min-w-0 flex-1">
+                              {currentDeal.sizes && (
+                                <p className="text-xs text-white/95 font-sans line-clamp-2">
+                                  <span className="text-white/65 font-medium">ไซส์ที่มี: </span>
+                                  <span className="font-semibold">{currentDeal.sizes}</span>
+                                </p>
+                              )}
+                            </div>
+
+                            {visibleThumbs.length > 0 && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="flex items-center gap-1.5 shrink-0"
+                              >
+                                {visibleThumbs.map((thumbUrl, idx) => {
+                                  const isOverflowSlot =
+                                    idx === visibleThumbs.length - 1 && extraThumbsCount > 0;
+                                  return (
+                                    <button
+                                      key={`${thumbUrl}-${idx}`}
+                                      type="button"
+                                      onClick={() => openLightboxAt(idx)}
+                                      title={
+                                        dealImages.length > 1
+                                          ? `ดูรูปสินค้าที่ ${idx + 1} / ${dealImages.length}`
+                                          : 'คลิกดูรูปสินค้าขนาดใหญ่'
+                                      }
+                                      className="group/thumb relative w-11 h-11 sm:w-12 sm:h-12 rounded-lg overflow-hidden border-2 border-white/85 hover:border-amber-300 bg-black/70 shadow-md transition-all duration-200 hover:scale-105 cursor-pointer shrink-0"
+                                    >
+                                      <SafeImage
+                                        src={thumbUrl}
+                                        alt={`${currentDeal.title} รูปที่ ${idx + 1}`}
+                                        loading="lazy"
+                                        className="w-full h-full object-cover"
+                                      />
+                                      {isOverflowSlot ? (
+                                        <span className="absolute inset-0 bg-black/65 text-white text-xs font-mono font-black flex items-center justify-center">
+                                          +{extraThumbsCount}
+                                        </span>
+                                      ) : (
+                                        <span className="absolute inset-0 bg-black/35 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                          <ZoomIn className="w-4 h-4 drop-shadow-xs" />
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+
+                                {dealImages.length === 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openLightboxAt(0)}
+                                    className="px-2 py-1 rounded-md bg-black/65 hover:bg-black/85 border border-white/25 text-[11px] font-heading font-semibold text-white/95 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                  >
+                                    <ZoomIn className="w-3 h-3 text-amber-300" />
+                                    <span>ดูรูปใหญ่</span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
 
@@ -726,6 +848,128 @@ export default function HeroSection({
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Deal Gallery Lightbox Modal (Full-Screen Unobstructed Image Viewer) */}
+      {dealLightbox && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`ดูรูปภาพสินค้า ${dealLightbox.title}`}
+          onClick={() => setDealLightbox(null)}
+          className="fixed inset-0 z-50 bg-black/92 backdrop-blur-sm flex flex-col items-center justify-between p-4 sm:p-6"
+        >
+          {/* Top Bar: Title + Counter + Close */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-5xl flex items-center justify-between gap-3 text-white"
+          >
+            <div className="min-w-0">
+              <p className="text-sm sm:text-base font-bold !text-white font-heading truncate">
+                {dealLightbox.title}
+              </p>
+              <p className="text-xs font-mono text-amber-300 font-semibold">
+                รูปที่ {dealLightbox.index + 1} / {dealLightbox.images.length}
+                {dealLightbox.images.length > 1 ? ' • ใช้ลูกศรซ้าย-ขวา หรือ Esc เพื่อปิด' : ' • กด Esc หรือคลิกพื้นที่ว่างเพื่อปิด'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDealLightbox(null)}
+              aria-label="ปิดหน้าต่างดูรูปใหญ่"
+              className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Center Image + Left/Right Controls */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex-1 w-full max-w-5xl flex items-center justify-center my-3 min-h-0"
+          >
+            {dealLightbox.images.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setDealLightbox((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          index:
+                            prev.index <= 0 ? prev.images.length - 1 : prev.index - 1,
+                        }
+                      : null
+                  )
+                }
+                aria-label="รูปก่อนหน้า"
+                className="absolute left-1 sm:left-3 z-10 w-11 h-11 rounded-full bg-black/70 hover:bg-black/90 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shadow-lg"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+            )}
+
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={dealLightbox.images[dealLightbox.index]}
+              alt={`${dealLightbox.title} ภาพที่ ${dealLightbox.index + 1}`}
+              className="max-h-[74vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl select-none"
+            />
+
+            {dealLightbox.images.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setDealLightbox((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          index:
+                            prev.index >= prev.images.length - 1 ? 0 : prev.index + 1,
+                        }
+                      : null
+                  )
+                }
+                aria-label="รูปถัดไป"
+                className="absolute right-1 sm:right-3 z-10 w-11 h-11 rounded-full bg-black/70 hover:bg-black/90 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shadow-lg"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            )}
+          </div>
+
+          {/* Bottom Thumbnail Strip */}
+          {dealLightbox.images.length > 1 ? (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center justify-center gap-2 overflow-x-auto max-w-full py-1 px-2"
+            >
+              {dealLightbox.images.map((url, idx) => (
+                <button
+                  key={`${url}-lb-${idx}`}
+                  type="button"
+                  onClick={() =>
+                    setDealLightbox((prev) => (prev ? { ...prev, index: idx } : null))
+                  }
+                  className={`w-14 h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${
+                    idx === dealLightbox.index
+                      ? 'border-amber-400 scale-105 shadow-md'
+                      : 'border-white/30 opacity-65 hover:opacity-100'
+                  }`}
+                >
+                  <SafeImage
+                    src={url}
+                    alt={`Thumbnail ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="h-2" />
+          )}
         </div>
       )}
 

@@ -18,6 +18,7 @@ export interface PromotionRecord {
   deal_price: string;
   original_price: string | null;
   img_url: string | null;
+  gallery_urls?: string[] | null;
   affiliate_url: string | null;
   end_time: string | null;
   is_active: boolean;
@@ -65,6 +66,30 @@ function normalizeNullableString(value: unknown): string | null {
   return trimmed ? trimmed : null;
 }
 
+function normalizeGalleryUrls(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+function isMissingGalleryUrlsColumnError(error: PostgrestLikeError | null): boolean {
+  if (!error) return false;
+  const combined = `${error.code || ''} ${error.message || ''} ${error.details || ''}`;
+  return (
+    (error.code === '42703' || error.code === 'PGRST204' || /column|schema cache/i.test(combined)) &&
+    /gallery_urls/i.test(combined)
+  );
+}
+
 function normalizePrice(value: unknown): string {
   const trimmed = typeof value === 'string' ? value.trim() : '';
   if (!trimmed) return '';
@@ -94,9 +119,14 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const normalizedPromotions = ((data || []) as PromotionRecord[]).map((row) => ({
+      ...row,
+      gallery_urls: normalizeGalleryUrls(row.gallery_urls),
+    }));
+
     return NextResponse.json({
       success: true,
-      promotions: (data || []) as PromotionRecord[],
+      promotions: normalizedPromotions,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'ไม่สามารถโหลดรายการดีลได้';
@@ -124,11 +154,14 @@ export async function POST(request: NextRequest) {
     const rawOrigPrice = normalizeNullableString(body.original_price);
     const originalPrice = rawOrigPrice ? normalizePrice(rawOrigPrice) : null;
 
+    const galleryUrls = normalizeGalleryUrls(body.gallery_urls);
+
     const payload = {
       title,
       deal_price: dealPrice,
       original_price: originalPrice,
       img_url: normalizeNullableString(body.img_url),
+      gallery_urls: galleryUrls,
       affiliate_url: normalizeNullableString(body.affiliate_url),
       end_time: normalizeNullableString(body.end_time),
       is_active: body.is_active !== false,
@@ -138,11 +171,24 @@ export async function POST(request: NextRequest) {
       size_chart_url: normalizeNullableString(body.size_chart_url),
     };
 
+    let galleryUrlsColumnMissing = false;
     let res = await supabaseAdmin
       .from('promotions')
       .insert([payload])
       .select()
       .single();
+
+    // Graceful fallback if `gallery_urls` column has not been added to landing.promotions yet
+    if (isMissingGalleryUrlsColumnError(res.error)) {
+      galleryUrlsColumnMissing = true;
+      const { gallery_urls: _omitGallery, ...payloadWithoutGallery } = payload;
+      void _omitGallery;
+      res = await supabaseAdmin
+        .from('promotions')
+        .insert([payloadWithoutGallery])
+        .select()
+        .single();
+    }
 
     // Fallback if img_url has NOT NULL constraint in DB
     if (
@@ -151,9 +197,16 @@ export async function POST(request: NextRequest) {
       /img_url/i.test(`${res.error.message || ''} ${res.error.details || ''}`) &&
       !payload.img_url
     ) {
+      const retryPayload = galleryUrlsColumnMissing
+        ? {
+            ...payload,
+            img_url: '/images/us2th-placeholder.svg',
+            gallery_urls: undefined,
+          }
+        : { ...payload, img_url: '/images/us2th-placeholder.svg' };
       res = await supabaseAdmin
         .from('promotions')
-        .insert([{ ...payload, img_url: '/images/us2th-placeholder.svg' }])
+        .insert([retryPayload])
         .select()
         .single();
     }
@@ -169,6 +222,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       promotion: res.data,
+      galleryUrlsColumnMissing,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการสร้างดีล';
@@ -225,6 +279,10 @@ export async function PATCH(request: NextRequest) {
       updatePayload.img_url = normalizeNullableString(body.img_url);
     }
 
+    if (body.gallery_urls !== undefined) {
+      updatePayload.gallery_urls = normalizeGalleryUrls(body.gallery_urls);
+    }
+
     if (body.affiliate_url !== undefined) {
       updatePayload.affiliate_url = normalizeNullableString(body.affiliate_url);
     }
@@ -260,12 +318,28 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
+    let galleryUrlsColumnMissing = false;
     let res = await supabaseAdmin
       .from('promotions')
       .update(updatePayload)
       .eq('id', promotionId)
       .select()
       .single();
+
+    // Graceful fallback if `gallery_urls` column has not been added to landing.promotions yet
+    if (isMissingGalleryUrlsColumnError(res.error)) {
+      galleryUrlsColumnMissing = true;
+      const { gallery_urls: _omitGallery, ...updateWithoutGallery } = updatePayload;
+      void _omitGallery;
+      if (Object.keys(updateWithoutGallery).length > 0) {
+        res = await supabaseAdmin
+          .from('promotions')
+          .update(updateWithoutGallery)
+          .eq('id', promotionId)
+          .select()
+          .single();
+      }
+    }
 
     // Fallback if img_url has NOT NULL constraint in DB
     if (
@@ -274,9 +348,12 @@ export async function PATCH(request: NextRequest) {
       /img_url/i.test(`${res.error.message || ''} ${res.error.details || ''}`) &&
       updatePayload.img_url === null
     ) {
+      const retryUpdate = galleryUrlsColumnMissing
+        ? { ...updatePayload, img_url: '/images/us2th-placeholder.svg', gallery_urls: undefined }
+        : { ...updatePayload, img_url: '/images/us2th-placeholder.svg' };
       res = await supabaseAdmin
         .from('promotions')
-        .update({ ...updatePayload, img_url: '/images/us2th-placeholder.svg' })
+        .update(retryUpdate)
         .eq('id', promotionId)
         .select()
         .single();
@@ -293,6 +370,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({
       success: true,
       promotion: res.data,
+      galleryUrlsColumnMissing,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการอัปเดตดีล';

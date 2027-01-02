@@ -37,6 +37,7 @@ import {
   type EventPopupRecord,
 } from '@/lib/eventPopupUtils';
 import ImageUploader from '@/components/cms/ImageUploader';
+import DealGalleryUploader from '@/components/cms/DealGalleryUploader';
 import SizeChartUploader from '@/components/cms/SizeChartUploader';
 import MultiImageUploader, { type InlineImageLayout } from '@/components/cms/MultiImageUploader';
 import MarkdownArticleEditor, {
@@ -93,6 +94,7 @@ interface Promotion {
   deal_price: string;
   original_price: string | null;
   img_url: string | null;
+  gallery_urls?: string[] | null;
   affiliate_url: string | null;
   end_time: string | null;
   is_active: boolean;
@@ -291,6 +293,7 @@ export default function Us2thCmsPage() {
   const [dealPrice, setDealPrice] = useState('');
   const [dealOrigPrice, setDealOrigPrice] = useState('');
   const [dealImgUrl, setDealImgUrl] = useState('');
+  const [dealGalleryUrls, setDealGalleryUrls] = useState<string[]>([]);
   const [dealAffiliateUrl, setDealAffiliateUrl] = useState('');
   const [dealDurationHours, setDealDurationHours] = useState('24');
   const [dealShippingTime, setDealShippingTime] = useState('✈️ พรีออเดอร์ 20-30 วัน');
@@ -508,6 +511,7 @@ export default function Us2thCmsPage() {
     setDealPrice('');
     setDealOrigPrice('');
     setDealImgUrl('');
+    setDealGalleryUrls([]);
     setDealAffiliateUrl('');
     setDealDurationHours('24');
     setDealShippingTime('✈️ พรีออเดอร์ 20-30 วัน');
@@ -727,6 +731,7 @@ export default function Us2thCmsPage() {
     setDealPrice((deal.deal_price || '').replace(/^฿/, '').trim());
     setDealOrigPrice((deal.original_price || '').replace(/^฿/, '').trim());
     setDealImgUrl(deal.img_url || '');
+    setDealGalleryUrls(Array.isArray(deal.gallery_urls) ? deal.gallery_urls : []);
     setDealAffiliateUrl(deal.affiliate_url || '');
     setDealDescription(deal.description || '');
     setDealSizes(deal.sizes || '');
@@ -747,6 +752,7 @@ export default function Us2thCmsPage() {
     setDealPrice((deal.deal_price || '').replace(/^฿/, '').trim());
     setDealOrigPrice((deal.original_price || '').replace(/^฿/, '').trim());
     setDealImgUrl(deal.img_url || '');
+    setDealGalleryUrls(Array.isArray(deal.gallery_urls) ? deal.gallery_urls : []);
     setDealAffiliateUrl(deal.affiliate_url || '');
     setDealDescription(deal.description || '');
     setDealSizes(deal.sizes || '');
@@ -878,6 +884,7 @@ export default function Us2thCmsPage() {
             deal_price: normalizedPrice,
             original_price: normalizedOrigPrice,
             img_url: dealImgUrl.trim() || null,
+            gallery_urls: dealGalleryUrls,
             affiliate_url: dealAffiliateUrl.trim() || null,
             end_time: nextEndTime,
             is_active: true,
@@ -893,10 +900,14 @@ export default function Us2thCmsPage() {
           throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถอัปเดตดีลได้`);
         }
 
-        setDealSuccessMsg(
+        const baseEditMsg =
           dealExtendOption === 'keep'
             ? 'อัปเดตข้อมูลดีลและรีเฟรชหน้าแรกสำเร็จแล้ว!'
-            : `อัปเดตข้อมูลดีลและต่อเวลาใหม่ (+${dealExtendOption === '168' ? '7 วัน' : `${dealExtendOption} ชม.`}) สำเร็จแล้ว!`
+            : `อัปเดตข้อมูลดีลและต่อเวลาใหม่ (+${dealExtendOption === '168' ? '7 วัน' : `${dealExtendOption} ชม.`}) สำเร็จแล้ว!`;
+        setDealSuccessMsg(
+          data.galleryUrlsColumnMissing
+            ? `${baseEditMsg} (หมายเหตุ: ยังไม่มีคอลัมน์ gallery_urls ใน Supabase — กรุณารัน SQL เพิ่มคอลัมน์ก่อนบันทึกภาพประกอบ)`
+            : baseEditMsg
         );
         resetDealForm();
         await fetchData();
@@ -916,6 +927,7 @@ export default function Us2thCmsPage() {
             deal_price: normalizedPrice,
             original_price: normalizedOrigPrice,
             img_url: dealImgUrl.trim() || null,
+            gallery_urls: dealGalleryUrls,
             affiliate_url: dealAffiliateUrl.trim() || null,
             end_time: endTime,
             is_active: true,
@@ -931,7 +943,11 @@ export default function Us2thCmsPage() {
           throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถสร้างดีลได้`);
         }
 
-        setDealSuccessMsg('บันทึกโปรโมชั่นด่วนและเผยแพร่ขึ้นหน้าแรกสำเร็จแล้ว!');
+        setDealSuccessMsg(
+          data.galleryUrlsColumnMissing
+            ? 'บันทึกโปรโมชั่นด่วนสำเร็จแล้ว! (หมายเหตุ: ยังไม่มีคอลัมน์ gallery_urls ใน Supabase — กรุณารัน SQL เพิ่มคอลัมน์ก่อนบันทึกภาพประกอบ)'
+            : 'บันทึกโปรโมชั่นด่วนและเผยแพร่ขึ้นหน้าแรกสำเร็จแล้ว!'
+        );
         resetDealForm();
         await fetchData();
       }
@@ -1877,7 +1893,7 @@ export default function Us2thCmsPage() {
                   {/* Direct Cloudflare R2 Image Uploader (Optional + Auto WebP + URL Import + Clipboard Paste + Magazine Cutout Studio) */}
                   <div className="sm:col-span-2">
                     <ImageUploader
-                      label="รูปภาพสินค้า (อัปโหลดขึ้น Cloudflare R2 หรือวางลิงก์)"
+                      label="ภาพพื้นหลัง / ภาพปกดีล (อัปโหลดขึ้น Cloudflare R2 หรือวางลิงก์)"
                       value={dealImgUrl}
                       onChange={setDealImgUrl}
                       folder="deals"
@@ -1886,6 +1902,16 @@ export default function Us2thCmsPage() {
                       enableUrlImport
                       enableClipboardPaste
                       helperText="วางลิงก์รูปแล้วกด 'ดึงรูปเก็บขึ้น R2' เพื่อป้องกันลิงก์ Facebook หมดอายุ, กด Ctrl+V / Cmd+V วางรูปจาก Clipboard, เลือกไฟล์จากเครื่อง/มือถือ หรือกด 'ไดคัท / แต่งพื้นหลัง' ได้ทันที"
+                    />
+                  </div>
+
+                  {/* Additional Product Gallery Thumbnails (2-4 images -> Lightbox) */}
+                  <div className="sm:col-span-2">
+                    <DealGalleryUploader
+                      values={dealGalleryUrls}
+                      onChange={setDealGalleryUrls}
+                      adminPassword={activeAdminPassword}
+                      maxImages={4}
                     />
                   </div>
 
