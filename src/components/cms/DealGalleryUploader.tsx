@@ -233,7 +233,7 @@ export default function DealGalleryUploader({
             </p>
             <p className="text-[11px] font-semibold text-sky-700 mt-1 inline-flex items-center gap-1">
               <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
-              <span>1 รูปเต็มกรอบ • 2 รูปคู่ซ้าย-ขวา • 3–{maxImages} รูปสไลด์ Carousel + กดเปิด Lightbox เต็มจอ</span>
+              <span>แสดงเป็นแถว Thumbnail เหนือชื่อสินค้าบนการ์ด FLASH DEAL (แยกจากภาพพื้นหลัง) + กดเปิด Lightbox เต็มจอ</span>
             </p>
           </div>
 
