@@ -19,7 +19,6 @@ import {
   ZoomIn,
   Camera,
   Download,
-  Loader2,
   Check,
   Share2,
 } from 'lucide-react';
@@ -141,6 +140,19 @@ function formatPriceString(price: string) {
   const clean = price.replace(/[^0-9]/g, '');
   if (!clean) return price;
   return `฿${Number(clean).toLocaleString('th-TH')}`;
+}
+
+function formatSizesNonBreaking(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\b(US|UK|EU|EUR|CM|JP|MM|FR|IT|BR)\s+(?=\d)/gi, '$1\u00A0')
+    .replace(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/g, '$1-$2')
+    .replace(/\bOne\s+Size\b/gi, 'One\u00A0Size');
+}
+
+function isCompactSizeText(raw: string): boolean {
+  const trimmed = raw.trim();
+  return trimmed.length <= 20 && !trimmed.includes('/') && !trimmed.includes(',');
 }
 
 function computeDiscountPercent(dealPrice: string, originalPrice: string | null): number | null {
@@ -326,8 +338,19 @@ export default function HeroSection({
 
     setCapturingDeal(true);
     const restoredImgs: Array<{ img: HTMLImageElement; originalSrc: string }> = [];
+    const restoredIgnoredEls: Array<{ el: HTMLElement; originalDisplay: string }> = [];
 
     try {
+      // Hide all [data-capture-ignore="true"] elements with display:none before measuring/capturing
+      // so text rows (like "ไซส์ที่มี") expand to full 100% card width with zero clipping on narrow phones
+      const ignoredElements = Array.from(
+        captureNode.querySelectorAll<HTMLElement>('[data-capture-ignore="true"]')
+      );
+      for (const el of ignoredElements) {
+        restoredIgnoredEls.push({ el, originalDisplay: el.style.display });
+        el.style.display = 'none';
+      }
+
       // Pre-inline images as data URLs (with same-origin proxy fallback) so canvas never taints on CORS
       const imgElements = Array.from(captureNode.querySelectorAll('img'));
       await Promise.all(
@@ -347,9 +370,19 @@ export default function HeroSection({
         })
       );
 
+      // Wait two animation frames so reflowed 100%-width layout & fonts settle completely before snapshotting
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        await document.fonts.ready.catch(() => undefined);
+      }
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      );
+
       const { toBlob } = await import('html-to-image');
       const blob = await toBlob(captureNode, {
         pixelRatio: 2,
+        width: captureNode.offsetWidth,
+        height: captureNode.offsetHeight,
         backgroundColor: '#101219',
         cacheBust: true,
         filter: (node) => {
@@ -417,6 +450,9 @@ export default function HeroSection({
       });
       captureToastTimerRef.current = setTimeout(() => setCaptureToast(null), 4000);
     } finally {
+      for (const { el, originalDisplay } of restoredIgnoredEls) {
+        el.style.display = originalDisplay;
+      }
       for (const { img, originalSrc } of restoredImgs) {
         img.src = originalSrc;
       }
@@ -953,19 +989,33 @@ export default function HeroSection({
                             )}
                           </div>
 
-                          {/* Sizes & Shipping + Bottom-Right "แคปภาพ" Button (excluded from captured image) */}
-                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-xs font-sans min-w-0">
-                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0 flex-1">
+                          {/* Sizes & Shipping + Bottom-Right "แคปภาพ" Button (hidden via display:none during capture for full 100% width) */}
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-xs font-sans min-w-0 w-full">
+                            <div
+                              className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0 ${
+                                capturingDeal ? 'w-full flex-none' : 'flex-1'
+                              }`}
+                            >
                               {currentDeal.sizes && (
-                                <p className="text-white/95 line-clamp-2 sm:line-clamp-1 break-words">
-                                  <span className="text-white/65 font-medium">ไซส์ที่มี: </span>
-                                  <span className="font-semibold">{currentDeal.sizes}</span>
+                                <p className="text-white/95 leading-snug break-words overflow-visible">
+                                  <span className="text-white/65 font-medium whitespace-nowrap">
+                                    ไซส์ที่มี:{'\u00A0'}
+                                  </span>
+                                  <span
+                                    className={`font-semibold ${
+                                      isCompactSizeText(currentDeal.sizes)
+                                        ? 'whitespace-nowrap'
+                                        : ''
+                                    }`}
+                                  >
+                                    {formatSizesNonBreaking(currentDeal.sizes)}
+                                  </span>
                                 </p>
                               )}
                               {currentDeal.shipping_time && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/65 border border-amber-400/40 text-amber-200 text-[11px] font-semibold shrink-0 max-w-full">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/65 border border-amber-400/40 text-amber-200 text-[11px] font-semibold shrink-0 whitespace-nowrap">
                                   <Truck className="w-3 h-3 text-amber-300 shrink-0" />
-                                  <span className="truncate">{currentDeal.shipping_time}</span>
+                                  <span>{currentDeal.shipping_time}</span>
                                 </span>
                               )}
                             </div>
@@ -980,14 +1030,14 @@ export default function HeroSection({
                               }}
                               title="คัดลอกหรือดาวน์โหลดภาพดีลนี้ (ไม่ติดแถบปุ่มล่าง)"
                               aria-label="แคปภาพดีล"
-                              className="min-h-[38px] sm:min-h-[32px] px-3 sm:px-2.5 rounded-lg sm:rounded-md bg-black/75 hover:bg-black/95 disabled:opacity-60 backdrop-blur-xs border border-white/25 text-white/95 hover:text-amber-300 inline-flex items-center gap-1.5 sm:gap-1 text-xs sm:text-[11px] font-heading font-semibold transition-colors cursor-pointer shrink-0 ml-auto"
+                              className={
+                                capturingDeal
+                                  ? 'hidden'
+                                  : 'min-h-[38px] sm:min-h-[32px] px-3 sm:px-2.5 rounded-lg sm:rounded-md bg-black/75 hover:bg-black/95 disabled:opacity-60 backdrop-blur-xs border border-white/25 text-white/95 hover:text-amber-300 inline-flex items-center gap-1.5 sm:gap-1 text-xs sm:text-[11px] font-heading font-semibold transition-colors cursor-pointer shrink-0 ml-auto'
+                              }
                             >
-                              {capturingDeal ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-300" />
-                              ) : (
-                                <Camera className="w-3.5 h-3.5" />
-                              )}
-                              <span>{capturingDeal ? 'กำลังแคป...' : 'แคปภาพ'}</span>
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>แคปภาพ</span>
                             </button>
                           </div>
                         </div>
