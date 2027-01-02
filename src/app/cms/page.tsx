@@ -83,6 +83,8 @@ import {
   HardDrive,
   Mail,
   Loader2,
+  Pause,
+  Play,
 } from 'lucide-react';
 
 interface Promotion {
@@ -271,12 +273,13 @@ export default function Us2thCmsPage() {
   // Search & Filter states
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [dealSearch, setDealSearch] = useState('');
-  const [dealFilter, setDealFilter] = useState<'all' | 'active' | 'expired'>('all');
+  const [dealFilter, setDealFilter] = useState<'all' | 'active' | 'paused' | 'expired'>('all');
   const [articleSearch, setArticleSearch] = useState('');
   const [articleFilter, setArticleFilter] = useState<'all' | 'published' | 'scheduled' | 'draft'>('all');
 
   // Action feedback states
   const [quickExtendingId, setQuickExtendingId] = useState<number | null>(null);
+  const [togglingDealId, setTogglingDealId] = useState<number | null>(null);
   const [quickPublishingId, setQuickPublishingId] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -756,6 +759,55 @@ export default function Us2thCmsPage() {
     }, 50);
   };
 
+  const handleToggleDealActive = async (deal: Promotion) => {
+    const nextActive = !deal.is_active;
+    setTogglingDealId(deal.id);
+    try {
+      if (!activeAdminPassword) {
+        throw new Error('กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่เพื่อยืนยันสิทธิ์ก่อนเปลี่ยนสถานะดีล');
+      }
+
+      const res = await fetch('/api/cms/promotions', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': activeAdminPassword,
+        },
+        body: JSON.stringify({
+          id: deal.id,
+          is_active: nextActive,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถเปลี่ยนสถานะดีลได้`);
+      }
+
+      // Optimistic local state update so tab counter & badge reflect immediately
+      setDeals((prev) =>
+        prev.map((d) => (d.id === deal.id ? { ...d, is_active: nextActive } : d))
+      );
+
+      if (nextActive) {
+        const isAlreadyExpired = isPromotionExpired(deal.end_time);
+        showToast(
+          isAlreadyExpired
+            ? `เปิดใช้งาน "${deal.title}" แล้ว (ดีลนี้หมดเวลาแล้ว กดต่อเวลาด่วนเพื่อให้แสดงบนหน้าแรก)`
+            : `เปิดขายดีล "${deal.title}" อีกครั้งแล้ว — แสดงบนหน้าแรกทันที`
+        );
+      } else {
+        showToast(`พักดีล "${deal.title}" ชั่วคราวแล้ว — ซ่อนจากหน้าแรกทันที (ไม่ลบข้อมูล/รูป)`);
+      }
+
+      await fetchData();
+    } catch (err) {
+      alert(`Error toggling deal status: ${extractErrorMessage(err)}`);
+    } finally {
+      setTogglingDealId(null);
+    }
+  };
+
   const handleQuickExtendDeal = async (deal: Promotion, hours: number, label: string) => {
     setQuickExtendingId(deal.id);
     try {
@@ -1230,21 +1282,27 @@ export default function Us2thCmsPage() {
   // --- COMPUTED LISTS & COUNTS ---
   const dealCounts = useMemo(() => {
     let active = 0;
+    let paused = 0;
     let expired = 0;
     for (const d of deals) {
-      const isExp = !d.is_active || isPromotionExpired(d.end_time);
-      if (isExp) expired += 1;
+      const timeExpired = isPromotionExpired(d.end_time, nowMs);
+      if (!d.is_active) paused += 1;
+      else if (timeExpired) expired += 1;
       else active += 1;
     }
-    return { all: deals.length, active, expired };
-  }, [deals]);
+    return { all: deals.length, active, paused, expired };
+  }, [deals, nowMs]);
 
   const filteredDeals = useMemo(() => {
     const q = dealSearch.trim().toLowerCase();
     return deals.filter((deal) => {
-      const isExp = !deal.is_active || isPromotionExpired(deal.end_time);
-      if (dealFilter === 'active' && isExp) return false;
-      if (dealFilter === 'expired' && !isExp) return false;
+      const timeExpired = isPromotionExpired(deal.end_time, nowMs);
+      const isPaused = !deal.is_active;
+      const isActiveLive = deal.is_active && !timeExpired;
+      const isTimeExpiredOnly = deal.is_active && timeExpired;
+      if (dealFilter === 'active' && !isActiveLive) return false;
+      if (dealFilter === 'paused' && !isPaused) return false;
+      if (dealFilter === 'expired' && !isTimeExpiredOnly) return false;
       if (!q) return true;
       return (
         deal.title.toLowerCase().includes(q) ||
@@ -1253,7 +1311,7 @@ export default function Us2thCmsPage() {
         deal.deal_price.toLowerCase().includes(q)
       );
     });
-  }, [deals, dealSearch, dealFilter]);
+  }, [deals, dealSearch, dealFilter, nowMs]);
 
   const articleCounts = useMemo(() => {
     let published = 0;
@@ -2048,10 +2106,11 @@ export default function Us2thCmsPage() {
                     className="w-full min-h-[44px] pl-10 pr-4 bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl text-sm text-slate-800 outline-none placeholder:text-slate-400"
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
                     { id: 'all' as const, label: `ทั้งหมด (${dealCounts.all})` },
                     { id: 'active' as const, label: `กำลังแสดง (${dealCounts.active})` },
+                    { id: 'paused' as const, label: `พักไว้ (${dealCounts.paused})` },
                     { id: 'expired' as const, label: `หมดอายุ (${dealCounts.expired})` },
                   ].map((f) => (
                     <button
@@ -2084,8 +2143,10 @@ export default function Us2thCmsPage() {
                   {filteredDeals.map((deal) => {
                     const isEditing = editingDealId === deal.id;
                     const expiryInfo = formatDealExpiry(deal.end_time);
-                    const isExpired = !deal.is_active || expiryInfo.expired;
+                    const isPaused = !deal.is_active;
+                    const isExpired = deal.is_active && expiryInfo.expired;
                     const isExtending = quickExtendingId === deal.id;
+                    const isToggling = togglingDealId === deal.id;
                     const captionKey = `deal-fb-${deal.id}`;
 
                     return (
@@ -2094,6 +2155,8 @@ export default function Us2thCmsPage() {
                         className={`p-4 rounded-2xl border transition-all space-y-3 min-w-0 ${
                           isEditing
                             ? 'bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500/20'
+                            : isPaused
+                            ? 'bg-amber-50/45 border-amber-200/90'
                             : 'bg-slate-50 border-slate-200'
                         }`}
                       >
@@ -2103,18 +2166,26 @@ export default function Us2thCmsPage() {
                             src={deal.img_url}
                             alt={deal.title}
                             loading="lazy"
-                            className="w-16 h-16 object-cover rounded-xl border border-slate-200 bg-white shrink-0"
+                            className={`w-16 h-16 object-cover rounded-xl border border-slate-200 bg-white shrink-0 ${
+                              isPaused ? 'opacity-70 grayscale-[35%]' : ''
+                            }`}
                           />
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
                                 className={`text-[10px] font-bold px-2 py-0.5 rounded-full font-heading ${
-                                  isExpired
+                                  isPaused
+                                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                    : isExpired
                                     ? 'bg-red-100 text-red-700 border border-red-200'
                                     : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                                 }`}
                               >
-                                {isExpired ? 'หมดอายุ (Expired)' : 'กำลังแสดง (Active)'}
+                                {isPaused
+                                  ? 'พักไว้ (Paused)'
+                                  : isExpired
+                                  ? 'หมดอายุ (Expired)'
+                                  : 'กำลังแสดง (Active)'}
                               </span>
                               <span className="text-[10px] text-slate-500 font-medium">
                                 {expiryInfo.label}
@@ -2143,26 +2214,56 @@ export default function Us2thCmsPage() {
                           </div>
                         </div>
 
-                        {/* Quick Extend Row (Touch-Friendly >= 44px) */}
-                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/80">
-                          <span className="text-[11px] font-bold text-slate-500 mr-1 inline-flex items-center gap-1 font-heading">
-                            <Clock className="w-3.5 h-3.5" /> ต่อเวลาด่วน:
-                          </span>
-                          {[
-                            { hours: 24, label: '+24 ชม.' },
-                            { hours: 72, label: '+3 วัน' },
-                            { hours: 168, label: '+7 วัน' },
-                          ].map((ext) => (
-                            <button
-                              key={ext.hours}
-                              type="button"
-                              disabled={isExtending}
-                              onClick={() => void handleQuickExtendDeal(deal, ext.hours, ext.label)}
-                              className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-emerald-600 text-slate-700 hover:text-white border border-slate-200 hover:border-emerald-600 text-xs font-bold transition-colors cursor-pointer font-heading disabled:opacity-50"
-                            >
-                              {isExtending ? '...' : ext.label}
-                            </button>
-                          ))}
+                        {/* Pause / Activate + Quick Extend Row (Touch-Friendly >= 44px) */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
+                          <button
+                            type="button"
+                            disabled={isToggling || isExtending}
+                            onClick={() => void handleToggleDealActive(deal)}
+                            className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 border transition-colors cursor-pointer font-heading disabled:opacity-50 ${
+                              isPaused
+                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-xs'
+                                : 'bg-amber-50 hover:bg-amber-500 text-amber-900 hover:text-white border-amber-300 hover:border-amber-500'
+                            }`}
+                          >
+                            {isToggling ? (
+                              <>
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                <span>กำลังอัปเดต...</span>
+                              </>
+                            ) : isPaused ? (
+                              <>
+                                <Play className="w-3.5 h-3.5" />
+                                <span>เปิดขายอีกครั้ง</span>
+                              </>
+                            ) : (
+                              <>
+                                <Pause className="w-3.5 h-3.5" />
+                                <span>พักชั่วคราว</span>
+                              </>
+                            )}
+                          </button>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] font-bold text-slate-500 mr-0.5 inline-flex items-center gap-1 font-heading">
+                              <Clock className="w-3.5 h-3.5" /> ต่อเวลาด่วน:
+                            </span>
+                            {[
+                              { hours: 24, label: '+24 ชม.' },
+                              { hours: 72, label: '+3 วัน' },
+                              { hours: 168, label: '+7 วัน' },
+                            ].map((ext) => (
+                              <button
+                                key={ext.hours}
+                                type="button"
+                                disabled={isExtending || isToggling}
+                                onClick={() => void handleQuickExtendDeal(deal, ext.hours, ext.label)}
+                                className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-emerald-600 text-slate-700 hover:text-white border border-slate-200 hover:border-emerald-600 text-xs font-bold transition-colors cursor-pointer font-heading disabled:opacity-50"
+                              >
+                                {isExtending ? '...' : ext.label}
+                              </button>
+                            ))}
+                          </div>
                         </div>
 
                         {/* Action Buttons Row (Touch-Friendly >= 44px) */}
