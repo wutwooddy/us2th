@@ -311,7 +311,7 @@ export default function DealGalleryUploader({
             type="button"
             disabled={uploading || remainingSlots <= 0}
             onClick={() => inputRef.current?.click()}
-            className="min-h-[42px] px-3.5 py-2 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:cursor-not-allowed font-heading shrink-0"
+            className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:cursor-not-allowed font-heading shrink-0"
           >
             {uploading ? (
               <>
@@ -331,9 +331,9 @@ export default function DealGalleryUploader({
           </button>
         </div>
 
-        {/* Reorderable Thumbnails Grid with Studio Crop/Edit + Mobile Left/Right Controls */}
+        {/* Reorderable Thumbnails Grid with Touch-Friendly Studio Crop/Edit + Left/Right Controls */}
         {values.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
             {values.map((url, idx) => {
               const isBeingDragged = draggedIndex === idx;
               const isDropTarget = dragOverIndex === idx && draggedIndex !== null && draggedIndex !== idx;
@@ -370,7 +370,7 @@ export default function DealGalleryUploader({
                     setDraggedIndex(null);
                     setDragOverIndex(null);
                   }}
-                  className={`rounded-xl overflow-hidden border bg-white shadow-2xs flex flex-col transition-all ${
+                  className={`rounded-xl overflow-hidden border bg-white shadow-2xs flex flex-col min-w-0 transition-all ${
                     isDropTarget
                       ? 'border-emerald-500 ring-2 ring-emerald-400/40 scale-[1.02]'
                       : isBeingDragged
@@ -378,40 +378,42 @@ export default function DealGalleryUploader({
                       : 'border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  {/* Image Preview + Top Overlay Controls */}
+                  {/* Image Preview + Top Overlay Controls (Touch-Friendly) */}
                   <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden cursor-grab active:cursor-grabbing">
                     <SafeImage
                       src={url}
                       alt={`Deal gallery ${idx + 1}`}
                       className="w-full h-full object-cover pointer-events-none"
                     />
-                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] font-mono font-bold inline-flex items-center gap-0.5">
+                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/75 text-white text-[11px] font-mono font-bold inline-flex items-center gap-0.5">
                       <GripVertical className="w-3 h-3 text-white/75" />
                       <span>#{idx + 1}</span>
                     </span>
-                    <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                    <div className="absolute top-1.5 right-1.5 flex items-center gap-1.5">
                       <a
                         href={url}
                         target="_blank"
                         rel="noopener noreferrer"
                         title="เปิดดูรูปขนาดเต็ม"
-                        className="w-7 h-7 rounded-lg bg-black/65 hover:bg-black text-white flex items-center justify-center transition-colors"
+                        aria-label={`เปิดดูรูปที่ ${idx + 1} ขนาดเต็ม`}
+                        className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-black/70 hover:bg-black text-white flex items-center justify-center transition-colors"
                       >
-                        <ExternalLink className="w-3.5 h-3.5" />
+                        <ExternalLink className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                       </a>
                       <button
                         type="button"
                         onClick={() => handleRemove(idx)}
                         title="ลบรูปนี้"
-                        className="w-7 h-7 rounded-lg bg-red-600/90 hover:bg-red-700 text-white flex items-center justify-center transition-colors cursor-pointer"
+                        aria-label={`ลบรูปที่ ${idx + 1}`}
+                        className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-red-600/90 hover:bg-red-700 text-white flex items-center justify-center transition-colors cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                       </button>
                     </div>
                   </div>
 
-                  {/* Card Footer: Crop / Bg Studio + Mobile Left/Right Reorder Buttons */}
-                  <div className="p-1.5 bg-white border-t border-slate-100 flex items-center justify-between gap-1">
+                  {/* Card Footer: Row 1 Full-width Studio Crop/Bg + Row 2 Touch-Friendly Reorder Buttons */}
+                  <div className="p-2 bg-white border-t border-slate-100 flex flex-col gap-1.5">
                     <button
                       type="button"
                       onClick={() =>
@@ -422,33 +424,35 @@ export default function DealGalleryUploader({
                         })
                       }
                       title="ครอป ไดคัท หรือแต่งพื้นหลังสตูดิโอแล้วแทนที่รูปนี้บน R2"
-                      className="flex-1 min-h-[30px] px-2 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-600 text-[10px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer font-heading truncate"
+                      className="w-full min-h-[40px] sm:min-h-[36px] px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-600 text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer font-heading"
                     >
-                      <Sparkles className="w-3 h-3 shrink-0" />
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate">ครอป / แต่งพื้นหลัง</span>
                     </button>
 
                     {values.length > 1 && (
-                      <div className="flex items-center gap-0.5 shrink-0">
+                      <div className="grid grid-cols-2 gap-1.5">
                         <button
                           type="button"
                           disabled={idx === 0}
                           onClick={() => moveImage(idx, idx - 1)}
-                          title="เลื่อนไปทางซ้าย"
+                          title="เลื่อนไปก่อนหน้า"
                           aria-label={`เลื่อนรูปที่ ${idx + 1} ไปซ้าย`}
-                          className="w-7 h-[30px] rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-35 text-slate-700 flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          className="min-h-[40px] sm:min-h-[34px] px-2 rounded-lg bg-slate-100 hover:bg-slate-200 active:bg-slate-300 disabled:opacity-35 text-slate-700 text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:cursor-not-allowed font-heading"
                         >
-                          <ChevronLeft className="w-3.5 h-3.5" />
+                          <ChevronLeft className="w-4 h-4 shrink-0" />
+                          <span>ซ้าย</span>
                         </button>
                         <button
                           type="button"
                           disabled={idx === values.length - 1}
                           onClick={() => moveImage(idx, idx + 1)}
-                          title="เลื่อนไปทางขวา"
+                          title="เลื่อนไปถัดไป"
                           aria-label={`เลื่อนรูปที่ ${idx + 1} ไปขวา`}
-                          className="w-7 h-[30px] rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-35 text-slate-700 flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                          className="min-h-[40px] sm:min-h-[34px] px-2 rounded-lg bg-slate-100 hover:bg-slate-200 active:bg-slate-300 disabled:opacity-35 text-slate-700 text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:cursor-not-allowed font-heading"
                         >
-                          <ChevronRight className="w-3.5 h-3.5" />
+                          <span>ขวา</span>
+                          <ChevronRight className="w-4 h-4 shrink-0" />
                         </button>
                       </div>
                     )}

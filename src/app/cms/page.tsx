@@ -1507,7 +1507,7 @@ export default function Us2thCmsPage() {
 
   // --- Authenticated US2TH CMS Studio ---
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans antialiased text-slate-800 overflow-x-hidden">
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans antialiased text-slate-800 overflow-x-clip">
       {/* Floating Toast Notification */}
       {toastMsg && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2.5 text-xs sm:text-sm font-bold">
@@ -1774,9 +1774,9 @@ export default function Us2thCmsPage() {
         {/* TAB 1: FLASH SALE DEALS                                 */}
         {/* ======================================================= */}
         {activeTab === 'deals' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
             {/* Left: Create / Edit Deal Form */}
-            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-5 sm:p-7 shadow-sm min-w-0">
+            <div className="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 lg:p-7 shadow-sm min-w-0">
               <form ref={dealFormRef} onSubmit={handleSaveDeal} className="space-y-5 scroll-mt-24">
                 <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -1958,15 +1958,15 @@ export default function Us2thCmsPage() {
                     />
 
                     {/* Toggle: Show/Hide Gallery Thumbnails on FLASH DEAL Card */}
-                    <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 cursor-pointer select-none transition-colors">
+                    <label className="flex items-start gap-3 p-3.5 min-h-[48px] rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 cursor-pointer select-none transition-colors min-w-0">
                       <input
                         type="checkbox"
                         checked={dealShowGallery}
                         onChange={(e) => setDealShowGallery(e.target.checked)}
-                        className="w-4 h-4 mt-0.5 accent-emerald-600 cursor-pointer shrink-0"
+                        className="w-5 h-5 mt-0.5 accent-emerald-600 cursor-pointer shrink-0"
                       />
-                      <span className="min-w-0">
-                        <span className="block text-xs font-bold text-slate-800 font-heading">
+                      <span className="min-w-0 flex-1 break-words">
+                        <span className="block text-xs sm:text-[13px] font-bold text-slate-800 font-heading leading-snug">
                           แสดงรูปสินค้าเพิ่มเติม (Thumbnails) บนการ์ด FLASH DEAL
                         </span>
                         <span className="block text-[11px] text-slate-500 mt-0.5 leading-snug">
@@ -1977,7 +1977,7 @@ export default function Us2thCmsPage() {
 
                     {/* Gallery Layout Mode Selector (row | circle | square) */}
                     {dealShowGallery && (
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 min-w-0">
                         <span className="block text-xs font-bold text-slate-700 font-heading">
                           รูปแบบการแสดงผลภาพสินค้าบนการ์ด FLASH DEAL
                         </span>
@@ -1990,30 +1990,30 @@ export default function Us2thCmsPage() {
                             },
                             {
                               value: 'circle' as const,
-                              title: 'วงกลมวงเดียวเด่น (#1)',
-                              desc: 'ดึงรูป #1 โชว์แบบวงกลมใหญ่',
+                              title: 'วงกลมวงเดียวเด่น',
+                              desc: 'วงกลมใหญ่ชิดซ้าย (Auto-slide ถ้า >1 รูป)',
                             },
                             {
                               value: 'square' as const,
-                              title: 'สี่เหลี่ยมจัตุรัสรูปเดียว (#1)',
-                              desc: 'ดึงรูป #1 โชว์แบบ 1:1 มุมมน',
+                              title: 'สี่เหลี่ยมจัตุรัสเด่น',
+                              desc: '1:1 มุมมนชิดซ้าย (Auto-slide ถ้า >1 รูป)',
                             },
                           ].map((opt) => (
                             <button
                               key={opt.value}
                               type="button"
                               onClick={() => setDealGalleryLayout(opt.value)}
-                              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                              className={`min-h-[52px] p-3 rounded-xl border text-left transition-all cursor-pointer min-w-0 ${
                                 dealGalleryLayout === opt.value
                                   ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
                                   : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
                               }`}
                             >
-                              <span className="block text-xs font-bold font-heading">
+                              <span className="block text-xs font-bold font-heading leading-snug">
                                 {opt.title}
                               </span>
                               <span
-                                className={`block text-[10px] mt-0.5 ${
+                                className={`block text-[11px] mt-0.5 leading-snug break-words ${
                                   dealGalleryLayout === opt.value
                                     ? 'text-slate-300'
                                     : 'text-slate-500'
@@ -2094,20 +2094,20 @@ export default function Us2thCmsPage() {
                   </div>
 
                   {/* Deal Expiration Date/Time + Quick Timer Presets (+45m .. +3d) */}
-                  <div className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 sm:p-4 space-y-3 min-w-0 overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
                       <label
                         htmlFor="deal-end-time-input"
-                        className="text-xs font-bold text-slate-700 uppercase tracking-wider font-heading flex items-center gap-1.5"
+                        className="text-xs font-bold text-slate-700 uppercase tracking-wider font-heading flex items-center gap-1.5 min-w-0"
                       >
-                        <Clock className="w-4 h-4 text-slate-600" />
-                        <span>กำหนดวัน-เวลาสิ้นสุดดีล (เวลาไทย)</span>
+                        <Clock className="w-4 h-4 text-slate-600 shrink-0" />
+                        <span className="break-words">กำหนดวัน-เวลาสิ้นสุดดีล (เวลาไทย)</span>
                       </label>
                       {editingDealId !== null && editingDealEndTime && (() => {
                         const info = formatDealExpiry(editingDealEndTime);
                         return (
                           <span
-                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full max-w-full truncate ${
                               info.expired
                                 ? 'bg-red-100 text-red-700'
                                 : 'bg-emerald-100 text-emerald-700'
@@ -2119,20 +2119,22 @@ export default function Us2thCmsPage() {
                       })()}
                     </div>
 
-                    <input
-                      id="deal-end-time-input"
-                      type="datetime-local"
-                      required
-                      value={dealEndTimeInput}
-                      onChange={(e) => setDealEndTimeInput(e.target.value)}
-                      className="w-full min-h-[44px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none font-mono font-semibold"
-                    />
+                    <div className="w-full min-w-0 overflow-hidden">
+                      <input
+                        id="deal-end-time-input"
+                        type="datetime-local"
+                        required
+                        value={dealEndTimeInput}
+                        onChange={(e) => setDealEndTimeInput(e.target.value)}
+                        className="block w-full max-w-full min-w-0 appearance-none min-h-[44px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3 sm:px-3.5 text-base sm:text-sm text-slate-800 outline-none font-mono font-semibold"
+                      />
+                    </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <span className="block text-[11px] font-bold text-slate-500 font-heading">
                         ตั้งเวลาด่วนนับจากตอนนี้ (Quick Timer Presets):
                       </span>
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                      <div className="grid grid-cols-2 min-[360px]:grid-cols-3 sm:grid-cols-6 gap-2">
                         {DEAL_QUICK_TIMER_PRESETS.map((preset) => (
                           <button
                             key={preset.label}
@@ -2142,7 +2144,7 @@ export default function Us2thCmsPage() {
                                 computeFutureBangkokInputFromMinutes(preset.minutes)
                               )
                             }
-                            className="min-h-[40px] px-2 rounded-xl bg-white hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-200 hover:border-slate-900 text-xs font-bold transition-colors cursor-pointer font-heading"
+                            className="min-h-[44px] px-2 rounded-xl bg-white hover:bg-slate-900 active:bg-slate-800 text-slate-700 hover:text-white border border-slate-200 hover:border-slate-900 text-xs font-bold transition-colors cursor-pointer font-heading whitespace-nowrap"
                           >
                             {preset.label}
                           </button>
@@ -2154,7 +2156,7 @@ export default function Us2thCmsPage() {
                       const preview = parsePublishedAtInput(dealEndTimeInput);
                       if (!preview.value) return null;
                       return (
-                        <p className="text-[11px] text-emerald-700 font-semibold">
+                        <p className="text-[11px] text-emerald-700 font-semibold break-words">
                           จะปิดดีลอัตโนมัติ: {formatThaiDateTime(preview.value)} น.
                         </p>
                       );
@@ -2349,7 +2351,7 @@ export default function Us2thCmsPage() {
                                 </span>
                               )}
                               {deal.sizes && (
-                                <span className="text-[11px] text-slate-600 font-medium truncate">
+                                <span className="text-[11px] text-slate-600 font-medium truncate max-w-full">
                                   • ไซส์: {deal.sizes}
                                 </span>
                               )}

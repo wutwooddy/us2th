@@ -51,6 +51,11 @@
 }
 
 @layer base {
+  html {
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
   body {
     background-color: var(--surface-cream);
     color: var(--ink-primary);
@@ -58,6 +63,7 @@
     font-size: 16px;
     line-height: 1.8;
     overflow-x: hidden;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -101,6 +107,15 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--brand-olive);
+}
+
+/* Hide scrollbars cleanly for horizontal touch carousels on mobile */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Tactile feedback */

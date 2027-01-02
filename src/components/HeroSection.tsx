@@ -21,6 +21,7 @@ import {
   Download,
   Loader2,
   Check,
+  Share2,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { isPromotionExpired } from '@/lib/promotionUtils';
@@ -92,10 +93,26 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
   anchor.download = filename;
+  anchor.rel = 'noopener';
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
+}
+
+function canNativeShareImageFile(blob: Blob, filename: string): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+    return false;
+  }
+  if (typeof File === 'undefined' || typeof navigator.canShare !== 'function') {
+    return false;
+  }
+  try {
+    const file = new File([blob], filename, { type: 'image/png' });
+    return navigator.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
 }
 
 function getDealGalleryUrls(deal: Promotion): string[] {
@@ -193,11 +210,14 @@ export default function HeroSection({
   // Deal Ad Image Capture (for LINE / LINE OpenChat sharing)
   const dealCaptureRef = useRef<HTMLDivElement>(null);
   const captureToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lightboxTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const showcaseTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [capturingDeal, setCapturingDeal] = useState(false);
   const [captureToast, setCaptureToast] = useState<{
     message: string;
     blob: Blob | null;
     filename: string;
+    canShare: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -374,14 +394,16 @@ export default function HeroSection({
       if (captureToastTimerRef.current) {
         clearTimeout(captureToastTimerRef.current);
       }
+      const shareSupported = canNativeShareImageFile(blob, filename);
       setCaptureToast({
         message: copiedToClipboard
           ? 'คัดลอกภาพดีลแล้ว! นำไปวางส่งต่อได้เลย'
           : 'ดาวน์โหลดภาพดีล (.png) เรียบร้อยแล้ว! นำไปส่งต่อได้เลย',
         blob,
         filename,
+        canShare: shareSupported,
       });
-      captureToastTimerRef.current = setTimeout(() => setCaptureToast(null), 5500);
+      captureToastTimerRef.current = setTimeout(() => setCaptureToast(null), 6500);
     } catch (err) {
       console.error('Failed to capture deal image:', err);
       if (captureToastTimerRef.current) {
@@ -391,6 +413,7 @@ export default function HeroSection({
         message: 'ไม่สามารถแคปภาพดีลได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง',
         blob: null,
         filename: '',
+        canShare: false,
       });
       captureToastTimerRef.current = setTimeout(() => setCaptureToast(null), 4000);
     } finally {
@@ -399,6 +422,23 @@ export default function HeroSection({
       }
       setCapturingDeal(false);
     }
+  };
+
+  const handleShareCapturedBlob = async (blob: Blob, filename: string) => {
+    try {
+      const file = new File([blob], filename, { type: 'image/png' });
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({
+          files: [file],
+          title: 'US2TH Flash Deal',
+        });
+        return;
+      }
+    } catch (err) {
+      // Ignore user cancel (AbortError); fallback to download on other errors
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+    }
+    triggerBlobDownload(blob, filename);
   };
 
   const handleOrderDeal = (deal: Promotion) => {
@@ -578,6 +618,7 @@ export default function HeroSection({
                 };
 
                 // Dynamic thumbnail grid & height based on actual gallery count (1..6) for `row` layout
+                // For 5-6 items on narrow mobile (<640px), use smooth horizontal snap-scroll strip so thumbnails stay tappable
                 const thumbContainerClass =
                   galleryImages.length === 1
                     ? 'flex items-center'
@@ -588,21 +629,23 @@ export default function HeroSection({
                     : galleryImages.length === 4
                     ? 'grid grid-cols-4 gap-1.5'
                     : galleryImages.length === 5
-                    ? 'grid grid-cols-5 gap-1.5'
-                    : 'grid grid-cols-6 gap-1.5';
+                    ? 'flex gap-2 overflow-x-auto no-scrollbar pb-0.5 snap-x snap-mandatory sm:grid sm:grid-cols-5 sm:gap-1.5 sm:overflow-visible sm:pb-0'
+                    : 'flex gap-2 overflow-x-auto no-scrollbar pb-0.5 snap-x snap-mandatory sm:grid sm:grid-cols-6 sm:gap-1.5 sm:overflow-visible sm:pb-0';
 
                 const thumbButtonClass =
                   galleryImages.length === 1
-                    ? 'w-[180px] sm:w-[200px] h-28 sm:h-32 aspect-[4/3]'
+                    ? 'w-[172px] sm:w-[200px] max-w-full h-28 sm:h-32 aspect-[4/3]'
                     : galleryImages.length === 2
                     ? 'w-full h-24 sm:h-28'
                     : galleryImages.length === 3
                     ? 'w-full h-20 sm:h-24'
-                    : 'w-full h-14 sm:h-16';
+                    : galleryImages.length === 4
+                    ? 'w-full h-16 sm:h-16'
+                    : 'w-16 h-16 shrink-0 snap-start sm:w-full sm:h-16';
 
                 return (
-                  <div className="p-[2.5px] rounded-xl bg-gradient-to-br from-amber-300 via-orange-500 to-red-600 flash-deal-frame flex-1 flex flex-col min-h-0">
-                    <article className="relative rounded-[9.5px] overflow-hidden bg-[#101219] text-white flex flex-col flex-1 min-h-[510px] sm:min-h-[540px] lg:min-h-0 lg:h-full group text-left">
+                  <div className="p-[2.5px] rounded-xl bg-gradient-to-br from-amber-300 via-orange-500 to-red-600 flash-deal-frame flex-1 flex flex-col min-h-0 min-w-0">
+                    <article className="relative rounded-[9.5px] overflow-hidden bg-[#101219] text-white flex flex-col flex-1 min-h-[490px] sm:min-h-[536px] lg:min-h-0 lg:h-full group text-left">
                       {/* CAPTURE ZONE: Full-Bleed Cover Image + Ad Content (from top edge through sizes — EXCLUDES bottom CTA bar) */}
                       <div
                         ref={dealCaptureRef}
@@ -627,30 +670,30 @@ export default function HeroSection({
                         {/* Deep bottom gradient overlay for gallery thumbnails, title, price & sizes */}
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[76%] bg-gradient-to-t from-black/95 via-black/70 to-transparent"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[78%] bg-gradient-to-t from-black/95 via-black/72 to-transparent"
                         />
 
                         {/* TOP OVERLAY: Left Yellow "⚡ FLASH DEAL • ดีลด่วนพิเศษ" | Right "สิ้นสุดใน" + Borderless HH : MM : SS */}
-                        <div className="relative z-10 p-3.5 sm:p-4 space-y-1.5">
-                          <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-md bg-gradient-to-r from-yellow-300 via-yellow-400 to-amber-400 border border-yellow-100/90 text-black text-[11px] sm:text-xs font-heading font-extrabold tracking-wide shrink-0 shadow-[0_6px_18px_-4px_rgba(250,204,21,0.75)] flash-deal-badge-pulse">
+                        <div className="relative z-10 p-3 sm:p-4 space-y-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 min-w-0">
+                            <span className="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1 rounded-md bg-gradient-to-r from-yellow-300 via-yellow-400 to-amber-400 border border-yellow-100/90 text-black text-[10.5px] sm:text-xs font-heading font-extrabold tracking-wide max-w-full shrink-0 shadow-[0_6px_18px_-4px_rgba(250,204,21,0.75)] flash-deal-badge-pulse">
                               <span className="relative flex h-2 w-2 shrink-0">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-600 opacity-90" />
                                 <span className="relative inline-flex rounded-full h-2 w-2 bg-red-600" />
                               </span>
-                              <span>⚡ FLASH DEAL • ดีลด่วนพิเศษ</span>
+                              <span className="truncate">⚡ FLASH DEAL • ดีลด่วนพิเศษ</span>
                             </span>
 
                             {countdownParts && (
                               <div
                                 onClick={(e) => e.stopPropagation()}
                                 aria-label={`สิ้นสุดใน ${countdownParts.hours} ชั่วโมง ${countdownParts.minutes} นาที ${countdownParts.seconds} วินาที`}
-                                className="inline-flex items-baseline gap-1.5 shrink-0 ml-auto"
+                                className="inline-flex items-baseline gap-1 sm:gap-1.5 shrink-0 ml-auto whitespace-nowrap"
                               >
-                                <span className="text-[11px] sm:text-xs font-heading font-semibold text-amber-200/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] whitespace-nowrap">
+                                <span className="text-[10.5px] sm:text-xs font-heading font-semibold text-amber-200/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] whitespace-nowrap">
                                   สิ้นสุดใน
                                 </span>
-                                <div className="inline-flex items-baseline gap-0.5 sm:gap-1 font-mono font-black text-2xl sm:text-3xl lg:text-[34px] leading-none tracking-tight tabular-nums text-amber-300 drop-shadow-[0_3px_12px_rgba(0,0,0,0.95)]">
+                                <div className="inline-flex items-baseline gap-0.5 sm:gap-1 font-mono font-black text-[22px] sm:text-[28px] lg:text-[26px] xl:text-[32px] leading-none tracking-tight tabular-nums whitespace-nowrap text-amber-300 drop-shadow-[0_3px_12px_rgba(0,0,0,0.95)]">
                                   <span className="text-white">{countdownParts.hours}</span>
                                   <span
                                     aria-hidden="true"
@@ -688,12 +731,12 @@ export default function HeroSection({
                                       );
                                       setShowcaseSlideIndex(0);
                                     }}
-                                    className="p-0.5 hover:text-amber-300 transition-colors cursor-pointer"
+                                    className="w-7 h-7 sm:w-6 sm:h-6 flex items-center justify-center hover:text-amber-300 transition-colors cursor-pointer"
                                     aria-label="ดีลก่อนหน้า"
                                   >
                                     <ChevronLeft className="w-3.5 h-3.5" />
                                   </button>
-                                  <span>
+                                  <span className="px-0.5">
                                     {safeDealIndex + 1}/{activeDeals.length}
                                   </span>
                                   <button
@@ -704,7 +747,7 @@ export default function HeroSection({
                                       );
                                       setShowcaseSlideIndex(0);
                                     }}
-                                    className="p-0.5 hover:text-amber-300 transition-colors cursor-pointer"
+                                    className="w-7 h-7 sm:w-6 sm:h-6 flex items-center justify-center hover:text-amber-300 transition-colors cursor-pointer"
                                     aria-label="ดีลถัดไป"
                                   >
                                     <ChevronRight className="w-3.5 h-3.5" />
@@ -727,7 +770,7 @@ export default function HeroSection({
                                     });
                                   }}
                                   title="ดูโพสต์ต้นฉบับบน Facebook"
-                                  className="w-7 h-7 rounded-md bg-black/65 hover:bg-black/90 backdrop-blur-xs border border-white/25 text-white/90 hover:text-white flex items-center justify-center transition-colors"
+                                  className="w-8 h-8 sm:w-7 sm:h-7 rounded-md bg-black/65 hover:bg-black/90 backdrop-blur-xs border border-white/25 text-white/90 hover:text-white flex items-center justify-center transition-colors"
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" />
                                 </a>
@@ -737,9 +780,9 @@ export default function HeroSection({
                         </div>
 
                         {/* BOTTOM OVERLAY: Gallery (`circle` / `square` / `row`) -> Title -> Price -> Sizes & Capture Button */}
-                        <div className="relative z-10 px-4 pb-3.5 sm:px-4.5 sm:pb-4 pt-1 flex flex-col gap-2">
+                        <div className="relative z-10 px-3.5 pb-3 sm:px-4.5 sm:pb-4 pt-1 flex flex-col gap-2 min-w-0">
                           {/* Product Gallery + Title grouped tightly */}
-                          <div className="flex flex-col items-start">
+                          <div className="flex flex-col items-start min-w-0">
                             {/* Large `circle` or `square` showcase — left-aligned directly above title with inner overlay dots */}
                             {shouldShowThumbnails &&
                               (galleryLayout === 'circle' || galleryLayout === 'square') && (
@@ -747,10 +790,35 @@ export default function HeroSection({
                                   onClick={(e) => e.stopPropagation()}
                                   onMouseEnter={() => setShowcasePaused(true)}
                                   onMouseLeave={() => setShowcasePaused(false)}
-                                  className="mb-1.5 flex items-start justify-start"
+                                  onTouchStart={(e) => {
+                                    if (galleryImages.length <= 1) return;
+                                    const t = e.touches[0];
+                                    if (t) {
+                                      showcaseTouchStartRef.current = { x: t.clientX, y: t.clientY };
+                                    }
+                                  }}
+                                  onTouchEnd={(e) => {
+                                    if (galleryImages.length <= 1 || !showcaseTouchStartRef.current) return;
+                                    const t = e.changedTouches[0];
+                                    if (!t) return;
+                                    const dx = t.clientX - showcaseTouchStartRef.current.x;
+                                    const dy = t.clientY - showcaseTouchStartRef.current.y;
+                                    showcaseTouchStartRef.current = null;
+                                    if (Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                                      e.stopPropagation();
+                                      setShowcaseSlideIndex((prev) =>
+                                        dx < 0
+                                          ? (prev + 1) % galleryImages.length
+                                          : prev <= 0
+                                          ? galleryImages.length - 1
+                                          : prev - 1
+                                      );
+                                    }
+                                  }}
+                                  className="mb-1.5 flex items-start justify-start max-w-full"
                                 >
                                   <div
-                                    className={`group/thumb relative w-44 h-44 sm:w-52 sm:h-52 lg:w-[216px] lg:h-[216px] overflow-hidden border-[2.5px] border-white/95 hover:border-amber-300 bg-black/75 shadow-[0_14px_34px_-10px_rgba(0,0,0,0.95)] transition-transform duration-300 hover:scale-[1.02] shrink-0 ${
+                                    className={`group/thumb relative w-36 h-36 min-[390px]:w-44 min-[390px]:h-44 sm:w-48 sm:h-48 lg:w-[188px] lg:h-[188px] xl:w-[216px] xl:h-[216px] overflow-hidden border-[2.5px] border-white/95 hover:border-amber-300 bg-black/75 shadow-[0_14px_34px_-10px_rgba(0,0,0,0.95)] transition-transform duration-300 hover:scale-[1.02] shrink-0 ${
                                       galleryLayout === 'circle'
                                         ? 'rounded-full'
                                         : 'aspect-square rounded-2xl'
@@ -784,8 +852,8 @@ export default function HeroSection({
                                       <div
                                         data-capture-ignore="true"
                                         onClick={(e) => e.stopPropagation()}
-                                        className={`absolute left-1/2 -translate-x-1/2 z-30 flex items-center justify-center gap-1 px-1.5 py-1 rounded-full bg-black/45 backdrop-blur-xs ${
-                                          galleryLayout === 'circle' ? 'bottom-2.5' : 'bottom-2'
+                                        className={`absolute left-1/2 -translate-x-1/2 z-30 flex items-center justify-center gap-1 px-1.5 py-1 rounded-full bg-black/50 backdrop-blur-xs max-w-[85%] ${
+                                          galleryLayout === 'circle' ? 'bottom-3' : 'bottom-2'
                                         }`}
                                       >
                                         {galleryImages.map((_, idx) => (
@@ -797,9 +865,9 @@ export default function HeroSection({
                                               setShowcaseSlideIndex(idx);
                                             }}
                                             aria-label={`ดูรูปที่ ${idx + 1}`}
-                                            className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                                            className={`h-1.5 rounded-full transition-all cursor-pointer shrink-0 ${
                                               idx === activeShowcaseIdx
-                                                ? 'w-3.5 bg-amber-300 shadow-xs'
+                                                ? 'w-3 sm:w-3.5 bg-amber-300 shadow-xs'
                                                 : 'w-1.5 bg-white/70 hover:bg-white'
                                             }`}
                                           />
@@ -814,7 +882,7 @@ export default function HeroSection({
                             {shouldShowThumbnails && galleryLayout === 'row' && (
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className={`w-full mb-2 ${thumbContainerClass}`}
+                                className={`w-full min-w-0 mb-2 ${thumbContainerClass}`}
                               >
                                 {galleryImages.map((thumbUrl, idx) => (
                                   <button
@@ -839,12 +907,12 @@ export default function HeroSection({
                             )}
 
                             {/* Product Title & Optional 1-line Description */}
-                            <div className="w-full space-y-0.5">
-                              <h3 className="text-base sm:text-lg font-bold !text-white leading-snug line-clamp-2 font-heading break-words drop-shadow-xs">
+                            <div className="w-full min-w-0 space-y-0.5">
+                              <h3 className="text-[15px] sm:text-lg font-bold !text-white leading-snug line-clamp-2 font-heading break-words drop-shadow-xs">
                                 {currentDeal.title}
                               </h3>
                               {currentDeal.description && (
-                                <p className="text-xs text-white/80 line-clamp-1 font-sans">
+                                <p className="text-xs text-white/80 line-clamp-1 font-sans break-words">
                                   {currentDeal.description}
                                 </p>
                               )}
@@ -852,10 +920,10 @@ export default function HeroSection({
                           </div>
 
                           {/* Deal Price Block ("เหลือแค่เพียง ฿X,XXX" + "ส่งฟรี! ทั่วไทย" + Original Price & Discount %) */}
-                          <div className="space-y-1">
+                          <div className="space-y-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <div className="flex items-baseline gap-1.5">
-                                <span className="text-xs sm:text-sm font-bold text-amber-200 font-heading">
+                                <span className="text-xs sm:text-sm font-bold text-amber-200 font-heading whitespace-nowrap">
                                   เหลือแค่เพียง
                                 </span>
                                 <span className="text-2xl sm:text-[30px] font-black text-amber-300 font-mono leading-none tracking-tight drop-shadow-[0_2px_10px_rgba(251,191,36,0.35)]">
@@ -863,7 +931,7 @@ export default function HeroSection({
                                 </span>
                               </div>
 
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-500 border border-emerald-300/70 text-white text-[11px] font-heading font-extrabold tracking-wide shadow-sm">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-500 border border-emerald-300/70 text-white text-[11px] font-heading font-extrabold tracking-wide shadow-sm whitespace-nowrap">
                                 ส่งฟรี! ทั่วไทย
                               </span>
                             </div>
@@ -886,18 +954,18 @@ export default function HeroSection({
                           </div>
 
                           {/* Sizes & Shipping + Bottom-Right "แคปภาพ" Button (excluded from captured image) */}
-                          <div className="flex items-center justify-between gap-2 text-xs font-sans">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-xs font-sans min-w-0">
                             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0 flex-1">
                               {currentDeal.sizes && (
-                                <p className="text-white/95 line-clamp-1">
+                                <p className="text-white/95 line-clamp-2 sm:line-clamp-1 break-words">
                                   <span className="text-white/65 font-medium">ไซส์ที่มี: </span>
                                   <span className="font-semibold">{currentDeal.sizes}</span>
                                 </p>
                               )}
                               {currentDeal.shipping_time && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/65 border border-amber-400/40 text-amber-200 text-[11px] font-semibold shrink-0">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/65 border border-amber-400/40 text-amber-200 text-[11px] font-semibold shrink-0 max-w-full">
                                   <Truck className="w-3 h-3 text-amber-300 shrink-0" />
-                                  <span>{currentDeal.shipping_time}</span>
+                                  <span className="truncate">{currentDeal.shipping_time}</span>
                                 </span>
                               )}
                             </div>
@@ -912,7 +980,7 @@ export default function HeroSection({
                               }}
                               title="คัดลอกหรือดาวน์โหลดภาพดีลนี้ (ไม่ติดแถบปุ่มล่าง)"
                               aria-label="แคปภาพดีล"
-                              className="h-7 px-2.5 rounded-md bg-black/70 hover:bg-black/90 disabled:opacity-60 backdrop-blur-xs border border-white/25 text-white/90 hover:text-amber-300 inline-flex items-center gap-1 text-[11px] font-heading font-semibold transition-colors cursor-pointer shrink-0"
+                              className="min-h-[38px] sm:min-h-[32px] px-3 sm:px-2.5 rounded-lg sm:rounded-md bg-black/75 hover:bg-black/95 disabled:opacity-60 backdrop-blur-xs border border-white/25 text-white/95 hover:text-amber-300 inline-flex items-center gap-1.5 sm:gap-1 text-xs sm:text-[11px] font-heading font-semibold transition-colors cursor-pointer shrink-0 ml-auto"
                             >
                               {capturingDeal ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-300" />
@@ -925,14 +993,14 @@ export default function HeroSection({
                         </div>
                       </div>
 
-                      {/* Compact Action Strip Flush at Bottom Edge */}
-                      <div className="relative z-10 bg-[#090B11] border-t border-amber-400/25 px-3 py-2.5 flex items-center gap-2 shrink-0">
+                      {/* Compact Action Strip Flush at Bottom Edge (Touch-Friendly >= 44px even at 360px) */}
+                      <div className="relative z-10 bg-[#090B11] border-t border-amber-400/25 px-2.5 sm:px-3 py-2.5 flex items-stretch gap-2 shrink-0 min-w-0">
                         <button
                           type="button"
                           onClick={() => handleOrderDeal(currentDeal)}
-                          className="flash-cta-shimmer flex-1 min-h-[44px] px-4 bg-gradient-to-r from-amber-400 via-orange-500 to-red-600 hover:from-amber-300 hover:via-orange-400 hover:to-red-500 text-white text-sm sm:text-[15px] font-extrabold rounded-lg flex items-center justify-center gap-1.5 transition-all font-heading tracking-wide cursor-pointer tactile-btn shadow-[0_10px_24px_-6px_rgba(239,68,68,0.75)] [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]"
+                          className="flash-cta-shimmer flex-1 min-w-0 min-h-[44px] px-3 sm:px-4 bg-gradient-to-r from-amber-400 via-orange-500 to-red-600 hover:from-amber-300 hover:via-orange-400 hover:to-red-500 text-white text-[13px] sm:text-[15px] font-extrabold rounded-lg flex items-center justify-center gap-1 sm:gap-1.5 transition-all font-heading tracking-wide cursor-pointer tactile-btn shadow-[0_10px_24px_-6px_rgba(239,68,68,0.75)] [text-shadow:0_1px_2px_rgba(0,0,0,0.35)] whitespace-nowrap"
                         >
-                          <span>⚡ ฝากสั่งซื้อดีลนี้ด่วน</span>
+                          <span className="truncate">⚡ ฝากสั่งซื้อดีลนี้ด่วน</span>
                           <ArrowRight className="w-4 h-4 shrink-0" />
                         </button>
 
@@ -943,7 +1011,7 @@ export default function HeroSection({
                               setSizeChartBroken(false);
                               setSizeChartModalUrl(sizeChartUrl);
                             }}
-                            className="min-h-[44px] px-3.5 bg-white/12 hover:bg-white/22 border border-white/25 text-white text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading shrink-0 tactile-btn"
+                            className="min-h-[44px] px-2.5 sm:px-3.5 bg-white/12 hover:bg-white/22 border border-white/25 text-white text-[11px] sm:text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer font-heading shrink-0 tactile-btn whitespace-nowrap"
                           >
                             <Ruler className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                             <span>ดูตารางไซส์</span>
@@ -1094,19 +1162,33 @@ export default function HeroSection({
         </div>
       </div>
 
-      {/* Floating Toast after Capturing Deal Ad Image for LINE */}
+      {/* Floating Toast after Capturing Deal Ad Image (Always above StickyMobileBottomBar) */}
       {captureToast && (
         <div
           role="status"
-          className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md bg-[#101219] text-white px-4 py-3 rounded-2xl shadow-2xl border border-amber-400/50 flex items-center justify-between gap-3"
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-1.5rem)] max-w-md bg-[#101219] text-white px-3.5 sm:px-4 py-3 rounded-2xl shadow-2xl border border-amber-400/50 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5"
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="text-xs sm:text-sm font-bold leading-snug">
+            <span className="text-xs sm:text-sm font-bold leading-snug break-words">
               {captureToast.message}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            {captureToast.blob && captureToast.canShare && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (captureToast.blob) {
+                    void handleShareCapturedBlob(captureToast.blob, captureToast.filename);
+                  }
+                }}
+                className="min-h-[36px] px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white text-[11px] font-heading font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>แชร์รูป</span>
+              </button>
+            )}
             {captureToast.blob && (
               <button
                 type="button"
@@ -1115,9 +1197,9 @@ export default function HeroSection({
                     triggerBlobDownload(captureToast.blob, captureToast.filename);
                   }
                 }}
-                className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-black text-[11px] font-heading font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="min-h-[36px] px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-black text-[11px] font-heading font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Download className="w-3 h-3" />
+                <Download className="w-3.5 h-3.5" />
                 <span>ดาวน์โหลด</span>
               </button>
             )}
@@ -1125,7 +1207,7 @@ export default function HeroSection({
               type="button"
               onClick={() => setCaptureToast(null)}
               aria-label="ปิดการแจ้งเตือน"
-              className="p-1 text-white/60 hover:text-white cursor-pointer"
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1137,7 +1219,7 @@ export default function HeroSection({
       {showDealModal && (
         <div
           onClick={() => setShowDealModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#141712]/65 backdrop-blur-xs"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#141712]/65 backdrop-blur-xs"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1203,14 +1285,14 @@ export default function HeroSection({
         </div>
       )}
 
-      {/* Deal Gallery Lightbox Modal (Full-Screen Unobstructed Image Viewer) */}
+      {/* Deal Gallery Lightbox Modal (Full-Screen Unobstructed Image Viewer with Touch Swipe) */}
       {dealLightbox && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={`ดูรูปภาพสินค้า ${dealLightbox.title}`}
           onClick={() => setDealLightbox(null)}
-          className="fixed inset-0 z-50 bg-black/92 backdrop-blur-sm flex flex-col items-center justify-between p-4 sm:p-6"
+          className="fixed inset-0 z-[60] bg-black/94 backdrop-blur-sm flex flex-col items-center justify-between p-3 sm:p-6"
         >
           {/* Top Bar: Title + Counter + Close */}
           <div
@@ -1223,7 +1305,14 @@ export default function HeroSection({
               </p>
               <p className="text-xs font-mono text-amber-300 font-semibold">
                 รูปที่ {dealLightbox.index + 1} / {dealLightbox.images.length}
-                {dealLightbox.images.length > 1 ? ' • ใช้ลูกศรซ้าย-ขวา หรือ Esc เพื่อปิด' : ' • กด Esc หรือคลิกพื้นที่ว่างเพื่อปิด'}
+                {dealLightbox.images.length > 1 ? (
+                  <>
+                    <span className="sm:hidden"> • ปัดซ้าย-ขวาเพื่อเลื่อนรูป</span>
+                    <span className="hidden sm:inline"> • ใช้ลูกศรซ้าย-ขวา หรือ Esc เพื่อปิด</span>
+                  </>
+                ) : (
+                  <span className="hidden sm:inline"> • กด Esc หรือคลิกพื้นที่ว่างเพื่อปิด</span>
+                )}
               </p>
             </div>
 
@@ -1231,16 +1320,48 @@ export default function HeroSection({
               type="button"
               onClick={() => setDealLightbox(null)}
               aria-label="ปิดหน้าต่างดูรูปใหญ่"
-              className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 active:bg-white/30 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          {/* Center Image + Left/Right Controls */}
+          {/* Center Image + Left/Right Controls + Touch Swipe */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative flex-1 w-full max-w-5xl flex items-center justify-center my-3 min-h-0"
+            onTouchStart={(e) => {
+              if (dealLightbox.images.length <= 1) return;
+              const t = e.touches[0];
+              if (t) {
+                lightboxTouchStartRef.current = { x: t.clientX, y: t.clientY };
+              }
+            }}
+            onTouchEnd={(e) => {
+              if (dealLightbox.images.length <= 1 || !lightboxTouchStartRef.current) return;
+              const t = e.changedTouches[0];
+              if (!t) return;
+              const dx = t.clientX - lightboxTouchStartRef.current.x;
+              const dy = t.clientY - lightboxTouchStartRef.current.y;
+              lightboxTouchStartRef.current = null;
+              if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                setDealLightbox((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        index:
+                          dx < 0
+                            ? prev.index >= prev.images.length - 1
+                              ? 0
+                              : prev.index + 1
+                            : prev.index <= 0
+                            ? prev.images.length - 1
+                            : prev.index - 1,
+                      }
+                    : null
+                );
+              }
+            }}
+            className="relative flex-1 w-full max-w-5xl flex items-center justify-center my-2 sm:my-3 min-h-0 touch-pan-y"
           >
             {dealLightbox.images.length > 1 && (
               <button
@@ -1257,7 +1378,7 @@ export default function HeroSection({
                   )
                 }
                 aria-label="รูปก่อนหน้า"
-                className="absolute left-1 sm:left-3 z-10 w-11 h-11 rounded-full bg-black/70 hover:bg-black/90 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shadow-lg"
+                className="absolute left-1 sm:left-3 z-10 w-11 h-11 rounded-full bg-black/70 hover:bg-black/90 active:bg-black border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shadow-lg"
               >
                 <ChevronLeft className="w-6 h-6" />
               </button>
@@ -1267,7 +1388,7 @@ export default function HeroSection({
             <img
               src={dealLightbox.images[dealLightbox.index]}
               alt={`${dealLightbox.title} ภาพที่ ${dealLightbox.index + 1}`}
-              className="max-h-[74vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl select-none"
+              className="max-h-[70vh] sm:max-h-[74vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl select-none"
             />
 
             {dealLightbox.images.length > 1 && (
@@ -1285,39 +1406,41 @@ export default function HeroSection({
                   )
                 }
                 aria-label="รูปถัดไป"
-                className="absolute right-1 sm:right-3 z-10 w-11 h-11 rounded-full bg-black/70 hover:bg-black/90 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shadow-lg"
+                className="absolute right-1 sm:right-3 z-10 w-11 h-11 rounded-full bg-black/70 hover:bg-black/90 active:bg-black border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shadow-lg"
               >
                 <ChevronRight className="w-6 h-6" />
               </button>
             )}
           </div>
 
-          {/* Bottom Thumbnail Strip */}
+          {/* Bottom Thumbnail Strip (mx-auto w-fit avoids left-edge clip on overflow-x) */}
           {dealLightbox.images.length > 1 ? (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="flex items-center justify-center gap-2 overflow-x-auto max-w-full py-1 px-2"
+              className="w-full overflow-x-auto no-scrollbar py-1"
             >
-              {dealLightbox.images.map((url, idx) => (
-                <button
-                  key={`${url}-lb-${idx}`}
-                  type="button"
-                  onClick={() =>
-                    setDealLightbox((prev) => (prev ? { ...prev, index: idx } : null))
-                  }
-                  className={`w-14 h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${
-                    idx === dealLightbox.index
-                      ? 'border-amber-400 scale-105 shadow-md'
-                      : 'border-white/30 opacity-65 hover:opacity-100'
-                  }`}
-                >
-                  <SafeImage
-                    src={url}
-                    alt={`Thumbnail ${idx + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              ))}
+              <div className="flex items-center gap-2 w-fit mx-auto px-2">
+                {dealLightbox.images.map((url, idx) => (
+                  <button
+                    key={`${url}-lb-${idx}`}
+                    type="button"
+                    onClick={() =>
+                      setDealLightbox((prev) => (prev ? { ...prev, index: idx } : null))
+                    }
+                    className={`w-14 h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${
+                      idx === dealLightbox.index
+                        ? 'border-amber-400 scale-105 shadow-md'
+                        : 'border-white/30 opacity-65 hover:opacity-100'
+                    }`}
+                  >
+                    <SafeImage
+                      src={url}
+                      alt={`Thumbnail ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
             </div>
           ) : (
             <div className="h-2" />
@@ -1329,7 +1452,7 @@ export default function HeroSection({
       {sizeChartModalUrl && (
         <div
           onClick={() => setSizeChartModalUrl(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#141712]/65 backdrop-blur-xs"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#141712]/65 backdrop-blur-xs"
         >
           <div
             onClick={(e) => e.stopPropagation()}
