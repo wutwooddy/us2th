@@ -18,7 +18,6 @@ import EventPopup from '@/components/EventPopup';
 import Header from '@/components/Header';
 import LiveTickerBar from '@/components/LiveTickerBar';
 import HeroSection from '@/components/HeroSection';
-import FlashSaleSection from '@/components/FlashSaleSection';
 import DeliveredGallery, { type DeliveryItem } from '@/components/DeliveredGallery';
 import TestimonialsSection, { type ReviewItem } from '@/components/TestimonialsSection';
 import MagazineSection from '@/components/MagazineSection';
@@ -161,7 +160,7 @@ export default async function Home() {
 
       {/* Main page content — Editorial Magazine + Store rhythm */}
       <main className="flex-grow">
-        {/* 2. Dynamic Hero (Featured Story Today + Live Deal Highlight / Fallback Stories) */}
+        {/* 2. Dynamic Hero (Featured Story Today + Single Live Deal Highlight / Fallback Stories) */}
         <HeroSection
           initialPromotions={initialPromotions}
           initialArticles={initialArticles}
@@ -169,10 +168,7 @@ export default async function Home() {
           initialDeliveries={initialDeliveries}
         />
 
-        {/* 3. Flash Sale / ดีลพิเศษวันนี้ (Auto-hides when 0 active deals) */}
-        <FlashSaleSection initialPromotions={initialPromotions} />
-
-        {/* 4. US2TH Journal (Latest Sneaker & Streetwear News) */}
+        {/* 3. US2TH Journal (Latest Sneaker & Streetwear News) */}
         <MagazineSection
           initialArticles={initialArticles}
           initialReviews={initialReviews}
