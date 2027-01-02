@@ -9,13 +9,17 @@ import {
   ExternalLink,
   HardDrive,
   Loader2,
+  Plus,
   RefreshCw,
+  Ruler,
   Search,
   ShieldAlert,
   Trash2,
+  UploadCloud,
   X,
 } from 'lucide-react';
 import SafeImage from '@/components/SafeImage';
+import { SIZE_CHART_BRANDS } from '@/lib/sizeCharts';
 import type { R2MediaItem, R2StorageStatus } from '@/app/api/cms/media/route';
 
 export interface R2StorageSummary {
@@ -88,6 +92,18 @@ export default function R2StoragePanel({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [ackInUseRisk, setAckInUseRisk] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // Brand Size Charts (`size-charts/<brand-slug>.webp`) management
+  const brandChartInputRef = useRef<HTMLInputElement>(null);
+  const newBrandChartInputRef = useRef<HTMLInputElement>(null);
+  const [targetBrandSlug, setTargetBrandSlug] = useState<string | null>(null);
+  const [newBrandSlugInput, setNewBrandSlugInput] = useState('');
+  const [uploadingBrandSlug, setUploadingBrandSlug] = useState<string | null>(null);
+  const [chartCacheBust, setChartCacheBust] = useState<Record<string, number>>({});
+  const [brandChartStatus, setBrandChartStatus] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const fetchMedia = useCallback(async () => {
     if (!adminPassword) return;
@@ -201,6 +217,113 @@ export default function R2StoragePanel({
     () => selectedItems.reduce((acc, item) => acc + item.size, 0),
     [selectedItems]
   );
+
+  // Build live view of `size-charts/<brand-slug>.webp` merged with known catalog brands
+  const brandSizeChartEntries = useMemo(() => {
+    const r2BrandMap = new Map<string, R2MediaItem>();
+    for (const item of items) {
+      const m = item.key.match(/^size-charts\/([^/]+)\.webp$/i);
+      if (m) {
+        r2BrandMap.set(m[1].toLowerCase(), item);
+      }
+    }
+
+    const catalogEntries = SIZE_CHART_BRANDS.map((brand) => {
+      const r2Item = r2BrandMap.get(brand.slug) || null;
+      return {
+        slug: brand.slug as string,
+        brandName: brand.brandName,
+        r2Key: brand.r2Key,
+        existsInR2: Boolean(r2Item),
+        r2Item,
+        isExtra: false,
+      };
+    });
+
+    const catalogSlugSet = new Set(SIZE_CHART_BRANDS.map((b) => b.slug as string));
+    const extraEntries: typeof catalogEntries = [];
+    for (const [slug, r2Item] of r2BrandMap.entries()) {
+      if (!catalogSlugSet.has(slug)) {
+        extraEntries.push({
+          slug,
+          brandName: slug
+            .split('-')
+            .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+            .join(' '),
+          r2Key: r2Item.key,
+          existsInR2: true,
+          r2Item,
+          isExtra: true,
+        });
+      }
+    }
+
+    return [...catalogEntries, ...extraEntries];
+  }, [items]);
+
+  const customSizeChartsCount = useMemo(
+    () => items.filter((i) => i.key.startsWith('size-charts/custom/')).length,
+    [items]
+  );
+
+  const readyBrandChartsCount = useMemo(
+    () => brandSizeChartEntries.filter((e) => e.existsInR2).length,
+    [brandSizeChartEntries]
+  );
+
+  const sanitizedNewBrandSlug = useMemo(
+    () =>
+      newBrandSlugInput
+        .trim()
+        .toLowerCase()
+        .replace(/\.webp$/i, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40),
+    [newBrandSlugInput]
+  );
+
+  const uploadBrandSizeChart = async (brandSlug: string, file: File) => {
+    if (!adminPassword || !brandSlug || brandSlug === 'custom') return;
+    setUploadingBrandSlug(brandSlug);
+    setBrandChartStatus(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('mode', 'brand');
+      formData.append('brandSlug', brandSlug);
+
+      const res = await fetch('/api/cms/size-charts/upload', {
+        method: 'POST',
+        headers: { 'x-admin-password': adminPassword },
+        body: formData,
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || `ไม่สามารถอัปโหลด size-charts/${brandSlug}.webp ได้`);
+      }
+
+      setChartCacheBust((prev) => ({ ...prev, [brandSlug]: Date.now() }));
+      setBrandChartStatus({
+        type: 'success',
+        text: `อัปโหลด size-charts/${brandSlug}.webp สำเร็จ (${data.width || '?'}×${data.height || '?'}px, ${formatBytesDisplay(Number(data.size || 0))})`,
+      });
+      onToast(`อัปโหลดตารางไซส์ ${brandSlug}.webp ขึ้น R2 เรียบร้อยแล้ว`);
+      setNewBrandSlugInput('');
+      await fetchMedia();
+    } catch (err) {
+      setBrandChartStatus({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'อัปโหลดตารางไซส์แบรนด์ไม่สำเร็จ',
+      });
+    } finally {
+      setUploadingBrandSlug(null);
+      setTargetBrandSlug(null);
+      if (brandChartInputRef.current) brandChartInputRef.current.value = '';
+      if (newBrandChartInputRef.current) newBrandChartInputRef.current.value = '';
+    }
+  };
 
   const toggleSelectKey = (key: string) => {
     setSelectedKeys((prev) =>
@@ -420,6 +543,227 @@ export default function R2StoragePanel({
           </span>
         </div>
       )}
+
+      {/* ======================================================= */}
+      {/* BRAND SIZE CHARTS MANAGER (`size-charts/<brand>.webp`)  */}
+      {/* ======================================================= */}
+      <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-7 shadow-sm space-y-5">
+        <input
+          ref={brandChartInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file && targetBrandSlug) {
+              void uploadBrandSizeChart(targetBrandSlug, file);
+            }
+          }}
+        />
+        <input
+          ref={newBrandChartInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file && sanitizedNewBrandSlug && sanitizedNewBrandSlug !== 'custom') {
+              void uploadBrandSizeChart(sanitizedNewBrandSlug, file);
+            }
+          }}
+        />
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 font-heading inline-flex items-center gap-2">
+                <Ruler className="w-5 h-5 text-emerald-600 shrink-0" />
+                <span>ตารางไซส์มาตรฐานตามแบรนด์ (size-charts/)</span>
+              </h3>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-mono font-bold">
+                พร้อมใช้งาน {readyBrandChartsCount} / {brandSizeChartEntries.length} แบรนด์
+              </span>
+              {customSizeChartsCount > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 text-xs font-mono font-bold">
+                  ตารางเฉพาะดีล (custom/): {customSizeChartsCount} ไฟล์
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              อัปโหลดไฟล์รูปภาพเพื่อบันทึกเป็น WebP (&le;1400px, quality 85) ที่ <code className="font-mono text-slate-700">size-charts/&lt;brand-slug&gt;.webp</code> (อัปโหลดทับของเดิมหรือเพิ่มแบรนด์ใหม่ได้ทันที)
+            </p>
+          </div>
+        </div>
+
+        {brandChartStatus && (
+          <div
+            className={`p-3 rounded-xl text-xs font-semibold flex items-start gap-2 ${
+              brandChartStatus.type === 'success'
+                ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                : 'bg-red-50 border border-red-200 text-red-700'
+            }`}
+          >
+            {brandChartStatus.type === 'success' ? (
+              <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+            )}
+            <span className="break-words">{brandChartStatus.text}</span>
+          </div>
+        )}
+
+        {/* Brand Status Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+          {brandSizeChartEntries.map((entry) => {
+            const isUploadingThis = uploadingBrandSlug === entry.slug;
+            const bust = chartCacheBust[entry.slug];
+            const previewUrl = entry.r2Item
+              ? bust
+                ? `${entry.r2Item.publicUrl}?v=${bust}`
+                : entry.r2Item.publicUrl
+              : null;
+
+            return (
+              <div
+                key={entry.slug}
+                className={`rounded-2xl border p-3 flex flex-col justify-between gap-2.5 transition-colors ${
+                  entry.existsInR2
+                    ? 'bg-white border-emerald-200/90'
+                    : 'bg-slate-50/80 border-dashed border-slate-300'
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 flex items-center justify-center">
+                    {previewUrl ? (
+                      <>
+                        <SafeImage
+                          src={previewUrl}
+                          alt={`${entry.brandName} size chart`}
+                          loading="lazy"
+                          className="w-full h-full object-contain bg-white"
+                        />
+                        <a
+                          href={previewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="เปิดดูรูปตารางไซส์ขนาดเต็ม"
+                          className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-lg bg-black/65 hover:bg-black text-white flex items-center justify-center transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </>
+                    ) : (
+                      <div className="flex flex-col items-center gap-1 text-slate-400">
+                        <Ruler className="w-5 h-5" />
+                        <span className="text-[10px] font-semibold">ยังไม่มีไฟล์</span>
+                      </div>
+                    )}
+
+                    <span
+                      className={`absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold font-heading ${
+                        entry.existsInR2
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-amber-100 text-amber-900 border border-amber-300'
+                      }`}
+                    >
+                      {entry.existsInR2 ? 'พร้อมใช้' : 'รออัปโหลด'}
+                    </span>
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate font-heading">
+                      {entry.brandName}
+                    </p>
+                    <p
+                      title={entry.r2Key}
+                      className="text-[10px] font-mono text-slate-500 truncate"
+                    >
+                      {entry.slug}.webp
+                      {entry.r2Item ? ` • ${formatBytesDisplay(entry.r2Item.size)}` : ''}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={Boolean(uploadingBrandSlug)}
+                  onClick={() => {
+                    setTargetBrandSlug(entry.slug);
+                    brandChartInputRef.current?.click();
+                  }}
+                  className={`w-full min-h-[36px] px-2.5 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 font-heading ${
+                    entry.existsInR2
+                      ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  }`}
+                >
+                  {isUploadingThis ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>กำลังอัปโหลด...</span>
+                    </>
+                  ) : (
+                    <>
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>{entry.existsInR2 ? 'อัปโหลดทับ' : 'อัปโหลดไฟล์'}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Add / Overwrite Custom Brand Slug Bar */}
+        <div className="rounded-2xl bg-slate-50 border border-slate-200/90 p-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div className="flex-1 min-w-0 space-y-1">
+            <label
+              htmlFor="new-brand-chart-slug"
+              className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider font-heading"
+            >
+              เพิ่มแบรนด์ใหม่หรืออัปโหลดระบุชื่อไฟล์เอง (&lt;brand-slug&gt;.webp)
+            </label>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input
+                id="new-brand-chart-slug"
+                type="text"
+                value={newBrandSlugInput}
+                onChange={(e) => setNewBrandSlugInput(e.target.value)}
+                disabled={Boolean(uploadingBrandSlug)}
+                placeholder="เช่น timberland, keen, crocs, birkenstock, saucony"
+                className="flex-1 min-h-[40px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-xs text-slate-800 outline-none font-mono font-semibold"
+              />
+              <button
+                type="button"
+                disabled={
+                  Boolean(uploadingBrandSlug) ||
+                  !sanitizedNewBrandSlug ||
+                  sanitizedNewBrandSlug === 'custom'
+                }
+                onClick={() => newBrandChartInputRef.current?.click()}
+                className="min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:cursor-not-allowed font-heading shrink-0"
+              >
+                {uploadingBrandSlug && uploadingBrandSlug === sanitizedNewBrandSlug ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>กำลังอัปโหลด...</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-4 h-4" />
+                    <span>เลือกไฟล์อัปโหลดขึ้น R2</span>
+                  </>
+                )}
+              </button>
+            </div>
+            {sanitizedNewBrandSlug && sanitizedNewBrandSlug !== 'custom' && (
+              <p className="text-[11px] font-mono text-emerald-700 font-semibold">
+                ปลายทาง R2: size-charts/{sanitizedNewBrandSlug}.webp (แปลง WebP &le;1400px, q85 อัตโนมัติ)
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
 
       {/* ======================================================= */}
       {/* MEDIA BROWSER, FILTERS, SORT & SAFE DELETE              */}

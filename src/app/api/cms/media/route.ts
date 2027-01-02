@@ -168,9 +168,12 @@ async function collectReferencedR2Keys(
     }
   }
 
-  // 5. System brand size charts (size-charts/*.webp) — always protected from orphan cleanup
+  // 5. System brand size charts (top-level `size-charts/<brand-slug>.webp`) — protected from orphan cleanup
+  // Note: custom per-deal charts under `size-charts/custom/` are tracked via `landing.promotions.size_chart_url` above.
   for (const key of allObjectKeys) {
-    if (key.startsWith('size-charts/') || SIZE_CHART_R2_KEYS.has(key)) {
+    const isTopLevelBrandChart =
+      /^size-charts\/[^/]+\.webp$/i.test(key) || SIZE_CHART_R2_KEYS.has(key);
+    if (isTopLevelBrandChart) {
       addUsage(usageByKey, key, 'ตารางไซส์มาตรฐานตามแบรนด์ (System)');
     }
   }

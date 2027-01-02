@@ -37,6 +37,7 @@ import {
   type EventPopupRecord,
 } from '@/lib/eventPopupUtils';
 import ImageUploader from '@/components/cms/ImageUploader';
+import SizeChartUploader from '@/components/cms/SizeChartUploader';
 import MultiImageUploader, { type InlineImageLayout } from '@/components/cms/MultiImageUploader';
 import MarkdownArticleEditor, {
   type MarkdownArticleEditorHandle,
@@ -1888,15 +1889,10 @@ export default function Us2thCmsPage() {
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
-                      ลิงก์รูปตารางไซส์ประกอบ (Size Chart URL - ถ้ามี)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="ปล่อยว่างหากใช้ตารางไซส์รองเท้ามาตรฐานอัตโนมัติ"
+                    <SizeChartUploader
                       value={dealSizeChartUrl}
-                      onChange={(e) => setDealSizeChartUrl(e.target.value)}
-                      className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-4 text-sm text-slate-800 outline-none transition-all placeholder:text-slate-400 font-semibold"
+                      onChange={setDealSizeChartUrl}
+                      adminPassword={activeAdminPassword}
                     />
                   </div>
 

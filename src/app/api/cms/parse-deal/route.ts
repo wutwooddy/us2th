@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { detectBrandSizeChartUrl } from '@/lib/sizeCharts';
+import { detectBrandSizeChartUrlWithLiveCheck } from '@/lib/sizeCharts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -305,7 +305,8 @@ ${postText}
     }
 
     const normalizedTitle = normalizeCleanString(parsedObj.title);
-    const detectedSizeChartUrl = detectBrandSizeChartUrl(normalizedTitle) || '';
+    const detectedSizeChartUrl =
+      (await detectBrandSizeChartUrlWithLiveCheck(normalizedTitle)) || '';
 
     const result: ParsedDealFields = {
       title: normalizedTitle,
