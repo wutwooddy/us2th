@@ -187,9 +187,9 @@ export default async function Home() {
 
         <section
           aria-label="สมัครรับข่าวสาร US2TH Weekly Digest"
-          className="w-full bg-[var(--surface-cream)] pb-10 sm:pb-14 px-4 sm:px-6 lg:px-8"
+          className="w-full bg-[var(--surface-cream)] pb-7 sm:pb-9 px-4 sm:px-5 lg:px-6"
         >
-          <div className="max-w-[1400px] mx-auto">
+          <div className="max-w-[1480px] mx-auto">
             <NewsletterSignup variant="banner" />
           </div>
         </section>

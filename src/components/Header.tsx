@@ -8,7 +8,7 @@ import { trackEvent } from '@/lib/analytics';
 export default function Header() {
   return (
     <header className="sticky top-0 z-40 w-full bg-[#FFFFFF] border-b border-[#E5E2DA]">
-      <div className="max-w-[1400px] mx-auto flex items-center justify-between min-h-[68px] py-2.5 px-4 sm:px-6 lg:px-8 gap-3">
+      <div className="max-w-[1480px] mx-auto flex items-center justify-between min-h-[68px] py-2.5 px-4 sm:px-5 lg:px-6 gap-3">
         {/* Logo Section */}
         <div className="flex items-center min-w-0">
           <Link

@@ -8,8 +8,8 @@ import { openCookieSettings } from '@/lib/cookieConsent';
 
 export default function Footer() {
   return (
-    <footer className="w-full bg-[#ECE9E1] border-t border-[var(--border-warm)] pt-8 pb-24 lg:py-10 px-4 sm:px-6 lg:px-8 text-[#4A4A4A] font-sans overflow-x-hidden">
-      <div className="max-w-[1400px] mx-auto">
+    <footer className="w-full bg-[#ECE9E1] border-t border-[var(--border-warm)] pt-7 pb-24 lg:py-8 px-4 sm:px-5 lg:px-6 text-[#4A4A4A] font-sans overflow-x-hidden">
+      <div className="max-w-[1480px] mx-auto">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5">
           <div className="text-left space-y-1.5">
             <div className="flex items-baseline gap-2.5">

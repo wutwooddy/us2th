@@ -76,8 +76,8 @@ export default function InquiryForm() {
   };
 
   return (
-    <section id="inquiry" className="w-full bg-[var(--surface-cream)] py-20 md:py-24 px-4 md:px-8 border-b border-[var(--border-warm)] text-[var(--ink-primary)] relative">
-      <div className="max-w-[1400px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+    <section id="inquiry" className="w-full bg-[var(--surface-cream)] py-10 md:py-12 px-4 sm:px-5 lg:px-6 border-b border-[var(--border-warm)] text-[var(--ink-primary)] relative">
+      <div className="max-w-[1480px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
         
         {/* Left Side: Information & Instructions */}
         <div className="lg:col-span-5 flex flex-col justify-between text-left">

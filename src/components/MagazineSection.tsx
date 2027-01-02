@@ -79,11 +79,11 @@ export default function MagazineSection({
   return (
     <section
       id="magazine"
-      className="w-full bg-[var(--surface-cream)] py-14 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-8 border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden"
+      className="w-full bg-[var(--surface-cream)] py-6 sm:py-8 lg:py-10 px-4 sm:px-5 lg:px-6 border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden"
     >
-      <div className="max-w-[1400px] mx-auto space-y-8 sm:space-y-10">
+      <div className="max-w-[1480px] mx-auto space-y-5 sm:space-y-6">
         {/* Crisp Editorial Masthead */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--ink-primary)]/15 pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[var(--ink-primary)]/15 pb-3.5">
           <div className="min-w-0 text-left">
             <span className="block text-[13px] sm:text-sm font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.08em] mb-1.5">
               US2TH EDITORIAL
