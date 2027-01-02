@@ -155,6 +155,12 @@ function isCompactSizeText(raw: string): boolean {
   return trimmed.length <= 20 && !trimmed.includes('/') && !trimmed.includes(',');
 }
 
+function splitFirstSizeToken(formatted: string): { first: string; rest: string } {
+  const match = formatted.match(/^(\S+)([\s\S]*)$/);
+  if (!match) return { first: formatted, rest: '' };
+  return { first: match[1], rest: match[2] };
+}
+
 function computeDiscountPercent(dealPrice: string, originalPrice: string | null): number | null {
   if (!originalPrice) return null;
   const dealNum = Number(dealPrice.replace(/[^0-9]/g, ''));
@@ -992,28 +998,38 @@ export default function HeroSection({
                           {/* Sizes & Shipping + Bottom-Right "แคปภาพ" Button (hidden via display:none during capture for full 100% width) */}
                           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-xs font-sans min-w-0 w-full">
                             <div
-                              className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0 ${
+                              className={`flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0 ${
                                 capturingDeal ? 'w-full flex-none' : 'flex-1'
                               }`}
                             >
-                              {currentDeal.sizes && (
-                                <p className="text-white/95 leading-snug break-words overflow-visible">
-                                  <span className="text-white/65 font-medium whitespace-nowrap">
-                                    ไซส์ที่มี:{'\u00A0'}
-                                  </span>
-                                  <span
-                                    className={`font-semibold ${
-                                      isCompactSizeText(currentDeal.sizes)
-                                        ? 'whitespace-nowrap'
-                                        : ''
-                                    }`}
-                                  >
-                                    {formatSizesNonBreaking(currentDeal.sizes)}
-                                  </span>
-                                </p>
-                              )}
+                              {currentDeal.sizes &&
+                                (() => {
+                                  const formattedSizes = formatSizesNonBreaking(currentDeal.sizes);
+                                  if (isCompactSizeText(currentDeal.sizes)) {
+                                    return (
+                                      <p className="text-white/95 leading-snug whitespace-nowrap shrink-0 overflow-visible">
+                                        <span className="text-white/65 font-medium">
+                                          ไซส์ที่มี:{'\u00A0'}
+                                        </span>
+                                        <span className="font-semibold">{formattedSizes}</span>
+                                      </p>
+                                    );
+                                  }
+                                  const { first, rest } = splitFirstSizeToken(formattedSizes);
+                                  return (
+                                    <p className="text-white/95 leading-snug break-words overflow-visible min-w-0">
+                                      <span className="whitespace-nowrap">
+                                        <span className="text-white/65 font-medium">
+                                          ไซส์ที่มี:{'\u00A0'}
+                                        </span>
+                                        <span className="font-semibold">{first}</span>
+                                      </span>
+                                      {rest && <span className="font-semibold">{rest}</span>}
+                                    </p>
+                                  );
+                                })()}
                               {currentDeal.shipping_time && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/65 border border-amber-400/40 text-amber-200 text-[11px] font-semibold shrink-0 whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/65 border border-amber-400/40 text-amber-200 text-[11px] font-semibold whitespace-nowrap">
                                   <Truck className="w-3 h-3 text-amber-300 shrink-0" />
                                   <span>{currentDeal.shipping_time}</span>
                                 </span>
