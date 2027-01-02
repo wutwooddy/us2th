@@ -95,6 +95,7 @@ interface Promotion {
   original_price: string | null;
   img_url: string | null;
   gallery_urls?: string[] | null;
+  show_gallery?: boolean | null;
   affiliate_url: string | null;
   end_time: string | null;
   is_active: boolean;
@@ -294,6 +295,7 @@ export default function Us2thCmsPage() {
   const [dealOrigPrice, setDealOrigPrice] = useState('');
   const [dealImgUrl, setDealImgUrl] = useState('');
   const [dealGalleryUrls, setDealGalleryUrls] = useState<string[]>([]);
+  const [dealShowGallery, setDealShowGallery] = useState(true);
   const [dealAffiliateUrl, setDealAffiliateUrl] = useState('');
   const [dealDurationHours, setDealDurationHours] = useState('24');
   const [dealShippingTime, setDealShippingTime] = useState('✈️ พรีออเดอร์ 20-30 วัน');
@@ -512,6 +514,7 @@ export default function Us2thCmsPage() {
     setDealOrigPrice('');
     setDealImgUrl('');
     setDealGalleryUrls([]);
+    setDealShowGallery(true);
     setDealAffiliateUrl('');
     setDealDurationHours('24');
     setDealShippingTime('✈️ พรีออเดอร์ 20-30 วัน');
@@ -732,6 +735,7 @@ export default function Us2thCmsPage() {
     setDealOrigPrice((deal.original_price || '').replace(/^฿/, '').trim());
     setDealImgUrl(deal.img_url || '');
     setDealGalleryUrls(Array.isArray(deal.gallery_urls) ? deal.gallery_urls : []);
+    setDealShowGallery(deal.show_gallery !== false);
     setDealAffiliateUrl(deal.affiliate_url || '');
     setDealDescription(deal.description || '');
     setDealSizes(deal.sizes || '');
@@ -753,6 +757,7 @@ export default function Us2thCmsPage() {
     setDealOrigPrice((deal.original_price || '').replace(/^฿/, '').trim());
     setDealImgUrl(deal.img_url || '');
     setDealGalleryUrls(Array.isArray(deal.gallery_urls) ? deal.gallery_urls : []);
+    setDealShowGallery(deal.show_gallery !== false);
     setDealAffiliateUrl(deal.affiliate_url || '');
     setDealDescription(deal.description || '');
     setDealSizes(deal.sizes || '');
@@ -885,6 +890,7 @@ export default function Us2thCmsPage() {
             original_price: normalizedOrigPrice,
             img_url: dealImgUrl.trim() || null,
             gallery_urls: dealGalleryUrls,
+            show_gallery: dealShowGallery,
             affiliate_url: dealAffiliateUrl.trim() || null,
             end_time: nextEndTime,
             is_active: true,
@@ -904,9 +910,13 @@ export default function Us2thCmsPage() {
           dealExtendOption === 'keep'
             ? 'อัปเดตข้อมูลดีลและรีเฟรชหน้าแรกสำเร็จแล้ว!'
             : `อัปเดตข้อมูลดีลและต่อเวลาใหม่ (+${dealExtendOption === '168' ? '7 วัน' : `${dealExtendOption} ชม.`}) สำเร็จแล้ว!`;
+        const missingCols = [
+          data.galleryUrlsColumnMissing ? 'gallery_urls' : '',
+          data.showGalleryColumnMissing ? 'show_gallery' : '',
+        ].filter(Boolean);
         setDealSuccessMsg(
-          data.galleryUrlsColumnMissing
-            ? `${baseEditMsg} (หมายเหตุ: ยังไม่มีคอลัมน์ gallery_urls ใน Supabase — กรุณารัน SQL เพิ่มคอลัมน์ก่อนบันทึกภาพประกอบ)`
+          missingCols.length > 0
+            ? `${baseEditMsg} (หมายเหตุ: ยังไม่มีคอลัมน์ ${missingCols.join(', ')} ใน Supabase — กรุณารัน SQL เพิ่มคอลัมน์)`
             : baseEditMsg
         );
         resetDealForm();
@@ -928,6 +938,7 @@ export default function Us2thCmsPage() {
             original_price: normalizedOrigPrice,
             img_url: dealImgUrl.trim() || null,
             gallery_urls: dealGalleryUrls,
+            show_gallery: dealShowGallery,
             affiliate_url: dealAffiliateUrl.trim() || null,
             end_time: endTime,
             is_active: true,
@@ -943,9 +954,13 @@ export default function Us2thCmsPage() {
           throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถสร้างดีลได้`);
         }
 
+        const missingCols = [
+          data.galleryUrlsColumnMissing ? 'gallery_urls' : '',
+          data.showGalleryColumnMissing ? 'show_gallery' : '',
+        ].filter(Boolean);
         setDealSuccessMsg(
-          data.galleryUrlsColumnMissing
-            ? 'บันทึกโปรโมชั่นด่วนสำเร็จแล้ว! (หมายเหตุ: ยังไม่มีคอลัมน์ gallery_urls ใน Supabase — กรุณารัน SQL เพิ่มคอลัมน์ก่อนบันทึกภาพประกอบ)'
+          missingCols.length > 0
+            ? `บันทึกโปรโมชั่นด่วนสำเร็จแล้ว! (หมายเหตุ: ยังไม่มีคอลัมน์ ${missingCols.join(', ')} ใน Supabase — กรุณารัน SQL เพิ่มคอลัมน์)`
             : 'บันทึกโปรโมชั่นด่วนและเผยแพร่ขึ้นหน้าแรกสำเร็จแล้ว!'
         );
         resetDealForm();
@@ -1906,13 +1921,31 @@ export default function Us2thCmsPage() {
                   </div>
 
                   {/* Additional Product Gallery Photos (up to 6 images -> Showcase & Lightbox) */}
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-2 space-y-2.5">
                     <DealGalleryUploader
                       values={dealGalleryUrls}
                       onChange={setDealGalleryUrls}
                       adminPassword={activeAdminPassword}
                       maxImages={6}
                     />
+
+                    {/* Toggle: Show/Hide Gallery Thumbnails on FLASH DEAL Card */}
+                    <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 cursor-pointer select-none transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={dealShowGallery}
+                        onChange={(e) => setDealShowGallery(e.target.checked)}
+                        className="w-4 h-4 mt-0.5 accent-emerald-600 cursor-pointer shrink-0"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-bold text-slate-800 font-heading">
+                          แสดงรูปสินค้าเพิ่มเติม (Thumbnails) บนการ์ด FLASH DEAL
+                        </span>
+                        <span className="block text-[11px] text-slate-500 mt-0.5 leading-snug">
+                          หากปิดไว้ ระบบจะยังเก็บรูปทั้งหมดไว้ในฐานข้อมูล/R2 แต่ซ่อนแถว Thumbnail บนการ์ดหน้าแรก (ลูกค้ายังคลิกพื้นที่การ์ดเพื่อเปิด Lightbox ดูรูปใหญ่ได้เหมือนเดิม)
+                        </span>
+                      </span>
+                    </label>
                   </div>
 
                   <div className="sm:col-span-2">

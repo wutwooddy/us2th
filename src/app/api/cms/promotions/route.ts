@@ -19,6 +19,7 @@ export interface PromotionRecord {
   original_price: string | null;
   img_url: string | null;
   gallery_urls?: string[] | null;
+  show_gallery?: boolean | null;
   affiliate_url: string | null;
   end_time: string | null;
   is_active: boolean;
@@ -81,12 +82,13 @@ function normalizeGalleryUrls(value: unknown): string[] {
   return out;
 }
 
-function isMissingGalleryUrlsColumnError(error: PostgrestLikeError | null): boolean {
+function isMissingColumnError(error: PostgrestLikeError | null, columnName: string): boolean {
   if (!error) return false;
   const combined = `${error.code || ''} ${error.message || ''} ${error.details || ''}`;
+  const colRegex = new RegExp(columnName, 'i');
   return (
     (error.code === '42703' || error.code === 'PGRST204' || /column|schema cache/i.test(combined)) &&
-    /gallery_urls/i.test(combined)
+    colRegex.test(combined)
   );
 }
 
@@ -122,6 +124,7 @@ export async function GET(request: NextRequest) {
     const normalizedPromotions = ((data || []) as PromotionRecord[]).map((row) => ({
       ...row,
       gallery_urls: normalizeGalleryUrls(row.gallery_urls),
+      show_gallery: row.show_gallery !== false,
     }));
 
     return NextResponse.json({
@@ -155,13 +158,15 @@ export async function POST(request: NextRequest) {
     const originalPrice = rawOrigPrice ? normalizePrice(rawOrigPrice) : null;
 
     const galleryUrls = normalizeGalleryUrls(body.gallery_urls);
+    const showGallery = body.show_gallery !== false;
 
-    const payload = {
+    const basePayload: Record<string, unknown> = {
       title,
       deal_price: dealPrice,
       original_price: originalPrice,
       img_url: normalizeNullableString(body.img_url),
       gallery_urls: galleryUrls,
+      show_gallery: showGallery,
       affiliate_url: normalizeNullableString(body.affiliate_url),
       end_time: normalizeNullableString(body.end_time),
       is_active: body.is_active !== false,
@@ -172,20 +177,32 @@ export async function POST(request: NextRequest) {
     };
 
     let galleryUrlsColumnMissing = false;
+    let showGalleryColumnMissing = false;
+    const insertPayload = { ...basePayload };
+
     let res = await supabaseAdmin
       .from('promotions')
-      .insert([payload])
+      .insert([insertPayload])
       .select()
       .single();
 
-    // Graceful fallback if `gallery_urls` column has not been added to landing.promotions yet
-    if (isMissingGalleryUrlsColumnError(res.error)) {
-      galleryUrlsColumnMissing = true;
-      const { gallery_urls: _omitGallery, ...payloadWithoutGallery } = payload;
-      void _omitGallery;
+    // Graceful fallback if optional `gallery_urls` or `show_gallery` columns are not yet created
+    for (let attempt = 0; attempt < 2 && res.error; attempt += 1) {
+      let stripped = false;
+      if (isMissingColumnError(res.error, 'gallery_urls') && 'gallery_urls' in insertPayload) {
+        galleryUrlsColumnMissing = true;
+        delete insertPayload.gallery_urls;
+        stripped = true;
+      }
+      if (isMissingColumnError(res.error, 'show_gallery') && 'show_gallery' in insertPayload) {
+        showGalleryColumnMissing = true;
+        delete insertPayload.show_gallery;
+        stripped = true;
+      }
+      if (!stripped) break;
       res = await supabaseAdmin
         .from('promotions')
-        .insert([payloadWithoutGallery])
+        .insert([insertPayload])
         .select()
         .single();
     }
@@ -195,18 +212,11 @@ export async function POST(request: NextRequest) {
       res.error &&
       res.error.code === '23502' &&
       /img_url/i.test(`${res.error.message || ''} ${res.error.details || ''}`) &&
-      !payload.img_url
+      !insertPayload.img_url
     ) {
-      const retryPayload = galleryUrlsColumnMissing
-        ? {
-            ...payload,
-            img_url: '/images/us2th-placeholder.svg',
-            gallery_urls: undefined,
-          }
-        : { ...payload, img_url: '/images/us2th-placeholder.svg' };
       res = await supabaseAdmin
         .from('promotions')
-        .insert([retryPayload])
+        .insert([{ ...insertPayload, img_url: '/images/us2th-placeholder.svg' }])
         .select()
         .single();
     }
@@ -223,6 +233,7 @@ export async function POST(request: NextRequest) {
       success: true,
       promotion: res.data,
       galleryUrlsColumnMissing,
+      showGalleryColumnMissing,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการสร้างดีล';
@@ -283,6 +294,10 @@ export async function PATCH(request: NextRequest) {
       updatePayload.gallery_urls = normalizeGalleryUrls(body.gallery_urls);
     }
 
+    if (body.show_gallery !== undefined) {
+      updatePayload.show_gallery = Boolean(body.show_gallery);
+    }
+
     if (body.affiliate_url !== undefined) {
       updatePayload.affiliate_url = normalizeNullableString(body.affiliate_url);
     }
@@ -319,26 +334,36 @@ export async function PATCH(request: NextRequest) {
     }
 
     let galleryUrlsColumnMissing = false;
+    let showGalleryColumnMissing = false;
+    const patchPayload = { ...updatePayload };
+
     let res = await supabaseAdmin
       .from('promotions')
-      .update(updatePayload)
+      .update(patchPayload)
       .eq('id', promotionId)
       .select()
       .single();
 
-    // Graceful fallback if `gallery_urls` column has not been added to landing.promotions yet
-    if (isMissingGalleryUrlsColumnError(res.error)) {
-      galleryUrlsColumnMissing = true;
-      const { gallery_urls: _omitGallery, ...updateWithoutGallery } = updatePayload;
-      void _omitGallery;
-      if (Object.keys(updateWithoutGallery).length > 0) {
-        res = await supabaseAdmin
-          .from('promotions')
-          .update(updateWithoutGallery)
-          .eq('id', promotionId)
-          .select()
-          .single();
+    // Graceful fallback if optional `gallery_urls` or `show_gallery` columns are not yet created
+    for (let attempt = 0; attempt < 2 && res.error; attempt += 1) {
+      let stripped = false;
+      if (isMissingColumnError(res.error, 'gallery_urls') && 'gallery_urls' in patchPayload) {
+        galleryUrlsColumnMissing = true;
+        delete patchPayload.gallery_urls;
+        stripped = true;
       }
+      if (isMissingColumnError(res.error, 'show_gallery') && 'show_gallery' in patchPayload) {
+        showGalleryColumnMissing = true;
+        delete patchPayload.show_gallery;
+        stripped = true;
+      }
+      if (!stripped || Object.keys(patchPayload).length === 0) break;
+      res = await supabaseAdmin
+        .from('promotions')
+        .update(patchPayload)
+        .eq('id', promotionId)
+        .select()
+        .single();
     }
 
     // Fallback if img_url has NOT NULL constraint in DB
@@ -346,14 +371,11 @@ export async function PATCH(request: NextRequest) {
       res.error &&
       res.error.code === '23502' &&
       /img_url/i.test(`${res.error.message || ''} ${res.error.details || ''}`) &&
-      updatePayload.img_url === null
+      patchPayload.img_url === null
     ) {
-      const retryUpdate = galleryUrlsColumnMissing
-        ? { ...updatePayload, img_url: '/images/us2th-placeholder.svg', gallery_urls: undefined }
-        : { ...updatePayload, img_url: '/images/us2th-placeholder.svg' };
       res = await supabaseAdmin
         .from('promotions')
-        .update(retryUpdate)
+        .update({ ...patchPayload, img_url: '/images/us2th-placeholder.svg' })
         .eq('id', promotionId)
         .select()
         .single();
@@ -371,6 +393,7 @@ export async function PATCH(request: NextRequest) {
       success: true,
       promotion: res.data,
       galleryUrlsColumnMissing,
+      showGalleryColumnMissing,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดในการอัปเดตดีล';

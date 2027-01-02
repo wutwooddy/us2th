@@ -41,6 +41,7 @@ interface Promotion {
   original_price: string | null;
   img_url: string | null;
   gallery_urls?: string[] | null;
+  show_gallery?: boolean | null;
   affiliate_url: string | null;
   end_time: string | null;
   is_active: boolean;
@@ -366,6 +367,8 @@ export default function HeroSection({
                   currentDeal.original_price
                 );
                 const galleryImages = getDealGalleryUrls(currentDeal);
+                const shouldShowThumbnails =
+                  currentDeal.show_gallery !== false && galleryImages.length > 0;
                 const lightboxImages = getDealShowcaseImages(currentDeal);
                 const openLightboxAt = (idx: number) => {
                   if (lightboxImages.length === 0) return;
@@ -375,6 +378,29 @@ export default function HeroSection({
                     title: currentDeal.title,
                   });
                 };
+
+                // Dynamic thumbnail grid & height based on actual gallery count (1..6)
+                const thumbContainerClass =
+                  galleryImages.length === 1
+                    ? 'flex items-center'
+                    : galleryImages.length === 2
+                    ? 'grid grid-cols-2 gap-2'
+                    : galleryImages.length === 3
+                    ? 'grid grid-cols-3 gap-2'
+                    : galleryImages.length === 4
+                    ? 'grid grid-cols-4 gap-1.5'
+                    : galleryImages.length === 5
+                    ? 'grid grid-cols-5 gap-1.5'
+                    : 'grid grid-cols-6 gap-1.5';
+
+                const thumbButtonClass =
+                  galleryImages.length === 1
+                    ? 'w-[180px] sm:w-[200px] h-28 sm:h-32 aspect-[4/3]'
+                    : galleryImages.length === 2
+                    ? 'w-full h-24 sm:h-28'
+                    : galleryImages.length === 3
+                    ? 'w-full h-20 sm:h-24'
+                    : 'w-full h-14 sm:h-16';
 
                 return (
                   <div className="p-[2.5px] rounded-xl bg-gradient-to-br from-amber-300 via-orange-500 to-red-600 flash-deal-frame flex-1 flex flex-col min-h-0">
@@ -393,36 +419,65 @@ export default function HeroSection({
                           className="absolute inset-0 block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                         />
 
-                        {/* Top dark vignette so yellow badge & big digital countdown pop */}
+                        {/* Top dark vignette so yellow badge & floating digital countdown pop */}
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 top-0 h-[44%] bg-gradient-to-b from-black/88 via-black/45 to-transparent"
+                          className="pointer-events-none absolute inset-x-0 top-0 h-[34%] bg-gradient-to-b from-black/88 via-black/45 to-transparent"
                         />
 
                         {/* Deep bottom gradient overlay for gallery thumbnails, title, price & sizes */}
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[72%] bg-gradient-to-t from-black/95 via-black/68 to-transparent"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[76%] bg-gradient-to-t from-black/95 via-black/70 to-transparent"
                         />
 
-                        {/* TOP OVERLAY: Bright Yellow FLASH DEAL Pill + Big Digital Countdown Clock (HH : MM : SS) */}
-                        <div className="relative z-10 p-3.5 sm:p-4 space-y-3">
-                          {/* Row 1: Bright Yellow-Gold FLASH DEAL Badge (Left) + Multi-deal Pager & FB Link (Right) */}
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-gradient-to-r from-yellow-300 via-yellow-400 to-amber-400 border border-yellow-100/90 text-black text-xs font-heading font-extrabold tracking-wide shrink-0 shadow-[0_6px_18px_-4px_rgba(250,204,21,0.75)] flash-deal-badge-pulse">
+                        {/* TOP OVERLAY: Single Row (Left: Yellow FLASH DEAL · สิ้นสุดใน | Right: Floating Borderless HH : MM : SS) */}
+                        <div className="relative z-10 p-3.5 sm:p-4 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-md bg-gradient-to-r from-yellow-300 via-yellow-400 to-amber-400 border border-yellow-100/90 text-black text-[11px] sm:text-xs font-heading font-extrabold tracking-wide shrink-0 shadow-[0_6px_18px_-4px_rgba(250,204,21,0.75)] flash-deal-badge-pulse">
                               <span className="relative flex h-2 w-2 shrink-0">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-600 opacity-90" />
                                 <span className="relative inline-flex rounded-full h-2 w-2 bg-red-600" />
                               </span>
-                              <span>⚡ FLASH DEAL • ดีลด่วนพิเศษ</span>
+                              <span>
+                                ⚡ FLASH DEAL • ดีลด่วนพิเศษ
+                                {countdownParts ? ' · สิ้นสุดใน' : ''}
+                              </span>
                             </span>
 
+                            {countdownParts && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                aria-label={`เหลือเวลาอีก ${countdownParts.hours} ชั่วโมง ${countdownParts.minutes} นาที ${countdownParts.seconds} วินาที`}
+                                className="inline-flex items-baseline gap-0.5 sm:gap-1 font-mono font-black text-2xl sm:text-3xl lg:text-[34px] leading-none tracking-tight tabular-nums text-amber-300 drop-shadow-[0_3px_12px_rgba(0,0,0,0.95)] shrink-0 ml-auto"
+                              >
+                                <span className="text-white">{countdownParts.hours}</span>
+                                <span
+                                  aria-hidden="true"
+                                  className="flash-colon-blink text-amber-400 select-none"
+                                >
+                                  :
+                                </span>
+                                <span className="text-amber-300">{countdownParts.minutes}</span>
+                                <span
+                                  aria-hidden="true"
+                                  className="flash-colon-blink text-amber-400 select-none"
+                                >
+                                  :
+                                </span>
+                                <span className="text-amber-300">{countdownParts.seconds}</span>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Optional compact pager / FB post link row when present */}
+                          {(activeDeals.length > 1 || currentDeal.affiliate_url) && (
                             <div
                               onClick={(e) => e.stopPropagation()}
-                              className="flex items-center gap-1.5 shrink-0"
+                              className="flex items-center justify-end gap-1.5"
                             >
                               {activeDeals.length > 1 && (
-                                <div className="inline-flex items-center gap-0.5 bg-black/75 backdrop-blur-xs border border-white/25 rounded-full px-1.5 py-0.5 text-[11px] font-mono font-bold text-white">
+                                <div className="inline-flex items-center gap-0.5 bg-black/70 backdrop-blur-xs border border-white/25 rounded-full px-1.5 py-0.5 text-[11px] font-mono font-bold text-white">
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -468,70 +523,22 @@ export default function HeroSection({
                                     });
                                   }}
                                   title="ดูโพสต์ต้นฉบับบน Facebook"
-                                  className="w-7 h-7 rounded-md bg-black/75 hover:bg-black/95 backdrop-blur-xs border border-white/25 text-white/90 hover:text-white flex items-center justify-center transition-colors"
+                                  className="w-7 h-7 rounded-md bg-black/70 hover:bg-black/90 backdrop-blur-xs border border-white/25 text-white/90 hover:text-white flex items-center justify-center transition-colors"
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" />
                                 </a>
                               )}
                             </div>
-                          </div>
-
-                          {/* Row 2: New-Year-Style Digital Countdown Board (Hero Focal Point — Larger Than Price) */}
-                          {countdownParts && (
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              className="flex flex-col items-center gap-1.5 pt-0.5"
-                            >
-                              <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-heading font-extrabold text-amber-300 tracking-wider uppercase drop-shadow-xs">
-                                <Timer className="w-3.5 h-3.5 text-amber-400" />
-                                <span>
-                                  ⚡ สิ้นสุดใน
-                                  {countdownParts.days >= 1
-                                    ? ` (${countdownParts.days} วัน)`
-                                    : ''}
-                                </span>
-                              </div>
-
-                              <div
-                                aria-label={`เหลือเวลาอีก ${countdownParts.hours} ชั่วโมง ${countdownParts.minutes} นาที ${countdownParts.seconds} วินาที`}
-                                className="inline-flex items-center gap-1.5 sm:gap-2"
-                              >
-                                {[
-                                  { val: countdownParts.hours, unit: 'ชั่วโมง' },
-                                  { val: countdownParts.minutes, unit: 'นาที' },
-                                  { val: countdownParts.seconds, unit: 'วินาที' },
-                                ].map((box, idx) => (
-                                  <React.Fragment key={box.unit}>
-                                    <div className="min-w-[68px] sm:min-w-[78px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-black/85 backdrop-blur-xs border-2 border-amber-400/85 shadow-[0_8px_22px_-6px_rgba(251,191,36,0.5)] text-center">
-                                      <span className="block text-3xl sm:text-4xl lg:text-[42px] font-black font-mono leading-none tracking-tight text-amber-300 tabular-nums drop-shadow-[0_0_12px_rgba(251,191,36,0.45)]">
-                                        {box.val}
-                                      </span>
-                                      <span className="block text-[9px] sm:text-[10px] font-heading font-bold text-white/70 mt-0.5 tracking-wide">
-                                        {box.unit}
-                                      </span>
-                                    </div>
-                                    {idx < 2 && (
-                                      <span
-                                        aria-hidden="true"
-                                        className="flash-colon-blink text-2xl sm:text-3xl lg:text-4xl font-mono font-black text-amber-400 leading-none pb-3 select-none"
-                                      >
-                                        :
-                                      </span>
-                                    )}
-                                  </React.Fragment>
-                                ))}
-                              </div>
-                            </div>
                           )}
                         </div>
 
-                        {/* BOTTOM OVERLAY: Gallery Thumbnails (ABOVE Title) -> Title -> Price -> Sizes & Shipping */}
+                        {/* BOTTOM OVERLAY: Dynamic-Sized Gallery Thumbnails (ABOVE Title) -> Title -> Price -> Sizes & Shipping */}
                         <div className="relative z-10 p-4 sm:p-4.5 pt-2 flex flex-col gap-2">
-                          {/* Product Gallery Thumbnails (1–6 photos, strictly separate from img_url — positioned ABOVE title) */}
-                          {galleryImages.length > 0 ? (
+                          {/* Dynamic-Sized Gallery Thumbnails (only when show_gallery !== false and gallery_urls > 0) */}
+                          {shouldShowThumbnails && (
                             <div
                               onClick={(e) => e.stopPropagation()}
-                              className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+                              className={thumbContainerClass}
                             >
                               {galleryImages.map((thumbUrl, idx) => (
                                 <button
@@ -539,11 +546,7 @@ export default function HeroSection({
                                   type="button"
                                   onClick={() => openLightboxAt(idx)}
                                   title={`ดูรูปสินค้าที่ ${idx + 1} / ${galleryImages.length}`}
-                                  className={`group/thumb relative rounded-lg overflow-hidden border-2 border-white/90 hover:border-amber-300 bg-black/75 shadow-md transition-all duration-200 hover:scale-105 cursor-pointer shrink-0 ${
-                                    galleryImages.length >= 5
-                                      ? 'w-12 h-12 sm:w-[54px] sm:h-[54px]'
-                                      : 'w-14 h-14 sm:w-16 sm:h-16'
-                                  }`}
+                                  className={`group/thumb relative rounded-lg overflow-hidden border-[1.5px] border-white/90 hover:border-amber-300 bg-black/70 shadow-md transition-all duration-200 hover:scale-[1.03] cursor-pointer ${thumbButtonClass}`}
                                 >
                                   <SafeImage
                                     src={thumbUrl}
@@ -551,28 +554,12 @@ export default function HeroSection({
                                     loading="lazy"
                                     className="w-full h-full object-cover"
                                   />
-                                  <span className="absolute inset-0 bg-black/35 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                  <span className="absolute inset-0 bg-black/30 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center text-white">
                                     <ZoomIn className="w-4 h-4 drop-shadow-xs" />
                                   </span>
                                 </button>
                               ))}
                             </div>
-                          ) : (
-                            lightboxImages.length > 0 && (
-                              <div
-                                onClick={(e) => e.stopPropagation()}
-                                className="flex items-center"
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => openLightboxAt(0)}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/70 hover:bg-black/90 border border-white/30 text-[11px] font-heading font-semibold text-white transition-colors cursor-pointer"
-                                >
-                                  <ZoomIn className="w-3.5 h-3.5 text-amber-300" />
-                                  <span>คลิกดูรูปสินค้าใหญ่</span>
-                                </button>
-                              </div>
-                            )
                           )}
 
                           {/* Product Title & Optional 1-line Description */}

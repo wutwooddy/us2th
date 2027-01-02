@@ -1,18 +1,29 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   AlertCircle,
   CheckCircle,
+  ChevronLeft,
+  ChevronRight,
   ClipboardPaste,
   ExternalLink,
+  GripVertical,
   Images,
   Loader2,
+  Sparkles,
   Trash2,
   UploadCloud,
 } from 'lucide-react';
 import SafeImage from '@/components/SafeImage';
 import { compressImageToWebP } from '@/lib/imageCompressor';
+import type { SneakerBgStudioResult } from '@/components/cms/SneakerBgStudioModal';
+
+const SneakerBgStudioModal = dynamic(
+  () => import('@/components/cms/SneakerBgStudioModal'),
+  { ssr: false }
+);
 
 interface DealGalleryUploaderProps {
   values: string[];
@@ -30,6 +41,17 @@ export default function DealGalleryUploader({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [studioState, setStudioState] = useState<{
+    open: boolean;
+    targetIndex: number | null;
+    imageUrl: string | null;
+  }>({
+    open: false,
+    targetIndex: null,
+    imageUrl: null,
+  });
   const [statusMsg, setStatusMsg] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -127,11 +149,12 @@ export default function DealGalleryUploader({
     }
   };
 
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleZoneDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-    if (uploading) return;
+    // Ignore internal thumbnail reorder drops
+    if (draggedIndex !== null || uploading) return;
     const files = Array.from(e.dataTransfer.files || []);
     if (files.length > 0) {
       void uploadFiles(files, 'file');
@@ -169,9 +192,56 @@ export default function DealGalleryUploader({
     void uploadFiles(pastedFiles, 'clipboard');
   };
 
+  const moveImage = (fromIndex: number, toIndex: number) => {
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= values.length ||
+      toIndex >= values.length
+    ) {
+      return;
+    }
+    const next = [...values];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    onChange(next);
+  };
+
   const handleRemove = (index: number) => {
     const next = values.filter((_, idx) => idx !== index);
     onChange(next);
+  };
+
+  const handleStudioComplete = (result: SneakerBgStudioResult) => {
+    const { url, urls } = result;
+    const targetIdx = studioState.targetIndex;
+
+    if (Array.isArray(urls) && urls.length > 1) {
+      const merged = Array.from(new Set([...values, ...urls])).slice(0, maxImages);
+      onChange(merged);
+      setStatusMsg({
+        type: 'success',
+        text: `หั่นภาพและอัปโหลดเพิ่มขึ้น R2 เรียบร้อยแล้ว (${merged.length}/${maxImages})`,
+      });
+    } else if (targetIdx !== null && targetIdx >= 0 && targetIdx < values.length && url) {
+      const next = [...values];
+      next[targetIdx] = url;
+      onChange(Array.from(new Set(next)));
+      setStatusMsg({
+        type: 'success',
+        text: `ครอป/แต่งพื้นหลังและแทนที่รูปที่ #${targetIdx + 1} บน Cloudflare R2 เรียบร้อยแล้ว!`,
+      });
+    } else if (url) {
+      const merged = Array.from(new Set([...values, url])).slice(0, maxImages);
+      onChange(merged);
+      setStatusMsg({
+        type: 'success',
+        text: 'ครอป/แต่งพื้นหลังและเพิ่มเข้าแกลเลอรี R2 สำเร็จแล้ว!',
+      });
+    }
+
+    setStudioState({ open: false, targetIndex: null, imageUrl: null });
   };
 
   return (
@@ -192,14 +262,14 @@ export default function DealGalleryUploader({
         onDragOver={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          setDragActive(true);
+          if (draggedIndex === null) setDragActive(true);
         }}
         onDragLeave={(e) => {
           e.preventDefault();
           e.stopPropagation();
           setDragActive(false);
         }}
-        onDrop={handleDrop}
+        onDrop={handleZoneDrop}
         className={`rounded-2xl border-2 border-dashed p-3.5 space-y-3 transition-all outline-none focus:border-sky-500 focus:bg-sky-50/40 focus:ring-2 focus:ring-sky-200/70 ${
           dragActive
             ? 'border-emerald-500 bg-emerald-50/70'
@@ -221,7 +291,7 @@ export default function DealGalleryUploader({
               โซนโชว์ภาพสินค้าจริงบนการ์ดดีล (แยกจากภาพพื้นหลัง • สูงสุด {maxImages} รูป)
             </p>
             <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-              เลือกหลายไฟล์พร้อมกัน, ลากวาง หรือคลิกกล่องนี้แล้วกด{' '}
+              เลือกหลายไฟล์, ลากวาง หรือคลิกกล่องนี้แล้วกด{' '}
               <kbd className="px-1 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]">
                 Ctrl+V
               </kbd>{' '}
@@ -229,11 +299,11 @@ export default function DealGalleryUploader({
               <kbd className="px-1 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px]">
                 Cmd+V
               </kbd>{' '}
-              วางรูปขึ้น Cloudflare R2 ทันที
+              วางรูปขึ้น R2 • ลากการ์ดรูปด้านล่างเพื่อสลับลำดับ #1–#{maxImages} ได้ทันที
             </p>
             <p className="text-[11px] font-semibold text-sky-700 mt-1 inline-flex items-center gap-1">
               <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
-              <span>แสดงเป็นแถว Thumbnail เหนือชื่อสินค้าบนการ์ด FLASH DEAL (แยกจากภาพพื้นหลัง) + กดเปิด Lightbox เต็มจอ</span>
+              <span>แสดงเป็นแถว Thumbnail เหนือชื่อสินค้าบนการ์ด FLASH DEAL + กดเปิด Lightbox เต็มจอ</span>
             </p>
           </div>
 
@@ -261,43 +331,131 @@ export default function DealGalleryUploader({
           </button>
         </div>
 
-        {/* Thumbnails Grid */}
+        {/* Reorderable Thumbnails Grid with Studio Crop/Edit + Mobile Left/Right Controls */}
         {values.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
-            {values.map((url, idx) => (
-              <div
-                key={`${url}-${idx}`}
-                className="group relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-white shadow-2xs"
-              >
-                <SafeImage
-                  src={url}
-                  alt={`Deal gallery ${idx + 1}`}
-                  className="w-full h-full object-cover"
-                />
-                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/70 text-white text-[10px] font-mono font-bold">
-                  #{idx + 1}
-                </span>
-                <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="เปิดดูรูปขนาดเต็ม"
-                    className="w-7 h-7 rounded-lg bg-black/65 hover:bg-black text-white flex items-center justify-center transition-colors"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => handleRemove(idx)}
-                    title="ลบรูปนี้"
-                    className="w-7 h-7 rounded-lg bg-red-600/90 hover:bg-red-700 text-white flex items-center justify-center transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+            {values.map((url, idx) => {
+              const isBeingDragged = draggedIndex === idx;
+              const isDropTarget = dragOverIndex === idx && draggedIndex !== null && draggedIndex !== idx;
+
+              return (
+                <div
+                  key={`${url}-${idx}`}
+                  draggable
+                  onDragStart={(e) => {
+                    setDraggedIndex(idx);
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', String(idx));
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (draggedIndex !== null && draggedIndex !== idx) {
+                      setDragOverIndex(idx);
+                    }
+                  }}
+                  onDragLeave={() => {
+                    setDragOverIndex((prev) => (prev === idx ? null : prev));
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (draggedIndex !== null && draggedIndex !== idx) {
+                      moveImage(draggedIndex, idx);
+                    }
+                    setDraggedIndex(null);
+                    setDragOverIndex(null);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedIndex(null);
+                    setDragOverIndex(null);
+                  }}
+                  className={`rounded-xl overflow-hidden border bg-white shadow-2xs flex flex-col transition-all ${
+                    isDropTarget
+                      ? 'border-emerald-500 ring-2 ring-emerald-400/40 scale-[1.02]'
+                      : isBeingDragged
+                      ? 'opacity-50 border-slate-400'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {/* Image Preview + Top Overlay Controls */}
+                  <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden cursor-grab active:cursor-grabbing">
+                    <SafeImage
+                      src={url}
+                      alt={`Deal gallery ${idx + 1}`}
+                      className="w-full h-full object-cover pointer-events-none"
+                    />
+                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] font-mono font-bold inline-flex items-center gap-0.5">
+                      <GripVertical className="w-3 h-3 text-white/75" />
+                      <span>#{idx + 1}</span>
+                    </span>
+                    <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="เปิดดูรูปขนาดเต็ม"
+                        className="w-7 h-7 rounded-lg bg-black/65 hover:bg-black text-white flex items-center justify-center transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleRemove(idx)}
+                        title="ลบรูปนี้"
+                        className="w-7 h-7 rounded-lg bg-red-600/90 hover:bg-red-700 text-white flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Card Footer: Crop / Bg Studio + Mobile Left/Right Reorder Buttons */}
+                  <div className="p-1.5 bg-white border-t border-slate-100 flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setStudioState({
+                          open: true,
+                          targetIndex: idx,
+                          imageUrl: url,
+                        })
+                      }
+                      title="ครอป ไดคัท หรือแต่งพื้นหลังสตูดิโอแล้วแทนที่รูปนี้บน R2"
+                      className="flex-1 min-h-[30px] px-2 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 hover:border-emerald-600 text-[10px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer font-heading truncate"
+                    >
+                      <Sparkles className="w-3 h-3 shrink-0" />
+                      <span className="truncate">ครอป / แต่งพื้นหลัง</span>
+                    </button>
+
+                    {values.length > 1 && (
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveImage(idx, idx - 1)}
+                          title="เลื่อนไปทางซ้าย"
+                          aria-label={`เลื่อนรูปที่ ${idx + 1} ไปซ้าย`}
+                          className="w-7 h-[30px] rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-35 text-slate-700 flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === values.length - 1}
+                          onClick={() => moveImage(idx, idx + 1)}
+                          title="เลื่อนไปทางขวา"
+                          aria-label={`เลื่อนรูปที่ ${idx + 1} ไปขวา`}
+                          className="w-7 h-[30px] rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-35 text-slate-700 flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -318,6 +476,21 @@ export default function DealGalleryUploader({
           </div>
         )}
       </div>
+
+      {studioState.open && (
+        <SneakerBgStudioModal
+          isOpen={studioState.open}
+          onClose={() =>
+            setStudioState({ open: false, targetIndex: null, imageUrl: null })
+          }
+          initialImageUrl={studioState.imageUrl}
+          galleryImages={values}
+          canReplace={studioState.targetIndex !== null}
+          folder="deals"
+          adminPassword={adminPassword}
+          onComplete={handleStudioComplete}
+        />
+      )}
     </div>
   );
 }
