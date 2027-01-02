@@ -96,6 +96,7 @@ interface Promotion {
   img_url: string | null;
   gallery_urls?: string[] | null;
   show_gallery?: boolean | null;
+  gallery_layout?: 'row' | 'circle' | 'square' | null;
   affiliate_url: string | null;
   end_time: string | null;
   is_active: boolean;
@@ -213,6 +214,21 @@ function computeFutureIsoTime(hours: number): string {
   return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 }
 
+function computeFutureBangkokInputFromMinutes(minutes: number): string {
+  return toBangkokDateTimeLocalInput(
+    new Date(Date.now() + minutes * 60 * 1000).toISOString()
+  );
+}
+
+const DEAL_QUICK_TIMER_PRESETS = [
+  { label: '+45 นาที', minutes: 45 },
+  { label: '+2 ชม.', minutes: 120 },
+  { label: '+6 ชม.', minutes: 360 },
+  { label: '+12 ชม.', minutes: 720 },
+  { label: '+1 วัน', minutes: 1440 },
+  { label: '+3 วัน', minutes: 4320 },
+] as const;
+
 function computeBangkokSchedulePreset(
   preset: 'plus1h' | 'tomorrow9' | 'tomorrow18'
 ): string {
@@ -289,15 +305,17 @@ export default function Us2thCmsPage() {
   // Form states - Deals
   const [editingDealId, setEditingDealId] = useState<number | null>(null);
   const [editingDealEndTime, setEditingDealEndTime] = useState<string | null>(null);
-  const [dealExtendOption, setDealExtendOption] = useState<'keep' | '24' | '72' | '168'>('keep');
+  const [dealEndTimeInput, setDealEndTimeInput] = useState<string>(() =>
+    computeFutureBangkokInputFromMinutes(24 * 60)
+  );
   const [dealTitle, setDealTitle] = useState('');
   const [dealPrice, setDealPrice] = useState('');
   const [dealOrigPrice, setDealOrigPrice] = useState('');
   const [dealImgUrl, setDealImgUrl] = useState('');
   const [dealGalleryUrls, setDealGalleryUrls] = useState<string[]>([]);
   const [dealShowGallery, setDealShowGallery] = useState(true);
+  const [dealGalleryLayout, setDealGalleryLayout] = useState<'row' | 'circle' | 'square'>('row');
   const [dealAffiliateUrl, setDealAffiliateUrl] = useState('');
-  const [dealDurationHours, setDealDurationHours] = useState('24');
   const [dealShippingTime, setDealShippingTime] = useState('✈️ พรีออเดอร์ 20-30 วัน');
   const [dealDescription, setDealDescription] = useState('');
   const [dealSizes, setDealSizes] = useState('');
@@ -508,15 +526,15 @@ export default function Us2thCmsPage() {
   const resetDealForm = () => {
     setEditingDealId(null);
     setEditingDealEndTime(null);
-    setDealExtendOption('keep');
+    setDealEndTimeInput(computeFutureBangkokInputFromMinutes(24 * 60));
     setDealTitle('');
     setDealPrice('');
     setDealOrigPrice('');
     setDealImgUrl('');
     setDealGalleryUrls([]);
     setDealShowGallery(true);
+    setDealGalleryLayout('row');
     setDealAffiliateUrl('');
-    setDealDurationHours('24');
     setDealShippingTime('✈️ พรีออเดอร์ 20-30 วัน');
     setDealDescription('');
     setDealSizes('');
@@ -729,13 +747,22 @@ export default function Us2thCmsPage() {
     setDealAiStatus(null);
     setEditingDealId(deal.id);
     setEditingDealEndTime(deal.end_time || null);
-    setDealExtendOption('keep');
+    setDealEndTimeInput(
+      deal.end_time
+        ? toBangkokDateTimeLocalInput(deal.end_time)
+        : computeFutureBangkokInputFromMinutes(24 * 60)
+    );
     setDealTitle(deal.title || '');
     setDealPrice((deal.deal_price || '').replace(/^฿/, '').trim());
     setDealOrigPrice((deal.original_price || '').replace(/^฿/, '').trim());
     setDealImgUrl(deal.img_url || '');
     setDealGalleryUrls(Array.isArray(deal.gallery_urls) ? deal.gallery_urls : []);
     setDealShowGallery(deal.show_gallery !== false);
+    setDealGalleryLayout(
+      deal.gallery_layout === 'circle' || deal.gallery_layout === 'square'
+        ? deal.gallery_layout
+        : 'row'
+    );
     setDealAffiliateUrl(deal.affiliate_url || '');
     setDealDescription(deal.description || '');
     setDealSizes(deal.sizes || '');
@@ -751,19 +778,23 @@ export default function Us2thCmsPage() {
     setDealSuccessMsg('');
     setEditingDealId(null);
     setEditingDealEndTime(null);
-    setDealExtendOption('keep');
+    setDealEndTimeInput(computeFutureBangkokInputFromMinutes(24 * 60));
     setDealTitle(`${deal.title} (สำเนา)`);
     setDealPrice((deal.deal_price || '').replace(/^฿/, '').trim());
     setDealOrigPrice((deal.original_price || '').replace(/^฿/, '').trim());
     setDealImgUrl(deal.img_url || '');
     setDealGalleryUrls(Array.isArray(deal.gallery_urls) ? deal.gallery_urls : []);
     setDealShowGallery(deal.show_gallery !== false);
+    setDealGalleryLayout(
+      deal.gallery_layout === 'circle' || deal.gallery_layout === 'square'
+        ? deal.gallery_layout
+        : 'row'
+    );
     setDealAffiliateUrl(deal.affiliate_url || '');
     setDealDescription(deal.description || '');
     setDealSizes(deal.sizes || '');
     setDealSizeChartUrl(deal.size_chart_url || '');
     setDealShippingTime(deal.shipping_time || '✈️ พรีออเดอร์ 20-30 วัน');
-    setDealDurationHours('24');
     showToast('คัดลอกข้อมูลดีลลงฟอร์มแล้ว ปรับแก้และกดบันทึกได้เลย');
     setTimeout(() => {
       dealFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -869,14 +900,15 @@ export default function Us2thCmsPage() {
           : `฿${dealOrigPrice.trim()}`
         : null;
 
-      if (editingDealId !== null) {
-        const nextEndTime =
-          dealExtendOption === 'keep'
-            ? editingDealEndTime
-            : new Date(
-                Date.now() + parseInt(dealExtendOption, 10) * 60 * 60 * 1000
-              ).toISOString();
+      const parsedEndTime = parsePublishedAtInput(dealEndTimeInput);
+      if (parsedEndTime.error) {
+        throw new Error(`วัน-เวลาสิ้นสุดดีลไม่ถูกต้อง: ${parsedEndTime.error}`);
+      }
+      const resolvedEndTime =
+        parsedEndTime.value ||
+        (editingDealId !== null ? editingDealEndTime : computeFutureIsoTime(24));
 
+      if (editingDealId !== null) {
         const res = await fetch('/api/cms/promotions', {
           method: 'PATCH',
           headers: {
@@ -891,8 +923,9 @@ export default function Us2thCmsPage() {
             img_url: dealImgUrl.trim() || null,
             gallery_urls: dealGalleryUrls,
             show_gallery: dealShowGallery,
+            gallery_layout: dealGalleryLayout,
             affiliate_url: dealAffiliateUrl.trim() || null,
-            end_time: nextEndTime,
+            end_time: resolvedEndTime,
             is_active: true,
             shipping_time: dealShippingTime,
             description: dealDescription.trim() || null,
@@ -906,26 +939,19 @@ export default function Us2thCmsPage() {
           throw new Error(data.error || `HTTP ${res.status}: ไม่สามารถอัปเดตดีลได้`);
         }
 
-        const baseEditMsg =
-          dealExtendOption === 'keep'
-            ? 'อัปเดตข้อมูลดีลและรีเฟรชหน้าแรกสำเร็จแล้ว!'
-            : `อัปเดตข้อมูลดีลและต่อเวลาใหม่ (+${dealExtendOption === '168' ? '7 วัน' : `${dealExtendOption} ชม.`}) สำเร็จแล้ว!`;
         const missingCols = [
           data.galleryUrlsColumnMissing ? 'gallery_urls' : '',
           data.showGalleryColumnMissing ? 'show_gallery' : '',
+          data.galleryLayoutColumnMissing ? 'gallery_layout' : '',
         ].filter(Boolean);
         setDealSuccessMsg(
           missingCols.length > 0
-            ? `${baseEditMsg} (หมายเหตุ: ยังไม่มีคอลัมน์ ${missingCols.join(', ')} ใน Supabase — กรุณารัน SQL เพิ่มคอลัมน์)`
-            : baseEditMsg
+            ? `อัปเดตข้อมูลดีลและรีเฟรชหน้าแรกสำเร็จแล้ว! (หมายเหตุ: ยังไม่มีคอลัมน์ ${missingCols.join(', ')} ใน Supabase — กรุณารัน SQL เพิ่มคอลัมน์)`
+            : 'อัปเดตข้อมูลดีลและรีเฟรชหน้าแรกสำเร็จแล้ว!'
         );
         resetDealForm();
         await fetchData();
       } else {
-        const endTime = new Date(
-          Date.now() + parseInt(dealDurationHours, 10) * 60 * 60 * 1000
-        ).toISOString();
-
         const res = await fetch('/api/cms/promotions', {
           method: 'POST',
           headers: {
@@ -939,8 +965,9 @@ export default function Us2thCmsPage() {
             img_url: dealImgUrl.trim() || null,
             gallery_urls: dealGalleryUrls,
             show_gallery: dealShowGallery,
+            gallery_layout: dealGalleryLayout,
             affiliate_url: dealAffiliateUrl.trim() || null,
-            end_time: endTime,
+            end_time: resolvedEndTime,
             is_active: true,
             shipping_time: dealShippingTime,
             description: dealDescription.trim() || null,
@@ -957,6 +984,7 @@ export default function Us2thCmsPage() {
         const missingCols = [
           data.galleryUrlsColumnMissing ? 'gallery_urls' : '',
           data.showGalleryColumnMissing ? 'show_gallery' : '',
+          data.galleryLayoutColumnMissing ? 'gallery_layout' : '',
         ].filter(Boolean);
         setDealSuccessMsg(
           missingCols.length > 0
@@ -1946,6 +1974,58 @@ export default function Us2thCmsPage() {
                         </span>
                       </span>
                     </label>
+
+                    {/* Gallery Layout Mode Selector (row | circle | square) */}
+                    {dealShowGallery && (
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                        <span className="block text-xs font-bold text-slate-700 font-heading">
+                          รูปแบบการแสดงผลภาพสินค้าบนการ์ด FLASH DEAL
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          {[
+                            {
+                              value: 'row' as const,
+                              title: 'แถว Thumbnail (1–6 รูป)',
+                              desc: 'เรียงแถวเดียวปรับขนาดอัตโนมัติ',
+                            },
+                            {
+                              value: 'circle' as const,
+                              title: 'วงกลมวงเดียวเด่น (#1)',
+                              desc: 'ดึงรูป #1 โชว์แบบวงกลมใหญ่',
+                            },
+                            {
+                              value: 'square' as const,
+                              title: 'สี่เหลี่ยมจัตุรัสรูปเดียว (#1)',
+                              desc: 'ดึงรูป #1 โชว์แบบ 1:1 มุมมน',
+                            },
+                          ].map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => setDealGalleryLayout(opt.value)}
+                              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                                dealGalleryLayout === opt.value
+                                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                              }`}
+                            >
+                              <span className="block text-xs font-bold font-heading">
+                                {opt.title}
+                              </span>
+                              <span
+                                className={`block text-[10px] mt-0.5 ${
+                                  dealGalleryLayout === opt.value
+                                    ? 'text-slate-300'
+                                    : 'text-slate-500'
+                                }`}
+                              >
+                                {opt.desc}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="sm:col-span-2">
@@ -2013,71 +2093,75 @@ export default function Us2thCmsPage() {
                     />
                   </div>
 
-                  {editingDealId !== null ? (
-                    <div className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider font-heading flex items-center gap-1.5">
-                          <Clock className="w-4 h-4 text-slate-600" />
-                          ต่อเวลานับถอยหลังใหม่
-                        </label>
-                        {(() => {
-                          const info = formatDealExpiry(editingDealEndTime);
-                          return (
-                            <span
-                              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                                info.expired
-                                  ? 'bg-red-100 text-red-700'
-                                  : 'bg-emerald-100 text-emerald-700'
-                              }`}
-                            >
-                              เดิม: {info.label}
-                            </span>
-                          );
-                        })()}
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        {[
-                          { value: 'keep' as const, label: 'คงเวลาเดิม' },
-                          { value: '24' as const, label: '+24 ชม.' },
-                          { value: '72' as const, label: '+72 ชม.' },
-                          { value: '168' as const, label: '+7 วัน' },
-                        ].map((opt) => (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => setDealExtendOption(opt.value)}
-                            className={`min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer font-heading border ${
-                              dealExtendOption === opt.value
-                                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  {/* Deal Expiration Date/Time + Quick Timer Presets (+45m .. +3d) */}
+                  <div className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="deal-end-time-input"
+                        className="text-xs font-bold text-slate-700 uppercase tracking-wider font-heading flex items-center gap-1.5"
+                      >
+                        <Clock className="w-4 h-4 text-slate-600" />
+                        <span>กำหนดวัน-เวลาสิ้นสุดดีล (เวลาไทย)</span>
+                      </label>
+                      {editingDealId !== null && editingDealEndTime && (() => {
+                        const info = formatDealExpiry(editingDealEndTime);
+                        return (
+                          <span
+                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                              info.expired
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-emerald-100 text-emerald-700'
                             }`}
                           >
-                            {opt.label}
+                            เดิม: {info.label}
+                          </span>
+                        );
+                      })()}
+                    </div>
+
+                    <input
+                      id="deal-end-time-input"
+                      type="datetime-local"
+                      required
+                      value={dealEndTimeInput}
+                      onChange={(e) => setDealEndTimeInput(e.target.value)}
+                      className="w-full min-h-[44px] bg-white border border-slate-200 focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none font-mono font-semibold"
+                    />
+
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-bold text-slate-500 font-heading">
+                        ตั้งเวลาด่วนนับจากตอนนี้ (Quick Timer Presets):
+                      </span>
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                        {DEAL_QUICK_TIMER_PRESETS.map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() =>
+                              setDealEndTimeInput(
+                                computeFutureBangkokInputFromMinutes(preset.minutes)
+                              )
+                            }
+                            className="min-h-[40px] px-2 rounded-xl bg-white hover:bg-slate-900 text-slate-700 hover:text-white border border-slate-200 hover:border-slate-900 text-xs font-bold transition-colors cursor-pointer font-heading"
+                          >
+                            {preset.label}
                           </button>
                         ))}
                       </div>
                     </div>
-                  ) : (
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
-                        ระยะเวลานับถอยหลัง
-                      </label>
-                      <select
-                        value={dealDurationHours}
-                        onChange={(e) => setDealDurationHours(e.target.value)}
-                        className="w-full min-h-[44px] bg-slate-50 border border-slate-200 focus:bg-white focus:border-slate-900 rounded-xl px-3.5 text-sm text-slate-800 outline-none font-semibold"
-                      >
-                        <option value="12">12 ชั่วโมง</option>
-                        <option value="24">24 ชั่วโมง (1 วัน)</option>
-                        <option value="48">48 ชั่วโมง (2 วัน)</option>
-                        <option value="72">72 ชั่วโมง (3 วัน)</option>
-                        <option value="96">96 ชั่วโมง (4 วัน)</option>
-                        <option value="168">168 ชั่วโมง (7 วัน)</option>
-                      </select>
-                    </div>
-                  )}
 
-                  <div className={editingDealId !== null ? 'sm:col-span-2' : ''}>
+                    {dealEndTimeInput && (() => {
+                      const preview = parsePublishedAtInput(dealEndTimeInput);
+                      if (!preview.value) return null;
+                      return (
+                        <p className="text-[11px] text-emerald-700 font-semibold">
+                          จะปิดดีลอัตโนมัติ: {formatThaiDateTime(preview.value)} น.
+                        </p>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="sm:col-span-2">
                     <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider font-heading">
                       ประเภทการจัดส่ง
                     </label>
