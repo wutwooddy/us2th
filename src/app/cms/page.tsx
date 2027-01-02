@@ -685,6 +685,7 @@ export default function Us2thCmsPage() {
         description?: string;
         sizes?: string;
         shipping_type?: string;
+        size_chart_url?: string;
       };
 
       // Populate form state as Draft only (do not save to DB automatically)
@@ -694,6 +695,7 @@ export default function Us2thCmsPage() {
       setDealDescription(parsed.description || '');
       setDealSizes(parsed.sizes || '');
       if (parsed.shipping_type) setDealShippingTime(parsed.shipping_type);
+      setDealSizeChartUrl(parsed.size_chart_url || '');
 
       setDealAiStatus({
         type: 'success',

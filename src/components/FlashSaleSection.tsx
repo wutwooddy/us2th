@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { isPromotionExpired } from '@/lib/promotionUtils';
+import { resolveDealSizeChartUrl } from '@/lib/sizeCharts';
 import { trackEvent } from '@/lib/analytics';
 import SafeImage from '@/components/SafeImage';
 import { Zap, Check, MessageCircle, Send, Timer, X, ArrowRight, ExternalLink } from 'lucide-react';
@@ -21,29 +22,6 @@ interface Promotion {
   sizes: string | null;
   size_chart_url: string | null;
 }
-
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
-const SIZE_CHART_BASE_URL = `${SUPABASE_URL}/storage/v1/object/public/assets/sizechart`;
-
-const BRAND_SIZE_CHARTS: Record<string, string> = {
-  nike: `${SIZE_CHART_BASE_URL}/nike.jpg`,
-  jordan: `${SIZE_CHART_BASE_URL}/nike.jpg`,
-  adidas: `${SIZE_CHART_BASE_URL}/adidas.jpg`,
-  newbalance: `${SIZE_CHART_BASE_URL}/newbalance.jpg`,
-  'new balance': `${SIZE_CHART_BASE_URL}/newbalance.jpg`,
-  asics: `${SIZE_CHART_BASE_URL}/asics.jpg`,
-  converse: `${SIZE_CHART_BASE_URL}/converse.jpg`,
-  diadora: `${SIZE_CHART_BASE_URL}/diadora.jpg`,
-  hoka: `${SIZE_CHART_BASE_URL}/hoka.jpg`,
-  mizuno: `${SIZE_CHART_BASE_URL}/mizuno.jpg`,
-  salomon: `${SIZE_CHART_BASE_URL}/salomon.jpg`,
-  vans: `${SIZE_CHART_BASE_URL}/vans.jpg`,
-  puma: `${SIZE_CHART_BASE_URL}/puma.jpg`,
-  reebok: `${SIZE_CHART_BASE_URL}/reebok.jpg`,
-  'on running': `${SIZE_CHART_BASE_URL}/on.jpg`,
-  'on cloud': `${SIZE_CHART_BASE_URL}/on.jpg`,
-  on: `${SIZE_CHART_BASE_URL}/on.jpg`,
-};
 
 const formatPriceString = (price: string) => {
   const num = price.replace(/[^0-9]/g, '');
@@ -64,20 +42,6 @@ export default function FlashSaleSection({
   const [sizeChartModalUrl, setSizeChartModalUrl] = useState<string | null>(null);
   const [sizeChartBroken, setSizeChartBroken] = useState(false);
 
-  const getSizeChartUrl = (deal: Promotion) => {
-    if (deal.size_chart_url) return deal.size_chart_url;
-    const titleLower = deal.title.toLowerCase();
-    const brandsSorted = Object.keys(BRAND_SIZE_CHARTS).sort((a, b) => b.length - a.length);
-    for (const brand of brandsSorted) {
-      const escapedBrand = brand.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-      const regex = new RegExp(`\\b${escapedBrand}\\b`, 'i');
-      if (regex.test(titleLower)) {
-        return BRAND_SIZE_CHARTS[brand];
-      }
-    }
-    return null;
-  };
-  
   const [now, setNow] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -200,6 +164,7 @@ export default function FlashSaleSection({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
           {activePromotions.map((deal) => {
             const countdown = getCountdown(deal.end_time);
+            const sizeChartUrl = resolveDealSizeChartUrl(deal);
 
             return (
               <div 
@@ -281,11 +246,11 @@ export default function FlashSaleSection({
                       <ArrowRight className="w-4 h-4" />
                     </button>
                     
-                    {getSizeChartUrl(deal) && (
+                    {sizeChartUrl && (
                       <button
                         onClick={() => {
                           setSizeChartBroken(false);
-                          setSizeChartModalUrl(getSizeChartUrl(deal));
+                          setSizeChartModalUrl(sizeChartUrl);
                         }}
                         className="px-4 h-12 bg-[#FDFCF9] hover:bg-[var(--brand-olive-soft)] border border-[var(--border-warm)] text-[var(--ink-primary)] rounded-xl text-sm font-semibold transition-all cursor-pointer font-heading tactile-btn"
                       >

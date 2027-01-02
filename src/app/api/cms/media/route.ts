@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DeleteObjectsCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { buildR2PublicUrl, getR2Client, getR2Config } from '@/lib/r2';
+import { SIZE_CHART_R2_KEYS } from '@/lib/sizeCharts';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
@@ -164,6 +165,13 @@ async function collectReferencedR2Keys(
     for (const del of deliveriesRes.data || []) {
       const label = `ส่งมอบ: ${(del.title || `#${del.id}`).slice(0, 40)}`;
       addUsage(usageByKey, extractR2KeyFromUrl(del.image_url, r2PublicUrl), label);
+    }
+  }
+
+  // 5. System brand size charts (size-charts/*.webp) — always protected from orphan cleanup
+  for (const key of allObjectKeys) {
+    if (key.startsWith('size-charts/') || SIZE_CHART_R2_KEYS.has(key)) {
+      addUsage(usageByKey, key, 'ตารางไซส์มาตรฐานตามแบรนด์ (System)');
     }
   }
 

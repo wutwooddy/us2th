@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { detectBrandSizeChartUrl } from '@/lib/sizeCharts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,7 @@ export interface ParsedDealFields {
   description: string;
   sizes: string;
   shipping_type: string;
+  size_chart_url: string;
 }
 
 interface GeminiAttemptError {
@@ -302,13 +304,17 @@ ${postText}
       );
     }
 
+    const normalizedTitle = normalizeCleanString(parsedObj.title);
+    const detectedSizeChartUrl = detectBrandSizeChartUrl(normalizedTitle) || '';
+
     const result: ParsedDealFields = {
-      title: normalizeCleanString(parsedObj.title),
+      title: normalizedTitle,
       deal_price: normalizePriceNumber(parsedObj.deal_price),
       original_price: normalizePriceNumber(parsedObj.original_price),
       description: normalizeCleanString(parsedObj.description),
       sizes: normalizeCleanString(parsedObj.sizes),
       shipping_type: normalizeShippingType(parsedObj.shipping_type, postText),
+      size_chart_url: detectedSizeChartUrl,
     };
 
     return NextResponse.json({

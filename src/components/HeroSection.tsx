@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { isPromotionExpired } from '@/lib/promotionUtils';
+import { resolveDealSizeChartUrl } from '@/lib/sizeCharts';
 import {
   formatThaiArticleDate,
   getArticleEffectiveDate,
@@ -42,29 +43,6 @@ interface Promotion {
   sizes: string | null;
   size_chart_url: string | null;
 }
-
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
-const SIZE_CHART_BASE_URL = `${SUPABASE_URL}/storage/v1/object/public/assets/sizechart`;
-
-const BRAND_SIZE_CHARTS: Record<string, string> = {
-  nike: `${SIZE_CHART_BASE_URL}/nike.jpg`,
-  jordan: `${SIZE_CHART_BASE_URL}/nike.jpg`,
-  adidas: `${SIZE_CHART_BASE_URL}/adidas.jpg`,
-  newbalance: `${SIZE_CHART_BASE_URL}/newbalance.jpg`,
-  'new balance': `${SIZE_CHART_BASE_URL}/newbalance.jpg`,
-  asics: `${SIZE_CHART_BASE_URL}/asics.jpg`,
-  converse: `${SIZE_CHART_BASE_URL}/converse.jpg`,
-  diadora: `${SIZE_CHART_BASE_URL}/diadora.jpg`,
-  hoka: `${SIZE_CHART_BASE_URL}/hoka.jpg`,
-  mizuno: `${SIZE_CHART_BASE_URL}/mizuno.jpg`,
-  salomon: `${SIZE_CHART_BASE_URL}/salomon.jpg`,
-  vans: `${SIZE_CHART_BASE_URL}/vans.jpg`,
-  puma: `${SIZE_CHART_BASE_URL}/puma.jpg`,
-  reebok: `${SIZE_CHART_BASE_URL}/reebok.jpg`,
-  'on running': `${SIZE_CHART_BASE_URL}/on.jpg`,
-  'on cloud': `${SIZE_CHART_BASE_URL}/on.jpg`,
-  on: `${SIZE_CHART_BASE_URL}/on.jpg`,
-};
 
 function formatPriceString(price: string) {
   const clean = price.replace(/[^0-9]/g, '');
@@ -156,20 +134,6 @@ export default function HeroSection({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showDealModal, sizeChartModalUrl]);
-
-  const getSizeChartUrl = (deal: Promotion) => {
-    if (deal.size_chart_url) return deal.size_chart_url;
-    const titleLower = deal.title.toLowerCase();
-    const brandsSorted = Object.keys(BRAND_SIZE_CHARTS).sort((a, b) => b.length - a.length);
-    for (const brand of brandsSorted) {
-      const escapedBrand = brand.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-      const regex = new RegExp(`\\b${escapedBrand}\\b`, 'i');
-      if (regex.test(titleLower)) {
-        return BRAND_SIZE_CHARTS[brand];
-      }
-    }
-    return null;
-  };
 
   const handleOrderDeal = (deal: Promotion) => {
     trackEvent('click_flashsale_deal', {
@@ -333,7 +297,7 @@ export default function HeroSection({
                 <div className="flex flex-col gap-4 flex-1">
                   {activeHighlightDeals.map((deal) => {
                     const countdown = getCountdownLabel(deal.end_time, now);
-                    const sizeChartUrl = getSizeChartUrl(deal);
+                    const sizeChartUrl = resolveDealSizeChartUrl(deal);
                     const isSingle = activeHighlightDeals.length === 1;
 
                     return (
