@@ -234,11 +234,11 @@ export default function DeliveredGallery({
   return (
     <section
       id="showcase"
-      className="w-full bg-[var(--surface-cream)] py-7 sm:py-10 px-4 sm:px-5 lg:px-6 border-b border-[var(--border-warm)] text-[var(--ink-primary)] relative overflow-x-hidden"
+      className="w-full bg-[var(--surface-cream)] py-4 sm:py-5 px-4 sm:px-5 lg:px-6 border-b border-[var(--border-warm)] text-[var(--ink-primary)] relative overflow-x-hidden"
     >
       <div className="max-w-[1480px] mx-auto">
         {/* Casual, Modern Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-[var(--border-warm)] pb-3 mb-4 sm:mb-5 gap-2 text-left">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between border-b border-[var(--border-warm)] pb-2.5 mb-3.5 sm:mb-4 gap-2 text-left">
           <div>
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-[var(--ink-primary)] font-heading">
               DELIVERY GALLERY

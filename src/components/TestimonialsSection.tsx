@@ -122,11 +122,11 @@ export default function TestimonialsSection({
   return (
     <section
       id="testimonials"
-      className="w-full bg-[var(--surface-cream)] py-7 sm:py-10 px-4 sm:px-5 lg:px-6 border-b border-[var(--border-warm)] text-[var(--ink-primary)] relative overflow-x-hidden"
+      className="w-full bg-[var(--surface-cream)] py-4 sm:py-5 px-4 sm:px-5 lg:px-6 border-b border-[var(--border-warm)] text-[var(--ink-primary)] relative overflow-x-hidden"
     >
       <div className="max-w-[1480px] mx-auto">
         {/* Casual, Minimal Header */}
-        <div className="flex items-baseline justify-between border-b border-[var(--border-warm)] pb-3 mb-5 sm:mb-6 gap-3 text-left">
+        <div className="flex items-baseline justify-between border-b border-[var(--border-warm)] pb-2.5 mb-4 gap-3 text-left">
           <div className="flex items-baseline gap-2.5">
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-[var(--ink-primary)] font-heading">
               REVIEWS

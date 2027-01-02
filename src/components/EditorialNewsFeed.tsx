@@ -258,7 +258,7 @@ export default function EditorialNewsFeed({
   const sideMiniPair = latestArticles.slice(1, 3);
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="space-y-4 sm:space-y-5">
       {/* ================================================================= */}
       {/* ZONE 1: FLIPPED RHYTHM ON DESKTOP                                 */}
       {/* LEFT (5 cols): 1 Wide Row + 2 Mini Cards + Adaptive Tie-in        */}
@@ -534,8 +534,8 @@ export default function EditorialNewsFeed({
       {/* CIRCLE HIGHLIGHT ROW (VOGUE SHOPPING HIGHLIGHT / IG STORIES FEEL) */}
       {/* ================================================================= */}
       {circleHighlights.length >= 3 && (
-        <section aria-label="ไฮไลต์เด่นทรงวงกลม" className="space-y-3">
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--border-warm)] pb-2.5">
+        <section aria-label="ไฮไลต์เด่นทรงวงกลม" className="space-y-2.5">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--border-warm)] pb-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B] shrink-0">
                 HIGHLIGHT PICKS
@@ -597,11 +597,11 @@ export default function EditorialNewsFeed({
       {darkBandArticles.length > 0 && (
         <section
           aria-label="ไฮไลต์คัดพิเศษ"
-          className="relative left-1/2 -translate-x-1/2 w-screen bg-[var(--surface-dark-olive)] text-[#F5F3EE] py-6 sm:py-8 border-y border-[#2A3024]"
+          className="relative left-1/2 -translate-x-1/2 w-screen bg-[var(--surface-dark-olive)] text-[#F5F3EE] py-4 sm:py-5 border-y border-[#2A3024]"
         >
-          <div className="max-w-[1480px] mx-auto px-4 sm:px-5 lg:px-6 space-y-4">
+          <div className="max-w-[1480px] mx-auto px-4 sm:px-5 lg:px-6 space-y-3.5">
             {/* Dark Band Header */}
-            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#2A3024] pb-3">
+            <div className="flex flex-wrap items-end justify-between gap-2.5 border-b border-[#2A3024] pb-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-1.5 h-7 rounded-full bg-[var(--brand-olive)] shrink-0" aria-hidden="true" />
                 <div>
@@ -684,8 +684,8 @@ export default function EditorialNewsFeed({
       {/* ZONE 3: ASYMMETRIC MAGAZINE GRID (AIRY EDITORIAL LIGHT SURFACE)   */}
       {/* ================================================================= */}
       {magazineArticles.length > 0 && (
-        <div className="space-y-5 sm:space-y-6">
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--border-warm)] pb-2.5">
+        <div className="space-y-3.5 sm:space-y-4">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--border-warm)] pb-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-sm font-mono font-bold uppercase tracking-[0.04em] text-[#1A3A2B] shrink-0">
                 MAGAZINE FEED
@@ -822,7 +822,7 @@ export default function EditorialNewsFeed({
 
           {/* 3B. Remaining Stories: Airy Borderless 3-Column Magazine Grid (Desktop) / Clean Rows (Mobile) */}
           {asymGridRest.length > 0 && (
-            <div className="flex flex-col divide-y divide-[var(--border-warm)]/70 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-x-6 sm:gap-y-6 lg:gap-x-7 lg:gap-y-7 sm:divide-y-0">
+            <div className="flex flex-col divide-y divide-[var(--border-warm)]/70 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-x-5 sm:gap-y-5 lg:gap-x-6 lg:gap-y-5 sm:divide-y-0">
               {asymGridRest.map((article) => {
                 const category = normalizeCategoryTag(article.category);
                 const dateLabel = formatThaiArticleDate(

@@ -177,10 +177,10 @@ export default function HeroSection({
   };
 
   return (
-    <section className="relative w-full bg-[var(--surface-cream)] border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden pt-5 sm:pt-7 pb-6 sm:pb-8">
-      <div className="max-w-[1480px] mx-auto px-4 sm:px-5 lg:px-6 space-y-5 sm:space-y-6">
+    <section className="relative w-full bg-[var(--surface-cream)] border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden pt-4 sm:pt-5 pb-3.5 sm:pb-4">
+      <div className="max-w-[1480px] mx-auto px-4 sm:px-5 lg:px-6 space-y-4 sm:space-y-5">
         {/* Airy Luxury Editorial Positioning Strip + Primary CTAs */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#E5E2DA] pb-4 sm:pb-5">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3.5 border-b border-[#E5E2DA] pb-3.5 sm:pb-4">
           <div className="min-w-0 text-left space-y-2.5">
             <div className="inline-flex items-center gap-2 text-sm font-mono font-semibold text-[#1A3A2B] uppercase tracking-[0.04em]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#1A3A2B] shrink-0" />
@@ -593,8 +593,8 @@ export default function HeroSection({
         </div>
 
         {/* Airy 3-Pillar Trust Strip (Soft warm surface, no heavy border boxes) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-5">
-          <div className="bg-[#FAF9F6] px-5 py-4 rounded-sm flex items-center gap-3.5 text-left min-w-0">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-4">
+          <div className="bg-[#FAF9F6] px-4 py-3 rounded-sm flex items-center gap-3 text-left min-w-0">
             <div className="w-9 h-9 rounded-sm bg-[var(--brand-olive-soft)] text-[var(--brand-olive)] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
@@ -608,7 +608,7 @@ export default function HeroSection({
             </div>
           </div>
 
-          <div className="bg-[#FAF9F6] px-5 py-4 rounded-sm flex items-center gap-3.5 text-left min-w-0">
+          <div className="bg-[#FAF9F6] px-4 py-3 rounded-sm flex items-center gap-3 text-left min-w-0">
             <div className="w-9 h-9 rounded-sm bg-white text-[var(--ink-primary)] flex items-center justify-center font-mono font-black shrink-0">
               ฿
             </div>
@@ -622,7 +622,7 @@ export default function HeroSection({
             </div>
           </div>
 
-          <div className="bg-[#FAF9F6] px-5 py-4 rounded-sm flex items-center gap-3.5 text-left min-w-0">
+          <div className="bg-[#FAF9F6] px-4 py-3 rounded-sm flex items-center gap-3 text-left min-w-0">
             <div className="w-9 h-9 rounded-sm bg-white text-[var(--ink-primary)] flex items-center justify-center text-sm shrink-0">
               ✈️
             </div>

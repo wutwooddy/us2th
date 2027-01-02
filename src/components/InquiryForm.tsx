@@ -76,21 +76,21 @@ export default function InquiryForm() {
   };
 
   return (
-    <section id="inquiry" className="w-full bg-[var(--surface-cream)] py-10 md:py-12 px-4 sm:px-5 lg:px-6 border-b border-[var(--border-warm)] text-[var(--ink-primary)] relative">
-      <div className="max-w-[1480px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+    <section id="inquiry" className="w-full bg-[var(--surface-cream)] py-5 md:py-7 px-4 sm:px-5 lg:px-6 border-b border-[var(--border-warm)] text-[var(--ink-primary)] relative">
+      <div className="max-w-[1480px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
         
         {/* Left Side: Information & Instructions */}
         <div className="lg:col-span-5 flex flex-col justify-between text-left">
           <div>
-            <div className="inline-flex items-center gap-2 mb-2">
+            <div className="inline-flex items-center gap-2 mb-1">
               <span className="text-xs font-semibold text-[var(--brand-olive)] uppercase tracking-wider font-heading">
                 บริการฝากหาของพิเศษ
               </span>
             </div>
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[var(--ink-primary)] mb-4 font-heading">
+            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[var(--ink-primary)] mb-2.5 font-heading">
               ฝากหาของ / เช็คราคา
             </h2>
-            <p className="text-base text-[var(--ink-muted)] leading-relaxed mb-8 font-sans">
+            <p className="text-base text-[var(--ink-muted)] leading-relaxed mb-5 font-sans">
               เมื่อไอเทมที่คุณตามหาไม่มีวางจำหน่ายในไทย หรือหาซื้อได้ยาก เราพร้อมช่วยจัดซื้อและนำส่งตรงถึงหน้าบ้านคุณ ในราคาเหมาจ่ายเบ็ดเสร็จ ไร้กังวลเรื่องค่าใช้จ่ายเพิ่มเติมภายหลัง
             </p>
             

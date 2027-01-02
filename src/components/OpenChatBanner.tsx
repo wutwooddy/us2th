@@ -8,7 +8,7 @@ export default function OpenChatBanner() {
   return (
     <section
       id="openchat"
-      className="w-full bg-[var(--surface-cream)] py-5 sm:py-7 px-4 sm:px-5 lg:px-6 text-[var(--ink-primary)] relative"
+      className="w-full bg-[var(--surface-cream)] pt-4 sm:pt-5 pb-3 sm:pb-3.5 px-4 sm:px-5 lg:px-6 text-[var(--ink-primary)] relative"
     >
       <div className="max-w-[1480px] mx-auto">
         {/* Sleek Dark Olive Streetwear Community Banner */}

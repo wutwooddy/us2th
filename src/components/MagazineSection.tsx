@@ -79,19 +79,19 @@ export default function MagazineSection({
   return (
     <section
       id="magazine"
-      className="w-full bg-[var(--surface-cream)] py-6 sm:py-8 lg:py-10 px-4 sm:px-5 lg:px-6 border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden"
+      className="w-full bg-[var(--surface-cream)] py-3.5 sm:py-5 px-4 sm:px-5 lg:px-6 border-b border-[var(--border-warm)] text-[var(--ink-primary)] overflow-x-hidden"
     >
-      <div className="max-w-[1480px] mx-auto space-y-5 sm:space-y-6">
+      <div className="max-w-[1480px] mx-auto space-y-4">
         {/* Crisp Editorial Masthead */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[var(--ink-primary)]/15 pb-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 border-b border-[var(--ink-primary)]/15 pb-2.5">
           <div className="min-w-0 text-left">
-            <span className="block text-[13px] sm:text-sm font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.08em] mb-1.5">
+            <span className="block text-[13px] sm:text-sm font-mono font-bold text-[var(--brand-olive)] uppercase tracking-[0.08em] mb-0.5">
               US2TH EDITORIAL
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)] font-heading">
               US2TH Journal
             </h2>
-            <p className="text-sm sm:text-[15px] text-[#4A4A4A] mt-1.5 max-w-xl leading-relaxed font-sans">
+            <p className="text-sm sm:text-[15px] text-[#4A4A4A] mt-1 max-w-xl leading-relaxed font-sans">
               อัปเดตข่าวสนีกเกอร์ รุ่นเปิดตัวใหม่ เทรนด์สตรีทแวร์ และคู่มือเลือกไซส์สำหรับนักสะสม
             </p>
           </div>
@@ -116,7 +116,7 @@ export default function MagazineSection({
         />
 
         {/* Compact Footer Action Bar */}
-        <div className="pt-4 border-t border-[var(--border-warm)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="pt-3 border-t border-[var(--border-warm)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           <Link
             href="/journal"
             className="min-h-[46px] px-5 bg-[var(--brand-olive)] hover:bg-[var(--brand-olive-hover)] text-white text-sm font-bold rounded-sm inline-flex items-center justify-center gap-2 transition-colors font-heading tactile-btn"
