@@ -1905,13 +1905,13 @@ export default function Us2thCmsPage() {
                     />
                   </div>
 
-                  {/* Additional Product Gallery Thumbnails (2-4 images -> Lightbox) */}
+                  {/* Additional Product Gallery Photos (up to 6 images -> Showcase & Lightbox) */}
                   <div className="sm:col-span-2">
                     <DealGalleryUploader
                       values={dealGalleryUrls}
                       onChange={setDealGalleryUrls}
                       adminPassword={activeAdminPassword}
-                      maxImages={4}
+                      maxImages={6}
                     />
                   </div>
 

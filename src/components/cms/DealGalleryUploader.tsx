@@ -25,7 +25,7 @@ export default function DealGalleryUploader({
   values,
   onChange,
   adminPassword,
-  maxImages = 4,
+  maxImages = 6,
 }: DealGalleryUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -179,7 +179,7 @@ export default function DealGalleryUploader({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="text-xs font-bold text-slate-700 uppercase tracking-wider font-heading inline-flex items-center gap-1.5">
           <Images className="w-3.5 h-3.5 text-slate-500" />
-          <span>รูปประกอบสินค้าเพิ่มเติม (Gallery 2–{maxImages} รูป)</span>
+          <span>รูปสินค้าจริงเพิ่มเติม (Gallery สูงสุด {maxImages} รูป)</span>
         </label>
         <span className="text-[11px] font-mono font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
           {values.length} / {maxImages} รูป
@@ -218,7 +218,7 @@ export default function DealGalleryUploader({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-bold text-slate-800 font-heading">
-              อัปโหลดหลายมุมให้ลูกค้ากดขยายดูแบบไม่โดนข้อความทับ
+              โซนโชว์ภาพสินค้าจริงบนการ์ดดีล (แยกจากภาพพื้นหลัง • สูงสุด {maxImages} รูป)
             </p>
             <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
               เลือกหลายไฟล์พร้อมกัน, ลากวาง หรือคลิกกล่องนี้แล้วกด{' '}
@@ -233,7 +233,7 @@ export default function DealGalleryUploader({
             </p>
             <p className="text-[11px] font-semibold text-sky-700 mt-1 inline-flex items-center gap-1">
               <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
-              <span>แสดงเป็น Thumbnail กรอบเล็กบนการ์ด FLASH DEAL + เปิด Lightbox เต็มจอได้</span>
+              <span>1 รูปเต็มกรอบ • 2 รูปคู่ซ้าย-ขวา • 3–{maxImages} รูปสไลด์ Carousel + กดเปิด Lightbox เต็มจอ</span>
             </p>
           </div>
 
@@ -263,7 +263,7 @@ export default function DealGalleryUploader({
 
         {/* Thumbnails Grid */}
         {values.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
             {values.map((url, idx) => (
               <div
                 key={`${url}-${idx}`}

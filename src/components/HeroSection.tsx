@@ -50,22 +50,26 @@ interface Promotion {
   size_chart_url: string | null;
 }
 
-function collectDealImages(deal: Promotion): string[] {
+function getDealGalleryUrls(deal: Promotion): string[] {
   const seen = new Set<string>();
   const urls: string[] = [];
-  const pushUrl = (raw: string | null | undefined) => {
-    const trimmed = typeof raw === 'string' ? raw.trim() : '';
-    if (!trimmed || seen.has(trimmed)) return;
-    seen.add(trimmed);
-    urls.push(trimmed);
-  };
-  pushUrl(deal.img_url);
   if (Array.isArray(deal.gallery_urls)) {
-    for (const u of deal.gallery_urls) {
-      pushUrl(u);
+    for (const raw of deal.gallery_urls) {
+      const trimmed = typeof raw === 'string' ? raw.trim() : '';
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      urls.push(trimmed);
+      if (urls.length >= 6) break;
     }
   }
   return urls;
+}
+
+function getDealShowcaseImages(deal: Promotion): string[] {
+  const gallery = getDealGalleryUrls(deal);
+  if (gallery.length > 0) return gallery;
+  const fallback = typeof deal.img_url === 'string' ? deal.img_url.trim() : '';
+  return fallback ? [fallback] : [];
 }
 
 function formatPriceString(price: string) {
@@ -116,6 +120,7 @@ export default function HeroSection({
 }) {
   const [deals, setDeals] = useState<Promotion[]>(initialPromotions || []);
   const [activeDealIndex, setActiveDealIndex] = useState(0);
+  const [dealSlideIndex, setDealSlideIndex] = useState(0);
   const [now, setNow] = useState<number>(() => Date.now());
   const [sizeChartModalUrl, setSizeChartModalUrl] = useState<string | null>(null);
   const [sizeChartBroken, setSizeChartBroken] = useState(false);
@@ -355,171 +360,280 @@ export default function HeroSection({
                   currentDeal.deal_price,
                   currentDeal.original_price
                 );
-                const dealImages = collectDealImages(currentDeal);
-                const visibleThumbs = dealImages.slice(0, 4);
-                const extraThumbsCount = Math.max(0, dealImages.length - 4);
+                const showcaseImages = getDealShowcaseImages(currentDeal);
+                const safeSlideIndex =
+                  showcaseImages.length > 0
+                    ? Math.min(dealSlideIndex, showcaseImages.length - 1)
+                    : 0;
                 const openLightboxAt = (idx: number) => {
-                  if (dealImages.length === 0) return;
+                  if (showcaseImages.length === 0) return;
                   setDealLightbox({
-                    images: dealImages,
-                    index: Math.min(Math.max(0, idx), dealImages.length - 1),
+                    images: showcaseImages,
+                    index: Math.min(Math.max(0, idx), showcaseImages.length - 1),
                     title: currentDeal.title,
                   });
                 };
 
                 return (
                   <div className="p-[2.5px] rounded-xl bg-gradient-to-br from-amber-300 via-orange-500 to-red-600 flash-deal-frame flex-1 flex flex-col min-h-0">
-                    <article className="relative rounded-[9.5px] overflow-hidden bg-[#101219] text-white flex flex-col flex-1 min-h-[470px] sm:min-h-[505px] lg:min-h-0 lg:h-full group text-left">
-                      {/* Full-Bleed Product Photo + Overlays (click photo area to open Lightbox) */}
-                      <div
-                        onClick={() => openLightboxAt(0)}
-                        className={`relative flex-1 min-h-0 w-full overflow-hidden bg-[#181B24] ${
-                          dealImages.length > 0 ? 'cursor-zoom-in' : ''
-                        }`}
-                      >
-                        <SafeImage
-                          src={currentDeal.img_url}
-                          alt={currentDeal.title}
-                          loading="eager"
-                          className="absolute inset-0 block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
-                        />
-
-                        {/* Top dark vignette for sharp ad badge & timer contrast */}
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 via-black/30 to-transparent"
-                        />
-
-                        {/* Deep bottom gradient overlay for title, price, free shipping & sizes */}
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[74%] bg-gradient-to-t from-black/95 via-black/68 to-transparent"
-                        />
-
-                        {/* Top Overlay: Red FLASH DEAL Ad Badge (Left) + Countdown & Promo Badge (Right) */}
-                        <div className="absolute top-3 inset-x-3 sm:top-3.5 sm:inset-x-3.5 z-10 flex items-start justify-between gap-2">
-                          {/* Left Stack: FLASH DEAL • ดีลด่วนพิเศษ + optional multi-deal pager */}
-                          <div className="flex flex-col items-start gap-1.5 min-w-0">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gradient-to-r from-red-600 via-rose-600 to-orange-500 border border-amber-300/60 text-white text-[11px] sm:text-xs font-heading font-extrabold tracking-wide shrink-0 shadow-md flash-deal-badge-pulse">
-                              <span className="relative flex h-2 w-2 shrink-0">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-200 opacity-95" />
-                                <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
-                              </span>
-                              <span>⚡ FLASH DEAL • ดีลด่วนพิเศษ</span>
+                    <article className="relative rounded-[9.5px] overflow-hidden bg-[#0D0F16] text-white flex flex-col flex-1 lg:h-full text-left">
+                      {/* TOP BAR: Prominent FLASH DEAL Badge (Left) + Ad Countdown Timer (Right) */}
+                      <div className="relative z-20 px-3 py-2 bg-[#090B11] border-b border-amber-400/25 flex flex-wrap items-center justify-between gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gradient-to-r from-red-600 via-rose-600 to-orange-500 border border-amber-300/60 text-white text-[11px] sm:text-xs font-heading font-extrabold tracking-wide shrink-0 shadow-md flash-deal-badge-pulse">
+                            <span className="relative flex h-2 w-2 shrink-0">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-200 opacity-95" />
+                              <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
                             </span>
+                            <span>⚡ FLASH DEAL • ดีลด่วนพิเศษ</span>
+                          </span>
 
-                            {activeDeals.length > 1 && (
-                              <div
-                                onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-0.5 bg-black/75 backdrop-blur-xs border border-white/20 rounded-full px-1.5 py-0.5 text-[11px] font-mono font-bold text-white"
+                          {activeDeals.length > 1 && (
+                            <div className="inline-flex items-center gap-0.5 bg-white/10 border border-white/20 rounded-full px-1.5 py-0.5 text-[11px] font-mono font-bold text-white shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveDealIndex((prev) =>
+                                    prev <= 0 ? activeDeals.length - 1 : prev - 1
+                                  );
+                                  setDealSlideIndex(0);
+                                }}
+                                className="p-0.5 hover:text-amber-300 transition-colors cursor-pointer"
+                                aria-label="ดีลก่อนหน้า"
                               >
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setActiveDealIndex((prev) =>
-                                      prev <= 0 ? activeDeals.length - 1 : prev - 1
-                                    )
-                                  }
-                                  className="p-0.5 hover:text-amber-300 transition-colors cursor-pointer"
-                                  aria-label="ดีลก่อนหน้า"
-                                >
-                                  <ChevronLeft className="w-3.5 h-3.5" />
-                                </button>
-                                <span>
-                                  {safeDealIndex + 1}/{activeDeals.length}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setActiveDealIndex((prev) =>
-                                      prev >= activeDeals.length - 1 ? 0 : prev + 1
-                                    )
-                                  }
-                                  className="p-0.5 hover:text-amber-300 transition-colors cursor-pointer"
-                                  aria-label="ดีลถัดไป"
-                                >
-                                  <ChevronRight className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Right Stack: Ad Countdown Timer + "ลดพิเศษ! ด่วนจำกัดเวลา" Badge */}
-                          <div className="flex flex-col items-end gap-1.5 shrink-0">
-                            <div className="flex items-center gap-1.5">
-                              {countdown && (
-                                <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0B0D14]/90 backdrop-blur-xs border border-amber-400/80 text-amber-300 text-[11px] sm:text-xs font-mono font-black tracking-tight shadow-md">
-                                  <Timer className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                                  <span>⚡ สิ้นสุดใน {countdown}</span>
-                                </div>
-                              )}
-
-                              {currentDeal.affiliate_url && (
-                                <a
-                                  href={currentDeal.affiliate_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    trackEvent('click_flashsale_deal', {
-                                      deal_id: currentDeal.id,
-                                      deal_title: currentDeal.title,
-                                      deal_price: currentDeal.deal_price,
-                                      source: 'hero_external_post',
-                                    });
-                                  }}
-                                  title="ดูโพสต์ต้นฉบับบน Facebook"
-                                  className="w-7 h-7 rounded-md bg-black/75 hover:bg-black/95 backdrop-blur-xs border border-white/25 text-white/90 hover:text-white flex items-center justify-center transition-colors"
-                                >
-                                  <ExternalLink className="w-3.5 h-3.5" />
-                                </a>
-                              )}
+                                <ChevronLeft className="w-3.5 h-3.5" />
+                              </button>
+                              <span>
+                                {safeDealIndex + 1}/{activeDeals.length}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveDealIndex((prev) =>
+                                    prev >= activeDeals.length - 1 ? 0 : prev + 1
+                                  );
+                                  setDealSlideIndex(0);
+                                }}
+                                className="p-0.5 hover:text-amber-300 transition-colors cursor-pointer"
+                                aria-label="ดีลถัดไป"
+                              >
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </button>
                             </div>
-
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-amber-400 text-[#111111] text-[11px] font-heading font-extrabold tracking-wide shadow-md">
-                              ลดพิเศษ! ด่วนจำกัดเวลา
-                            </span>
-                          </div>
+                          )}
                         </div>
 
-                        {/* Bottom Overlay Content Directly Over Image */}
-                        <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 z-10 flex flex-col gap-2">
-                          {/* Shipping Type & Authenticity Pills */}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {countdown && (
+                            <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#121520] border border-amber-400/80 text-amber-300 text-[11px] sm:text-xs font-mono font-black tracking-tight shadow-sm">
+                              <Timer className="w-3.5 h-3.5 text-orange-400 shrink-0" />
+                              <span>⚡ สิ้นสุดใน {countdown}</span>
+                            </div>
+                          )}
+
+                          {currentDeal.affiliate_url && (
+                            <a
+                              href={currentDeal.affiliate_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() =>
+                                trackEvent('click_flashsale_deal', {
+                                  deal_id: currentDeal.id,
+                                  deal_title: currentDeal.title,
+                                  deal_price: currentDeal.deal_price,
+                                  source: 'hero_external_post',
+                                })
+                              }
+                              title="ดูโพสต์ต้นฉบับบน Facebook"
+                              className="w-7 h-7 rounded-md bg-white/10 hover:bg-white/20 border border-white/20 text-white/90 hover:text-white flex items-center justify-center transition-colors"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* UPPER SHOWCASE ZONE: Real Product Photos (`gallery_urls`, or `img_url` fallback) — Unobstructed */}
+                      <div className="relative z-10 w-full h-[230px] sm:h-[250px] lg:h-[244px] bg-[#131620] p-2 shrink-0 border-b border-white/10">
+                        {showcaseImages.length <= 1 ? (
+                          /* 1 Image: Full Showcase Frame */
+                          <button
+                            type="button"
+                            onClick={() => openLightboxAt(0)}
+                            className="group/photo relative w-full h-full rounded-lg overflow-hidden bg-[#1B1F2E] border border-white/10 block cursor-zoom-in"
+                            aria-label={`ดูรูปสินค้า ${currentDeal.title} ขนาดใหญ่`}
+                          >
+                            <SafeImage
+                              src={showcaseImages[0] || null}
+                              alt={currentDeal.title}
+                              loading="eager"
+                              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/photo:scale-[1.04]"
+                            />
+                            <span className="absolute bottom-2 right-2 px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-xs border border-white/25 text-white text-[11px] font-heading font-semibold inline-flex items-center gap-1 opacity-90 group-hover/photo:opacity-100 transition-opacity">
+                              <ZoomIn className="w-3.5 h-3.5 text-amber-300" />
+                              <span>คลิกดูรูปใหญ่</span>
+                            </span>
+                          </button>
+                        ) : showcaseImages.length === 2 ? (
+                          /* 2 Images: Clean Side-by-Side Split */
+                          <div className="grid grid-cols-2 gap-2 w-full h-full">
+                            {showcaseImages.map((imgUrl, idx) => (
+                              <button
+                                key={`${imgUrl}-${idx}`}
+                                type="button"
+                                onClick={() => openLightboxAt(idx)}
+                                className="group/photo relative w-full h-full rounded-lg overflow-hidden bg-[#1B1F2E] border border-white/10 block cursor-zoom-in"
+                                aria-label={`ดูรูปสินค้าที่ ${idx + 1} ขนาดใหญ่`}
+                              >
+                                <SafeImage
+                                  src={imgUrl}
+                                  alt={`${currentDeal.title} มุมที่ ${idx + 1}`}
+                                  loading="eager"
+                                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/photo:scale-[1.05]"
+                                />
+                                <span className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-md bg-black/65 backdrop-blur-xs border border-white/25 text-white flex items-center justify-center opacity-85 group-hover/photo:opacity-100 transition-opacity">
+                                  <ZoomIn className="w-3.5 h-3.5 text-amber-300" />
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          /* 3–6 Images: Interactive Slide Carousel with < > & Dot Indicators */
+                          <div className="relative w-full h-full rounded-lg overflow-hidden bg-[#1B1F2E] border border-white/10 group/photo">
+                            <button
+                              type="button"
+                              onClick={() => openLightboxAt(safeSlideIndex)}
+                              className="w-full h-full block cursor-zoom-in"
+                              aria-label={`ดูรูปสินค้าที่ ${safeSlideIndex + 1} จาก ${showcaseImages.length} ขนาดใหญ่`}
+                            >
+                              <SafeImage
+                                src={showcaseImages[safeSlideIndex]}
+                                alt={`${currentDeal.title} มุมที่ ${safeSlideIndex + 1}`}
+                                loading="eager"
+                                className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/photo:scale-[1.04]"
+                              />
+                            </button>
+
+                            {/* Slide Counter Pill */}
+                            <span className="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-xs border border-white/20 text-white text-[11px] font-mono font-bold">
+                              {safeSlideIndex + 1} / {showcaseImages.length}
+                            </span>
+
+                            {/* Zoom Hint Pill */}
+                            <button
+                              type="button"
+                              onClick={() => openLightboxAt(safeSlideIndex)}
+                              className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-black/70 hover:bg-black/90 backdrop-blur-xs border border-white/20 text-white text-[11px] font-heading font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <ZoomIn className="w-3 h-3 text-amber-300" />
+                              <span>ขยาย</span>
+                            </button>
+
+                            {/* Prev / Next Arrows */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDealSlideIndex((prev) =>
+                                  prev <= 0 ? showcaseImages.length - 1 : prev - 1
+                                );
+                              }}
+                              aria-label="รูปสินค้าก่อนหน้า"
+                              className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/70 hover:bg-black/90 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shadow-md"
+                            >
+                              <ChevronLeft className="w-4 h-4" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDealSlideIndex((prev) =>
+                                  prev >= showcaseImages.length - 1 ? 0 : prev + 1
+                                );
+                              }}
+                              aria-label="รูปสินค้าถัดไป"
+                              className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/70 hover:bg-black/90 border border-white/25 text-white flex items-center justify-center transition-colors cursor-pointer shadow-md"
+                            >
+                              <ChevronRight className="w-4 h-4" />
+                            </button>
+
+                            {/* Dot Indicators */}
+                            <div className="absolute bottom-2 inset-x-0 flex items-center justify-center gap-1.5">
+                              {showcaseImages.map((_, idx) => (
+                                <button
+                                  key={`dot-${idx}`}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setDealSlideIndex(idx);
+                                  }}
+                                  aria-label={`ไปยังรูปที่ ${idx + 1}`}
+                                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                                    idx === safeSlideIndex
+                                      ? 'w-5 bg-amber-400 shadow-xs'
+                                      : 'w-2 bg-white/55 hover:bg-white/85'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* LOWER INFO ZONE: Subtle Cover Image Background + Dark Overlay + Title/Price/Sizes */}
+                      <div className="relative flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+                        {/* Subtle Cover Background (`img_url`) with Dark Overlay */}
+                        {currentDeal.img_url && (
+                          <SafeImage
+                            src={currentDeal.img_url}
+                            alt=""
+                            aria-hidden="true"
+                            loading="lazy"
+                            className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-25 scale-105 blur-[2px]"
+                          />
+                        )}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0E1017]/88 via-[#0D0F16]/92 to-[#090B11]/98"
+                        />
+
+                        <div className="relative z-10 px-4 py-3 flex flex-col justify-between flex-1 gap-1.5 min-w-0">
+                          {/* Promo / Shipping / Authenticity Pills */}
                           <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded bg-amber-400 text-[#111111] text-[10px] sm:text-[11px] font-heading font-extrabold tracking-wide shadow-xs">
+                              ลดพิเศษ! ด่วนจำกัดเวลา
+                            </span>
                             {currentDeal.shipping_time && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/70 backdrop-blur-xs border border-amber-400/50 text-amber-200 text-xs font-semibold">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 border border-amber-400/40 text-amber-200 text-[11px] font-semibold">
                                 <Truck className="w-3 h-3 text-amber-300 shrink-0" />
-                                <span className="truncate max-w-[230px]">
+                                <span className="truncate max-w-[195px]">
                                   {currentDeal.shipping_time}
                                 </span>
                               </span>
                             )}
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 backdrop-blur-xs border border-white/25 text-white text-[11px] font-bold">
-                              <ShieldCheck className="w-3 h-3 text-emerald-300 shrink-0" />
-                              <span>แท้ 100%</span>
-                            </span>
                           </div>
 
                           {/* Product Title & Short Description */}
                           <div className="space-y-0.5">
-                            <h3 className="text-lg sm:text-xl font-bold !text-white leading-snug line-clamp-2 font-heading break-words drop-shadow-xs">
+                            <h3 className="text-base sm:text-[17px] font-bold !text-white leading-snug line-clamp-2 font-heading break-words">
                               {currentDeal.title}
                             </h3>
                             {currentDeal.description && (
-                              <p className="text-xs text-white/80 line-clamp-1 font-sans">
+                              <p className="text-xs text-white/75 line-clamp-1 font-sans">
                                 {currentDeal.description}
                               </p>
                             )}
                           </div>
 
                           {/* High-Impact Deal Price Block ("เหลือแค่เพียง ฿X,XXX" + "ส่งฟรี! ทั่วไทย" + Original Price & Discount %) */}
-                          <div className="space-y-1 pt-0.5">
-                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <div className="flex items-baseline gap-1.5">
                                 <span className="text-xs sm:text-sm font-bold text-amber-200 font-heading">
                                   เหลือแค่เพียง
                                 </span>
-                                <span className="text-3xl sm:text-[36px] font-black text-amber-300 font-mono leading-none tracking-tight drop-shadow-[0_2px_10px_rgba(251,191,36,0.35)]">
+                                <span className="text-2xl sm:text-[32px] font-black text-amber-300 font-mono leading-none tracking-tight drop-shadow-[0_2px_10px_rgba(251,191,36,0.35)]">
                                   {formatPriceString(currentDeal.deal_price)}
                                 </span>
                               </div>
@@ -546,78 +660,22 @@ export default function HeroSection({
                             )}
                           </div>
 
-                          {/* Sizes + Compact Gallery Thumbnails Row (click any thumbnail to inspect unobstructed in Lightbox) */}
-                          <div className="flex flex-wrap items-end justify-between gap-2 pt-0.5">
-                            <div className="min-w-0 flex-1">
-                              {currentDeal.sizes && (
-                                <p className="text-xs text-white/95 font-sans line-clamp-2">
-                                  <span className="text-white/65 font-medium">ไซส์ที่มี: </span>
-                                  <span className="font-semibold">{currentDeal.sizes}</span>
-                                </p>
-                              )}
-                            </div>
-
-                            {visibleThumbs.length > 0 && (
-                              <div
-                                onClick={(e) => e.stopPropagation()}
-                                className="flex items-center gap-1.5 shrink-0"
-                              >
-                                {visibleThumbs.map((thumbUrl, idx) => {
-                                  const isOverflowSlot =
-                                    idx === visibleThumbs.length - 1 && extraThumbsCount > 0;
-                                  return (
-                                    <button
-                                      key={`${thumbUrl}-${idx}`}
-                                      type="button"
-                                      onClick={() => openLightboxAt(idx)}
-                                      title={
-                                        dealImages.length > 1
-                                          ? `ดูรูปสินค้าที่ ${idx + 1} / ${dealImages.length}`
-                                          : 'คลิกดูรูปสินค้าขนาดใหญ่'
-                                      }
-                                      className="group/thumb relative w-11 h-11 sm:w-12 sm:h-12 rounded-lg overflow-hidden border-2 border-white/85 hover:border-amber-300 bg-black/70 shadow-md transition-all duration-200 hover:scale-105 cursor-pointer shrink-0"
-                                    >
-                                      <SafeImage
-                                        src={thumbUrl}
-                                        alt={`${currentDeal.title} รูปที่ ${idx + 1}`}
-                                        loading="lazy"
-                                        className="w-full h-full object-cover"
-                                      />
-                                      {isOverflowSlot ? (
-                                        <span className="absolute inset-0 bg-black/65 text-white text-xs font-mono font-black flex items-center justify-center">
-                                          +{extraThumbsCount}
-                                        </span>
-                                      ) : (
-                                        <span className="absolute inset-0 bg-black/35 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center text-white">
-                                          <ZoomIn className="w-4 h-4 drop-shadow-xs" />
-                                        </span>
-                                      )}
-                                    </button>
-                                  );
-                                })}
-
-                                {dealImages.length === 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => openLightboxAt(0)}
-                                    className="px-2 py-1 rounded-md bg-black/65 hover:bg-black/85 border border-white/25 text-[11px] font-heading font-semibold text-white/95 inline-flex items-center gap-1 transition-colors cursor-pointer"
-                                  >
-                                    <ZoomIn className="w-3 h-3 text-amber-300" />
-                                    <span>ดูรูปใหญ่</span>
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                          {/* Sizes (Clean row — no thumbnails beside sizes) */}
+                          {currentDeal.sizes && (
+                            <p className="text-xs text-white/95 font-sans line-clamp-1">
+                              <span className="text-white/65 font-medium">ไซส์ที่มี: </span>
+                              <span className="font-semibold">{currentDeal.sizes}</span>
+                            </p>
+                          )}
                         </div>
                       </div>
 
                       {/* Compact Action Strip Flush at Bottom Edge */}
-                      <div className="relative z-10 bg-[#0B0D14] border-t border-amber-400/25 p-3 flex items-center gap-2 shrink-0">
+                      <div className="relative z-10 bg-[#080A0F] border-t border-amber-400/25 px-3 py-2.5 flex items-center gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => handleOrderDeal(currentDeal)}
-                          className="flash-cta-shimmer flex-1 min-h-[46px] px-4 bg-gradient-to-r from-amber-400 via-orange-500 to-red-600 hover:from-amber-300 hover:via-orange-400 hover:to-red-500 text-white text-sm sm:text-[15px] font-extrabold rounded-lg flex items-center justify-center gap-1.5 transition-all font-heading tracking-wide cursor-pointer tactile-btn shadow-[0_10px_24px_-6px_rgba(239,68,68,0.75)] [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]"
+                          className="flash-cta-shimmer flex-1 min-h-[44px] px-4 bg-gradient-to-r from-amber-400 via-orange-500 to-red-600 hover:from-amber-300 hover:via-orange-400 hover:to-red-500 text-white text-sm sm:text-[15px] font-extrabold rounded-lg flex items-center justify-center gap-1.5 transition-all font-heading tracking-wide cursor-pointer tactile-btn shadow-[0_10px_24px_-6px_rgba(239,68,68,0.75)] [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]"
                         >
                           <span>⚡ ฝากสั่งซื้อดีลนี้ด่วน</span>
                           <ArrowRight className="w-4 h-4 shrink-0" />
@@ -630,7 +688,7 @@ export default function HeroSection({
                               setSizeChartBroken(false);
                               setSizeChartModalUrl(sizeChartUrl);
                             }}
-                            className="min-h-[46px] px-3.5 bg-white/12 hover:bg-white/22 border border-white/25 text-white text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading shrink-0 tactile-btn"
+                            className="min-h-[44px] px-3.5 bg-white/12 hover:bg-white/22 border border-white/25 text-white text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading shrink-0 tactile-btn"
                           >
                             <Ruler className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                             <span>ดูตารางไซส์</span>
