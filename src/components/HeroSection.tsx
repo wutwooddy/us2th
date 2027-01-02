@@ -311,48 +311,43 @@ export default function HeroSection({
                 );
 
                 return (
-                  <div className="p-[2px] rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 shadow-[0_20px_44px_-18px_rgba(234,88,12,0.5)] flex-1 flex flex-col min-h-0">
-                    <article className="relative rounded-[10px] overflow-hidden bg-[#101219] text-white flex flex-col flex-1 min-h-[460px] sm:min-h-[500px] lg:min-h-0 lg:h-full group text-left">
+                  <div className="p-[2.5px] rounded-xl bg-gradient-to-br from-amber-300 via-orange-500 to-red-600 flash-deal-frame flex-1 flex flex-col min-h-0">
+                    <article className="relative rounded-[9.5px] overflow-hidden bg-[#101219] text-white flex flex-col flex-1 min-h-[470px] sm:min-h-[505px] lg:min-h-0 lg:h-full group text-left">
                       {/* Full-Bleed Product Photo + Overlays */}
                       <div className="relative flex-1 min-h-0 w-full overflow-hidden bg-[#181B24]">
                         <SafeImage
                           src={currentDeal.img_url}
                           alt={currentDeal.title}
                           loading="eager"
-                          className="absolute inset-0 block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                          className="absolute inset-0 block w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                         />
 
-                        {/* Subtle top vignette for crisp badge/timer legibility */}
+                        {/* Top dark vignette for sharp ad badge & timer contrast */}
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/75 via-black/25 to-transparent"
+                          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/80 via-black/30 to-transparent"
                         />
 
-                        {/* Deep bottom gradient overlay for title, big amber price, sizes & shipping */}
+                        {/* Deep bottom gradient overlay for title, price, free shipping & sizes */}
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[72%] bg-gradient-to-t from-black/95 via-black/60 to-transparent"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 h-[74%] bg-gradient-to-t from-black/95 via-black/68 to-transparent"
                         />
 
-                        {/* Top Overlay: Pulsing FLASH DEAL badge + Countdown Timer */}
-                        <div className="absolute top-3.5 inset-x-3.5 sm:top-4 sm:inset-x-4 z-10 flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-xs border border-rose-500/60 text-rose-100 text-xs font-mono font-extrabold uppercase tracking-wider shrink-0 shadow-sm">
-                              <span className="relative flex h-2 w-2">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-90" />
-                                <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
+                        {/* Top Overlay: Red FLASH DEAL Ad Badge (Left) + Countdown & Promo Badge (Right) */}
+                        <div className="absolute top-3 inset-x-3 sm:top-3.5 sm:inset-x-3.5 z-10 flex items-start justify-between gap-2">
+                          {/* Left Stack: FLASH DEAL • ดีลด่วนพิเศษ + optional multi-deal pager */}
+                          <div className="flex flex-col items-start gap-1.5 min-w-0">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gradient-to-r from-red-600 via-rose-600 to-orange-500 border border-amber-300/60 text-white text-[11px] sm:text-xs font-heading font-extrabold tracking-wide shrink-0 shadow-md flash-deal-badge-pulse">
+                              <span className="relative flex h-2 w-2 shrink-0">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-200 opacity-95" />
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
                               </span>
-                              <span>FLASH DEAL</span>
+                              <span>⚡ FLASH DEAL • ดีลด่วนพิเศษ</span>
                             </span>
 
-                            {discountPct !== null && (
-                              <span className="px-2 py-1 rounded-full bg-gradient-to-r from-rose-600 to-orange-500 text-white text-[11px] font-mono font-black tracking-wide shadow-sm shrink-0">
-                                ลด {discountPct}%
-                              </span>
-                            )}
-
                             {activeDeals.length > 1 && (
-                              <div className="inline-flex items-center gap-0.5 bg-black/70 backdrop-blur-xs border border-white/20 rounded-full px-1.5 py-0.5 text-[11px] font-mono font-bold text-white">
+                              <div className="inline-flex items-center gap-0.5 bg-black/75 backdrop-blur-xs border border-white/20 rounded-full px-1.5 py-0.5 text-[11px] font-mono font-bold text-white">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -384,50 +379,57 @@ export default function HeroSection({
                             )}
                           </div>
 
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {countdown && (
-                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-xs border border-amber-400/60 text-amber-200 text-xs sm:text-sm font-mono font-black tracking-tight shadow-sm">
-                                <Timer className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                                <span>{countdown}</span>
-                              </div>
-                            )}
+                          {/* Right Stack: Ad Countdown Timer + "ลดพิเศษ! ด่วนจำกัดเวลา" Badge */}
+                          <div className="flex flex-col items-end gap-1.5 shrink-0">
+                            <div className="flex items-center gap-1.5">
+                              {countdown && (
+                                <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0B0D14]/90 backdrop-blur-xs border border-amber-400/80 text-amber-300 text-[11px] sm:text-xs font-mono font-black tracking-tight shadow-md">
+                                  <Timer className="w-3.5 h-3.5 text-orange-400 shrink-0" />
+                                  <span>⚡ สิ้นสุดใน {countdown}</span>
+                                </div>
+                              )}
 
-                            {currentDeal.affiliate_url && (
-                              <a
-                                href={currentDeal.affiliate_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() =>
-                                  trackEvent('click_flashsale_deal', {
-                                    deal_id: currentDeal.id,
-                                    deal_title: currentDeal.title,
-                                    deal_price: currentDeal.deal_price,
-                                    source: 'hero_external_post',
-                                  })
-                                }
-                                title="ดูโพสต์ต้นฉบับบน Facebook"
-                                className="w-8 h-8 rounded-lg bg-black/70 hover:bg-black/90 backdrop-blur-xs border border-white/20 text-white/90 hover:text-white flex items-center justify-center transition-colors"
-                              >
-                                <ExternalLink className="w-3.5 h-3.5" />
-                              </a>
-                            )}
+                              {currentDeal.affiliate_url && (
+                                <a
+                                  href={currentDeal.affiliate_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={() =>
+                                    trackEvent('click_flashsale_deal', {
+                                      deal_id: currentDeal.id,
+                                      deal_title: currentDeal.title,
+                                      deal_price: currentDeal.deal_price,
+                                      source: 'hero_external_post',
+                                    })
+                                  }
+                                  title="ดูโพสต์ต้นฉบับบน Facebook"
+                                  className="w-7 h-7 rounded-md bg-black/75 hover:bg-black/95 backdrop-blur-xs border border-white/25 text-white/90 hover:text-white flex items-center justify-center transition-colors"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              )}
+                            </div>
+
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-amber-400 text-[#111111] text-[11px] font-heading font-extrabold tracking-wide shadow-md">
+                              ลดพิเศษ! ด่วนจำกัดเวลา
+                            </span>
                           </div>
                         </div>
 
                         {/* Bottom Overlay Content Directly Over Image */}
                         <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 z-10 flex flex-col gap-2">
-                          {/* Shipping & Authenticity Pills */}
+                          {/* Shipping Type & Authenticity Pills */}
                           <div className="flex flex-wrap items-center gap-1.5">
                             {currentDeal.shipping_time && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/65 backdrop-blur-xs border border-amber-400/45 text-amber-200 text-xs font-semibold">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/70 backdrop-blur-xs border border-amber-400/50 text-amber-200 text-xs font-semibold">
                                 <Truck className="w-3 h-3 text-amber-300 shrink-0" />
                                 <span className="truncate max-w-[230px]">
                                   {currentDeal.shipping_time}
                                 </span>
                               </span>
                             )}
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 backdrop-blur-xs border border-emerald-400/40 text-emerald-200 text-[11px] font-bold">
-                              <ShieldCheck className="w-3 h-3 shrink-0" />
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 backdrop-blur-xs border border-white/25 text-white text-[11px] font-bold">
+                              <ShieldCheck className="w-3 h-3 text-emerald-300 shrink-0" />
                               <span>แท้ 100%</span>
                             </span>
                           </div>
@@ -444,18 +446,37 @@ export default function HeroSection({
                             )}
                           </div>
 
-                          {/* Prominent Amber Price Directly Over Gradient */}
-                          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 pt-0.5">
-                            <span className="text-xs font-semibold text-amber-200/90">
-                              ราคาเหมาจ่าย
-                            </span>
-                            <span className="text-3xl sm:text-[34px] font-black text-amber-300 font-mono leading-none tracking-tight drop-shadow-xs">
-                              {formatPriceString(currentDeal.deal_price)}
-                            </span>
-                            {currentDeal.original_price && (
-                              <span className="text-sm text-white/60 line-through font-mono">
-                                {formatPriceString(currentDeal.original_price)}
+                          {/* High-Impact Deal Price Block ("เหลือแค่เพียง ฿X,XXX" + "ส่งฟรี! ทั่วไทย" + Original Price & Discount %) */}
+                          <div className="space-y-1 pt-0.5">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-xs sm:text-sm font-bold text-amber-200 font-heading">
+                                  เหลือแค่เพียง
+                                </span>
+                                <span className="text-3xl sm:text-[36px] font-black text-amber-300 font-mono leading-none tracking-tight drop-shadow-[0_2px_10px_rgba(251,191,36,0.35)]">
+                                  {formatPriceString(currentDeal.deal_price)}
+                                </span>
+                              </div>
+
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-500 border border-emerald-300/70 text-white text-[11px] font-heading font-extrabold tracking-wide shadow-sm">
+                                ส่งฟรี! ทั่วไทย
                               </span>
+                            </div>
+
+                            {currentDeal.original_price && (
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
+                                <span className="text-white/70 line-through">
+                                  ปกติ {formatPriceString(currentDeal.original_price)}
+                                </span>
+                                {discountPct !== null && (
+                                  <>
+                                    <span className="text-white/40">·</span>
+                                    <span className="px-2 py-0.5 rounded bg-rose-600/90 text-white font-heading font-extrabold text-[11px]">
+                                      ลดกว่า {discountPct}%
+                                    </span>
+                                  </>
+                                )}
+                              </div>
                             )}
                           </div>
 
@@ -470,13 +491,13 @@ export default function HeroSection({
                       </div>
 
                       {/* Compact Action Strip Flush at Bottom Edge */}
-                      <div className="relative z-10 bg-black/95 border-t border-white/10 p-3 flex items-center gap-2 shrink-0">
+                      <div className="relative z-10 bg-[#0B0D14] border-t border-amber-400/25 p-3 flex items-center gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => handleOrderDeal(currentDeal)}
-                          className="flex-1 min-h-[44px] px-4 bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:from-amber-300 hover:via-orange-400 hover:to-rose-400 text-[#111111] text-sm font-extrabold rounded-lg flex items-center justify-center gap-2 transition-all font-heading tracking-wide cursor-pointer tactile-btn shadow-[0_8px_20px_-6px_rgba(249,115,22,0.7)]"
+                          className="flash-cta-shimmer flex-1 min-h-[46px] px-4 bg-gradient-to-r from-amber-400 via-orange-500 to-red-600 hover:from-amber-300 hover:via-orange-400 hover:to-red-500 text-white text-sm sm:text-[15px] font-extrabold rounded-lg flex items-center justify-center gap-1.5 transition-all font-heading tracking-wide cursor-pointer tactile-btn shadow-[0_10px_24px_-6px_rgba(239,68,68,0.75)] [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]"
                         >
-                          <span>ฝากสั่งซื้อดีลนี้</span>
+                          <span>⚡ ฝากสั่งซื้อดีลนี้ด่วน</span>
                           <ArrowRight className="w-4 h-4 shrink-0" />
                         </button>
 
@@ -487,10 +508,10 @@ export default function HeroSection({
                               setSizeChartBroken(false);
                               setSizeChartModalUrl(sizeChartUrl);
                             }}
-                            className="min-h-[44px] px-3.5 bg-white/12 hover:bg-white/22 border border-white/20 text-white text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading shrink-0 tactile-btn"
+                            className="min-h-[46px] px-3.5 bg-white/12 hover:bg-white/22 border border-white/25 text-white text-xs font-bold rounded-lg inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer font-heading shrink-0 tactile-btn"
                           >
                             <Ruler className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                            <span>ตารางไซส์</span>
+                            <span>ดูตารางไซส์</span>
                           </button>
                         )}
                       </div>
