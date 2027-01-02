@@ -736,106 +736,119 @@ export default function HeroSection({
                           )}
                         </div>
 
-                        {/* CENTER SHOWCASE (for large `circle` or `square` modes — fills upper open space with smooth auto-slide) */}
-                        {shouldShowThumbnails &&
-                          (galleryLayout === 'circle' || galleryLayout === 'square') && (
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              onMouseEnter={() => setShowcasePaused(true)}
-                              onMouseLeave={() => setShowcasePaused(false)}
-                              className="relative z-10 flex flex-col items-center justify-center px-4 my-auto"
-                            >
-                              <button
-                                type="button"
-                                onClick={() => openLightboxAt(activeShowcaseIdx)}
-                                title="คลิกเพื่อดูรูปสินค้าขนาดใหญ่"
-                                className={`group/thumb relative w-44 h-44 sm:w-52 sm:h-52 lg:w-[216px] lg:h-[216px] overflow-hidden border-[2.5px] border-white/95 hover:border-amber-300 bg-black/75 shadow-[0_16px_38px_-10px_rgba(0,0,0,0.95)] transition-transform duration-300 hover:scale-[1.03] cursor-pointer shrink-0 ${
-                                  galleryLayout === 'circle'
-                                    ? 'rounded-full'
-                                    : 'aspect-square rounded-2xl'
-                                }`}
-                              >
-                                {galleryImages.map((imgUrl, idx) => (
-                                  <SafeImage
-                                    key={`${imgUrl}-showcase-${idx}`}
-                                    src={imgUrl}
-                                    alt={`${currentDeal.title} รูปที่ ${idx + 1}`}
-                                    loading={idx === 0 ? 'eager' : 'lazy'}
-                                    className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ease-out ${
-                                      idx === activeShowcaseIdx
-                                        ? 'opacity-100 scale-100 z-10'
-                                        : 'opacity-0 scale-105 z-0 pointer-events-none'
-                                    }`}
-                                  />
-                                ))}
-                                <span className="absolute inset-0 z-20 bg-black/25 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center text-white">
-                                  <ZoomIn className="w-6 h-6 drop-shadow-sm" />
-                                </span>
-                              </button>
-
-                              {galleryImages.length > 1 && (
+                        {/* BOTTOM OVERLAY: Gallery (`circle` / `square` / `row`) -> Title -> Price -> Sizes & Capture Button */}
+                        <div className="relative z-10 px-4 pb-3.5 sm:px-4.5 sm:pb-4 pt-1 flex flex-col gap-2">
+                          {/* Product Gallery + Title grouped tightly */}
+                          <div className="flex flex-col items-start">
+                            {/* Large `circle` or `square` showcase — left-aligned directly above title with inner overlay dots */}
+                            {shouldShowThumbnails &&
+                              (galleryLayout === 'circle' || galleryLayout === 'square') && (
                                 <div
-                                  data-capture-ignore="true"
-                                  className="flex items-center justify-center gap-1.5 mt-2"
+                                  onClick={(e) => e.stopPropagation()}
+                                  onMouseEnter={() => setShowcasePaused(true)}
+                                  onMouseLeave={() => setShowcasePaused(false)}
+                                  className="mb-1.5 flex items-start justify-start"
                                 >
-                                  {galleryImages.map((_, idx) => (
+                                  <div
+                                    className={`group/thumb relative w-44 h-44 sm:w-52 sm:h-52 lg:w-[216px] lg:h-[216px] overflow-hidden border-[2.5px] border-white/95 hover:border-amber-300 bg-black/75 shadow-[0_14px_34px_-10px_rgba(0,0,0,0.95)] transition-transform duration-300 hover:scale-[1.02] shrink-0 ${
+                                      galleryLayout === 'circle'
+                                        ? 'rounded-full'
+                                        : 'aspect-square rounded-2xl'
+                                    }`}
+                                  >
                                     <button
-                                      key={`showcase-dot-${idx}`}
                                       type="button"
-                                      onClick={() => setShowcaseSlideIndex(idx)}
-                                      aria-label={`ดูรูปที่ ${idx + 1}`}
-                                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                                        idx === activeShowcaseIdx
-                                          ? 'w-4 bg-amber-300 shadow-xs'
-                                          : 'w-1.5 bg-white/55 hover:bg-white/90'
-                                      }`}
-                                    />
-                                  ))}
+                                      onClick={() => openLightboxAt(activeShowcaseIdx)}
+                                      title="คลิกเพื่อดูรูปสินค้าขนาดใหญ่"
+                                      className="relative block w-full h-full cursor-pointer"
+                                    >
+                                      {galleryImages.map((imgUrl, idx) => (
+                                        <SafeImage
+                                          key={`${imgUrl}-showcase-${idx}`}
+                                          src={imgUrl}
+                                          alt={`${currentDeal.title} รูปที่ ${idx + 1}`}
+                                          loading={idx === 0 ? 'eager' : 'lazy'}
+                                          className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ease-out ${
+                                            idx === activeShowcaseIdx
+                                              ? 'opacity-100 scale-100 z-10'
+                                              : 'opacity-0 scale-105 z-0 pointer-events-none'
+                                          }`}
+                                        />
+                                      ))}
+                                      <span className="absolute inset-0 z-20 bg-black/25 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                        <ZoomIn className="w-6 h-6 drop-shadow-sm" />
+                                      </span>
+                                    </button>
+
+                                    {galleryImages.length > 1 && (
+                                      <div
+                                        data-capture-ignore="true"
+                                        onClick={(e) => e.stopPropagation()}
+                                        className={`absolute left-1/2 -translate-x-1/2 z-30 flex items-center justify-center gap-1 px-1.5 py-1 rounded-full bg-black/45 backdrop-blur-xs ${
+                                          galleryLayout === 'circle' ? 'bottom-2.5' : 'bottom-2'
+                                        }`}
+                                      >
+                                        {galleryImages.map((_, idx) => (
+                                          <button
+                                            key={`showcase-dot-${idx}`}
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setShowcaseSlideIndex(idx);
+                                            }}
+                                            aria-label={`ดูรูปที่ ${idx + 1}`}
+                                            className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                                              idx === activeShowcaseIdx
+                                                ? 'w-3.5 bg-amber-300 shadow-xs'
+                                                : 'w-1.5 bg-white/70 hover:bg-white'
+                                            }`}
+                                          />
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
                                 </div>
                               )}
-                            </div>
-                          )}
 
-                        {/* BOTTOM OVERLAY: Row Thumbnails (if `row` layout) -> Title -> Price -> Sizes & Capture Button */}
-                        <div className="relative z-10 p-4 sm:p-4.5 pt-2 flex flex-col gap-2">
-                          {/* Row Thumbnails (only when `row` layout + show_gallery !== false + gallery_urls > 0) */}
-                          {shouldShowThumbnails && galleryLayout === 'row' && (
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              className={thumbContainerClass}
-                            >
-                              {galleryImages.map((thumbUrl, idx) => (
-                                <button
-                                  key={`${thumbUrl}-${idx}`}
-                                  type="button"
-                                  onClick={() => openLightboxAt(idx)}
-                                  title={`ดูรูปสินค้าที่ ${idx + 1} / ${galleryImages.length}`}
-                                  className={`group/thumb relative rounded-lg overflow-hidden border-[1.5px] border-white/90 hover:border-amber-300 bg-black/70 shadow-md transition-all duration-200 hover:scale-[1.03] cursor-pointer ${thumbButtonClass}`}
-                                >
-                                  <SafeImage
-                                    src={thumbUrl}
-                                    alt={`${currentDeal.title} รูปที่ ${idx + 1}`}
-                                    loading="lazy"
-                                    className="w-full h-full object-cover"
-                                  />
-                                  <span className="absolute inset-0 bg-black/30 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center text-white">
-                                    <ZoomIn className="w-4 h-4 drop-shadow-xs" />
-                                  </span>
-                                </button>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Product Title & Optional 1-line Description */}
-                          <div className="space-y-0.5">
-                            <h3 className="text-base sm:text-lg font-bold !text-white leading-snug line-clamp-2 font-heading break-words drop-shadow-xs">
-                              {currentDeal.title}
-                            </h3>
-                            {currentDeal.description && (
-                              <p className="text-xs text-white/80 line-clamp-1 font-sans">
-                                {currentDeal.description}
-                              </p>
+                            {/* Row Thumbnails (only when `row` layout + show_gallery !== false + gallery_urls > 0) */}
+                            {shouldShowThumbnails && galleryLayout === 'row' && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className={`w-full mb-2 ${thumbContainerClass}`}
+                              >
+                                {galleryImages.map((thumbUrl, idx) => (
+                                  <button
+                                    key={`${thumbUrl}-${idx}`}
+                                    type="button"
+                                    onClick={() => openLightboxAt(idx)}
+                                    title={`ดูรูปสินค้าที่ ${idx + 1} / ${galleryImages.length}`}
+                                    className={`group/thumb relative rounded-lg overflow-hidden border-[1.5px] border-white/90 hover:border-amber-300 bg-black/70 shadow-md transition-all duration-200 hover:scale-[1.03] cursor-pointer ${thumbButtonClass}`}
+                                  >
+                                    <SafeImage
+                                      src={thumbUrl}
+                                      alt={`${currentDeal.title} รูปที่ ${idx + 1}`}
+                                      loading="lazy"
+                                      className="w-full h-full object-cover"
+                                    />
+                                    <span className="absolute inset-0 bg-black/30 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                      <ZoomIn className="w-4 h-4 drop-shadow-xs" />
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
                             )}
+
+                            {/* Product Title & Optional 1-line Description */}
+                            <div className="w-full space-y-0.5">
+                              <h3 className="text-base sm:text-lg font-bold !text-white leading-snug line-clamp-2 font-heading break-words drop-shadow-xs">
+                                {currentDeal.title}
+                              </h3>
+                              {currentDeal.description && (
+                                <p className="text-xs text-white/80 line-clamp-1 font-sans">
+                                  {currentDeal.description}
+                                </p>
+                              )}
+                            </div>
                           </div>
 
                           {/* Deal Price Block ("เหลือแค่เพียง ฿X,XXX" + "ส่งฟรี! ทั่วไทย" + Original Price & Discount %) */}
